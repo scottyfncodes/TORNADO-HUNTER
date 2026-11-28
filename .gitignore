@@ -2,3 +2,7 @@ gitcraft-out/
 node_modules/
 .DS_Store
 .vercel
+
+# reference stills from films: kept locally for the art direction, never committed (copyright)
+art-direction/references/*.png
+art-direction/references/*.jpg

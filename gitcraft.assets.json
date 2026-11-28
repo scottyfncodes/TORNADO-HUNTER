@@ -3,13 +3,13 @@
   "assets/brand/logo.svg": {
    "format": "svg",
    "role": "logo",
-   "sha256": "86f22e289bddc9810c4a317aaf38a241f3b1bdf5a2058d795de2296695382ca4",
+   "sha256": "a844298f7d8621c6ecb8d55605ef424b7d31ae4a5cde1b03a5ab79aaca16f43f",
    "task": "foundation.identity"
   },
   "assets/brand/palette.json": {
    "format": "json",
    "role": "palette",
-   "sha256": "f97835d3861054fa9561d19591306e9f6299f3e8ffe0cd5a14af5d754d42c8c7",
+   "sha256": "1e7a96a1d4b05faab110636abafbb1d3bd4e97911a816489a91c85df98103904",
    "task": "foundation.identity"
   },
   "assets/fx/lightning_atlas.json": {
@@ -33,55 +33,55 @@
   "assets/icons/apple-touch-icon.png": {
    "format": "png",
    "role": "icon",
-   "sha256": "04b788e232228c04ce5b55b7e0cf2c877c19d74e259557e9bb7df8fb9af13218",
+   "sha256": "31225cc1fe8056e7946c27b8885750734a03db58c15d6f19e46dc6babbaed464",
    "task": "icon.derivatives"
   },
   "assets/icons/favicon-16.png": {
    "format": "png",
    "role": "favicon",
-   "sha256": "84940aede9891cc04ee63ca3d26f9a4dd655225e4efdc4e656ab80d07c1e8e81",
+   "sha256": "5201ef36fbeaaaf8970e24b66cfd522e2deb71b3a2c9241db01d10d8f639b747",
    "task": "icon.derivatives"
   },
   "assets/icons/favicon-32.png": {
    "format": "png",
    "role": "favicon",
-   "sha256": "eeabce04d4b8531ffb0a1f8aa149b461b6db51c06d645a43c76d82ac6f090785",
+   "sha256": "8901405b1a2c6e8c381da43ee0a19ffddc5b4d61734c60587fed0ed703c019e6",
    "task": "icon.derivatives"
   },
   "assets/icons/favicon.ico": {
    "format": "ico",
    "role": "favicon",
-   "sha256": "270fbb250fae5cbf39a99e49b7a8b95f2b2678ff85f8f4aace1a42c8b0caf0f5",
+   "sha256": "4ec6f8acab569d3cd52b8bcf40ab03a0d7033c37015d8847d22bd8d1aa3d1a08",
    "task": "icon.derivatives"
   },
   "assets/icons/icon-1024.png": {
    "format": "png",
    "role": "icon_master",
-   "sha256": "2f8b52b41da0b3226757cf572e18f5e86d613b5d2a7496b4dc4e456e2f6d9171",
+   "sha256": "76ef5e7575717b49a12cf50571566f9e9c4173ff2d40d27a6fd2a73ae96ff45a",
    "task": "icon.derivatives"
   },
   "assets/icons/icon-192.png": {
    "format": "png",
    "role": "icon",
-   "sha256": "1ea7f91ee6a79791f9b8637fed76808c05ee7789d6985c219c1274adccc04154",
+   "sha256": "6c1129b8a4889014b4b3fdb158a2ec172c63012d520fb85b14ec8c8351ddd3ce",
    "task": "icon.derivatives"
   },
   "assets/icons/icon-512.png": {
    "format": "png",
    "role": "icon",
-   "sha256": "a9a6f64664873e1ca192c4ef3dc6e2a18f16e68168a35185da28ee6b14011db5",
+   "sha256": "3c1bccb9b3d38fef4fadcc28c178e3b4e71ec751b2afa07a844242cea80917f3",
    "task": "icon.derivatives"
   },
   "assets/icons/icon-maskable-512.png": {
    "format": "png",
    "role": "icon",
-   "sha256": "de6038fecea4d891313c927ad6aee95fb90269eead6a9a6c72ac2e8dbc2a9714",
+   "sha256": "83557ff28bec35abb2091cfc9312981354ab45e4965e214f04e60f4a8ac8554b",
    "task": "icon.derivatives"
   },
   "assets/icons/icon.svg": {
    "format": "svg",
    "role": "icon",
-   "sha256": "f4afe31883278f16c83192861944d48a11cbfad9481d69a46f6b8a3a9f243dc7",
+   "sha256": "23d2be27837230418c91867dbcd1e1d1397f41357e221ade8f9e246810050d18",
    "task": "icon.derivatives"
   },
   "assets/materials/sky.sky.json": {
