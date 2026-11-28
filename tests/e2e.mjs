@@ -420,8 +420,14 @@ try {
       G.startMission(def); const m = G.mission, s = m.storm, g = m.gn, r = m.rig;
       const a = Math.atan2(r.x - s.x, r.z - s.z); r.x = s.x + Math.sin(a) * def.zone * 0.7; r.z = s.z + Math.cos(a) * def.zone * 0.7; // where the autodrive holds the gun
       m.enterGun('manual'); for (let i = 0; i < 6; i++) await frame();
-      const B = g.bandGeo({}), d = Math.hypot(B.cx - r.x, B.cz - r.z), e = g.eye(g.weak.clone()), aim = (off) => { const p = g.weak.clone(), side = p.clone().sub(e).cross({ x: 0, y: 1, z: 0 }).normalize(); p.addScaledVector(side, off); const v = p.sub(e).normalize(); return g.trace(e, v, 1, { point: g.weak.clone() }).crit; };
-      out.push({ id: def.id, want: def.heart || 0, deg: Math.atan(g.weakR / d) * 180 / Math.PI, gun: g.weakR, glow: s.heartR, centre: aim(0), inside: aim(g.weakR * 0.85), outside: aim(g.weakR * 1.2), floor: Math.max(6, B.r * 0.33) });
+      // rounds across and up the heart, out past its edge: wherever one lands on the band, it is critical exactly when it lands inside the heart
+      const B = g.bandGeo({}), d = Math.hypot(B.cx - r.x, B.cz - r.z), e = g.eye(g.weak.clone()), side = g.weak.clone().sub(e).cross({ x: 0, y: 1, z: 0 }).normalize(), up = { x: 0, y: 1, z: 0 };
+      let shots = 0, crits = 0, wrong = 0, past = 0;
+      for (const ax of [side, up]) for (const k of [-1.5, -1.1, -0.9, -0.6, -0.3, 0, 0.3, 0.6, 0.9, 1.1, 1.5]) {
+        const v = g.weak.clone().addScaledVector(ax, k * g.weakR).sub(e).normalize(), h = g.trace(e, v, 1, { point: g.weak.clone() });
+        if (h.kind !== 'band') continue; shots++; const inside = h.point.distanceTo(g.weak) < g.weakR; if (h.crit) crits++; if (h.crit !== inside) wrong++; if (!inside) past++;
+      }
+      out.push({ id: def.id, want: def.heart || 0, deg: Math.atan(g.weakR / d) * 180 / Math.PI, gun: g.weakR, glow: s.heartR, shots, crits, wrong, past, floor: Math.max(6, B.r * 0.33) });
       m.leaveGun(true);
     }
     return out;
@@ -429,7 +435,7 @@ try {
   console.log('the heart:', JSON.stringify(heart.map((h) => ({ ...h, deg: +h.deg.toFixed(2), gun: +h.gun.toFixed(1), glow: +h.glow.toFixed(1), floor: +h.floor.toFixed(1) }))));
   for (const h of heart) {
     ok(Math.abs(h.glow - h.gun) < 1e-6, `${h.id}: the glow on the funnel (${h.glow.toFixed(2)} m) is not the heart the gun scores (${h.gun.toFixed(2)} m)`);
-    ok(h.centre && h.inside && !h.outside, `${h.id}: a round on the heart is not critical, or one past its edge is (centre ${h.centre}, inside ${h.inside}, outside ${h.outside})`);
+    ok(h.shots >= 8 && h.crits >= 3 && h.past >= 1 && h.wrong === 0, `${h.id}: a round inside the heart was not critical, or one past its edge was (${h.wrong} wrong of ${h.shots} on the band, ${h.crits} critical, ${h.past} past the edge)`);
     ok(h.deg >= h.want - 1e-6 && h.gun >= h.floor - 1e-6, `${h.id}: the heart is ${h.deg.toFixed(2)} degrees from the truck, under its ${h.want}, or under its share of the funnel`);
     if (!h.want) ok(Math.abs(h.gun - h.floor) < 1e-6, `${h.id}: a storm with no \`heart\` angle changed size (${h.gun.toFixed(2)} m, was ${h.floor.toFixed(2)})`);
   }
