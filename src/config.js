@@ -137,7 +137,7 @@ export const GRADE = {
   // the same aim, and the Whippet's cannon half of it. Set from fights on the 2.13 build so the thumb gunner on the Mule keeps
   // the share of these marks it had (Pete 25% of rounds critical, Agnes 66%, the Sisters 33%); a sharp one is over all three.
   // Agnes's seam is the biggest target of the three
-  crit: { pete: 0.55, agnes: 0.85, sisters: 0.6, midnight: 0.9 }, // (Old Midnight's seam is as big as Agnes's: a thumb gunner puts 60% of rounds on it)
+  crit: { pete: 0.9, agnes: 0.85, sisters: 0.6, midnight: 0.9 }, // (Old Midnight's seam is as big as Agnes's: a thumb gunner puts 60% of rounds on it.) Pete 0.55 until 2.28: his heart grew to a size a thumb can hold (STORMS[].heart) and a thumb's share went from 25-37% to 61-84%; at 0.9 it keeps about the share of these marks it has on Agnes, and S stays a sharp gunner's
   close: 5,                                 // near misses for full marks (8 until 2.11: a near miss is a dodge at the wheel, and most of a fight is on the gun)
   letters: [['S', 90], ['A', 75], ['B', 55], ['C', 25], ['D', 0]], // (B from 60 and C from 45 until 2.11)
   share: { accGood: 0.75, accOk: 0.45, hullOk: 25 }, // the share text's squares: the turret's accuracy on a band, hull lost at the wheel
@@ -227,6 +227,7 @@ export const STORMS = [
     r0: 11, r1: 74, height: 310, suckR: 115, suck: 12, killR: 15, dorothyRange: 135,
     attackEvery: [2.8, 2.2], attacks: [['debris', 'debris', 'crosswind', 'big'], ['debris', 'big', 'lightning', 'crosswind', 'debris']],
     volley: [1, 2], unlocks: 'bulldog', // (2.23: blueprints come one storm sooner, so each rig has fights left to be used in)
+    heart: 4.6, // degrees: the least its heart may look from the truck (2.28). A rope's heart is 6 m, 2.7 degrees with the touch assist from where the gun is held: smaller than a thumb's error. Now about 5.75, between Midnight's 5.1 and Agnes's 7.1. Only Pete needs it: the others' are bigger, and the Sisters' small one is hers
     // harpooned: the teacher. Small lunges, long warnings, long breathers. Metres of reach, and multipliers on TETHER
     tether: { jitter: 1.5, restless: 3, aggressive: 9, violent: 17, windup: 1.2, rest: 1.35, fury: 0.7 },
   },

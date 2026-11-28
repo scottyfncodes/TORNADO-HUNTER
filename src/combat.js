@@ -19,6 +19,7 @@ import { stream } from './daily.js';
 import { SetPiece } from './setpiece.js';
 
 const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _c = new THREE.Vector3();
+const _hb = {}; // the band the heart is on (centre, radius, height), for its size
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const rand = (a, b) => a + Math.random() * (b - a);
 const SAT_RING = new THREE.RingGeometry(7, 8.6, 28), SAT_MAT = new THREE.MeshBasicMaterial({ color: PALETTE.accent, transparent: true, opacity: 0.85, depthWrite: false, fog: false, side: THREE.DoubleSide });
@@ -527,8 +528,8 @@ export class Mission {
     // from), cracks spread from it as this phase's strength goes, and it is brightest when it is yours to hit. The funnel thins too.
     const frac = this.hp / this.stageMax;
     if (b && s.alive) {
-      const fin = this.phase !== 'chase' && this.phase !== 'surge', P = this.view === 'gun' ? this.gn.weak : r, R = (s.radiusAt(b.v) * 1.16 + 2.5) * (fin ? 0.6 : 0.33);
-      s.setHeart(P.x, P.z, b.v, fin ? 1 : this.phase === 'surge' ? 0.3 : this.inZone ? 1 : 0.6, Math.max(fin ? 9 : 6, R)); s.wound = fin ? 1 : 1 - frac;
+      const fin = this.phase !== 'chase' && this.phase !== 'surge', P = this.view === 'gun' ? this.gn.weak : r, B = this.gn.bandGeo(_hb);
+      s.setHeart(P.x, P.z, b.v, fin ? 1 : this.phase === 'surge' ? 0.3 : this.inZone ? 1 : 0.6, this.gn.heartSize(B, fin)); s.wound = fin ? 1 : 1 - frac; // the size the gun's hit test uses
     }
     if (this.phase === 'chase' && s.alive) s.thinTarget = 0.42 + 0.58 * (s.bandsLeft - 0.45 * (1 - frac)) / s.bands.length;
     if (this.line && b && (this.phase === 'rip' || this.phase === 'dorothy' || this.phase === 'kill')) { const hk = this.line.u; if (hk) this.convoy.muzzle(hk, _a); else r.muzzle(_a); s.seam(b, (hk || r).x, (hk || r).z, _b); const p = this.tether ? this.tether.out.tension : 0.7; fx.setCable(0, _a, _b, (this.phase === 'rip' ? this.hookT : this.killT) < 2.5 && this.phase !== 'dorothy' && p >= 0 ? Math.max(1.2, p) : p, t); } // taut as it winds up, slack as it is hauled back

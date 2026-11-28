@@ -173,12 +173,22 @@ export class Gunner {
     const s = this.m.storm, b = s.band; if (!b || !s.alive) return null; s.spineAt(b.v, _w);
     out.cx = s.x + _w.x; out.cz = s.z + _w.z; out.r = s.radiusAt(b.v) * 1.16 + 2.5; out.y = s.groundY + b.v * s.height; return out;
   }
+  // how big the heart is, in metres, on a band of centre-and-radius B: its share of the funnel, and in the finale more of it.
+  // 2.28: never smaller on screen than the storm's `heart` (degrees, seen from your truck). Skinny Pete is a rope: his heart fell
+  // to the 6 m floor, 2.7 degrees from where the autodrive holds the gun, the smallest of the four and under a thumb's error; the
+  // storm that teaches the turret was the hardest to do it on. The hit test, the marker and the funnel's glow all read this one size.
+  heartSize(B, fin = false) {
+    if (fin) return Math.max(9, B.r * 0.6);
+    const deg = this.m.def.heart, r = this.m.rig; let R = Math.max(6, B.r * 0.33);
+    if (deg) R = Math.max(R, Math.hypot(B.cx - r.x, B.cz - r.z) * Math.tan(deg * Math.PI / 180)); // from the truck to the funnel's axis: the heart sits on its near face, a little closer
+    return R;
+  }
   // the seam drifts back and forth across the face of the band that is turned toward you
   placeSeam(dt) {
     const m = this.m, B = this.bandGeo(_bg); this.weakT += dt; if (!B) return false;
-    if (m.phase !== 'chase' && m.phase !== 'surge') { m.aimPoint(this.weak); this.weakR = Math.max(9, B.r * 0.6); return true; } // the finale: one glowing place to put the harpoon, then the rocket
+    if (m.phase !== 'chase' && m.phase !== 'surge') { m.aimPoint(this.weak); this.weakR = this.heartSize(B, true); return true; } // the finale: one glowing place to put the harpoon, then the rocket
     const face = Math.atan2(m.rig.z - B.cz, m.rig.x - B.cx), a = face + 0.6 * Math.sin(this.weakT * 0.8) + 0.22 * Math.sin(this.weakT * 2.1 + 1);
-    this.weak.set(B.cx + Math.cos(a) * B.r, B.y, B.cz + Math.sin(a) * B.r); this.weakR = Math.max(6, B.r * 0.33); return true;
+    this.weak.set(B.cx + Math.cos(a) * B.r, B.y, B.cz + Math.sin(a) * B.r); this.weakR = this.heartSize(B); return true;
   }
 
   // ---- buttons and sights (called every step while the fight is on) ----
