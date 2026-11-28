@@ -412,6 +412,30 @@ try {
   ok(fair.dmg === 16 && fair.attackT >= fair.mercy - 0.1 && fair.wheelAttackT <= 0.4, `a hit on the gun did not buy a breather, or one at the wheel did (gun ${fair.attackT} s, wheel ${fair.wheelAttackT} s, mercy ${fair.mercy})`);
   ok(fair.autoCrash === 0 && fair.wheelCrash === 8, `crash damage: on autodrive ${fair.autoCrash} (want 0), at the wheel ${fair.wheelCrash} (want 8)`);
 
+  // the heart (2.28): one size for what scores a critical, the marker and the glow; and never smaller than the storm's `heart` degrees
+  // from the truck. Skinny Pete's rope-thin heart was 2.7 degrees with the touch assist, the smallest of the four and under a thumb's error
+  const heart = await page.evaluate(async () => {
+    const { STORMS } = await import('/src/config.js'); const G = window.__G, frame = () => new Promise((r) => requestAnimationFrame(r)), out = [];
+    for (const def of STORMS) {
+      G.startMission(def); const m = G.mission, s = m.storm, g = m.gn, r = m.rig;
+      const a = Math.atan2(r.x - s.x, r.z - s.z); r.x = s.x + Math.sin(a) * def.zone * 0.7; r.z = s.z + Math.cos(a) * def.zone * 0.7; // where the autodrive holds the gun
+      m.enterGun('manual'); for (let i = 0; i < 6; i++) await frame();
+      const B = g.bandGeo({}), d = Math.hypot(B.cx - r.x, B.cz - r.z), e = g.eye(g.weak.clone()), aim = (off) => { const p = g.weak.clone(), side = p.clone().sub(e).cross({ x: 0, y: 1, z: 0 }).normalize(); p.addScaledVector(side, off); const v = p.sub(e).normalize(); return g.trace(e, v, 1, { point: g.weak.clone() }).crit; };
+      out.push({ id: def.id, want: def.heart || 0, deg: Math.atan(g.weakR / d) * 180 / Math.PI, gun: g.weakR, glow: s.heartR, centre: aim(0), inside: aim(g.weakR * 0.85), outside: aim(g.weakR * 1.2), floor: Math.max(6, B.r * 0.33) });
+      m.leaveGun(true);
+    }
+    return out;
+  });
+  console.log('the heart:', JSON.stringify(heart.map((h) => ({ ...h, deg: +h.deg.toFixed(2), gun: +h.gun.toFixed(1), glow: +h.glow.toFixed(1), floor: +h.floor.toFixed(1) }))));
+  for (const h of heart) {
+    ok(Math.abs(h.glow - h.gun) < 1e-6, `${h.id}: the glow on the funnel (${h.glow.toFixed(2)} m) is not the heart the gun scores (${h.gun.toFixed(2)} m)`);
+    ok(h.centre && h.inside && !h.outside, `${h.id}: a round on the heart is not critical, or one past its edge is (centre ${h.centre}, inside ${h.inside}, outside ${h.outside})`);
+    ok(h.deg >= h.want - 1e-6 && h.gun >= h.floor - 1e-6, `${h.id}: the heart is ${h.deg.toFixed(2)} degrees from the truck, under its ${h.want}, or under its share of the funnel`);
+    if (!h.want) ok(Math.abs(h.gun - h.floor) < 1e-6, `${h.id}: a storm with no \`heart\` angle changed size (${h.gun.toFixed(2)} m, was ${h.floor.toFixed(2)})`);
+  }
+  const pete = heart.find((h) => h.id === 'pete'), smallest = heart.filter((h) => h.id !== 'sisters').reduce((a, b) => (a.deg < b.deg ? a : b));
+  ok(smallest.id !== 'pete' || pete.deg >= 4.5, `the teacher has the smallest heart again (${pete.deg.toFixed(2)} degrees)`);
+
   // losing still ends the fight
   const lost = await page.evaluate(async () => { const { STORMS } = await import('/src/config.js'); const G = window.__G; G.startMission(STORMS[0]); const m = G.mission; m.rig.hull = 5; m.rig.immune = 0; m.hurt(20); return m.result && { won: m.result.won, reason: m.result.reason }; });
   ok(lost && !lost.won && lost.reason === 'wrecked', 'a wreck did not end the fight'); console.log('wreck:', JSON.stringify(lost));
