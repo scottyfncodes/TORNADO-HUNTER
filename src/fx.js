@@ -24,6 +24,49 @@ function softDot() {
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
 }
 
+// 2.34: dust in one draw. Until now each puff was its own sprite and its own draw call, up to 150 of them when the convoy is
+// throwing dust in a fight. Now the puffs are instances of one camera-facing quad, drawn exactly as the sprites were (the same
+// soft dot, colour, opacity, size, turn and fog) and sorted far to near each frame, as three.js sorted the sprites
+export class DustBatch {
+  constructor(scene, tex, n) {
+    this.n = n; this.items = Array.from({ length: n }, () => ({ on: false, t: 0, life: 1, size: 1, rise: 0, vx: 0, vz: 0, x: 0, y: 0, z: 0, rot: 0, r: 1, g: 1, b: 1 }));
+    const g = new THREE.InstancedBufferGeometry(), q = new THREE.PlaneGeometry(1, 1); g.index = q.index; g.setAttribute('position', q.attributes.position); g.setAttribute('uv', q.attributes.uv);
+    const attr = (k, size) => { const a = new THREE.InstancedBufferAttribute(new Float32Array(n * size), size); a.setUsage(THREE.DynamicDrawUsage); g.setAttribute(k, a); return a; };
+    this.aP = attr('aP', 4); this.aC = attr('aC', 4); g.instanceCount = 0; // aP: x, y, z, size; aC: r, g, b (linear), opacity; turn packed below
+    this.aR = attr('aR', 1);
+    this.mat = new THREE.ShaderMaterial({
+      uniforms: THREE.UniformsUtils.merge([THREE.UniformsLib.fog, { map: { value: tex } }]), transparent: true, depthWrite: false, fog: true,
+      vertexShader: `attribute vec4 aP; attribute vec4 aC; attribute float aR; varying vec2 vUv; varying vec4 vC;
+        #include <fog_pars_vertex>
+        void main() { vUv = uv; vC = aC; vec4 mvPosition = viewMatrix * vec4(aP.xyz, 1.0); float c = cos(aR), s = sin(aR); vec2 p = position.xy * aP.w;
+          mvPosition.xy += vec2(c * p.x - s * p.y, s * p.x + c * p.y); gl_Position = projectionMatrix * mvPosition;
+          #include <fog_vertex>
+        }`,
+      fragmentShader: `uniform sampler2D map; varying vec2 vUv; varying vec4 vC;
+        #include <fog_pars_fragment>
+        void main() { vec4 diffuseColor = vC * texture2D(map, vUv); gl_FragColor = diffuseColor;
+          #include <tonemapping_fragment>
+          #include <colorspace_fragment>
+          #include <fog_fragment>
+        }`,
+    });
+    this.mat.uniforms.map.value = tex;
+    this.mesh = new THREE.Mesh(g, this.mat); this.mesh.frustumCulled = false; this.mesh.renderOrder = 5; scene.add(this.mesh);
+    this.order = []; this._col = new THREE.Color();
+  }
+  get(x, y, z, size, color, life, rise, vx, vz) {
+    const d = this.items.find((e) => !e.on) || this.items[(Math.random() * this.n) | 0];
+    this._col.set(color); Object.assign(d, { on: true, t: 0, life, size, rise, vx, vz, x, y, z, rot: Math.random() * 6, r: this._col.r, g: this._col.g, b: this._col.b }); return d;
+  }
+  update(dt, camera) {
+    const O = this.order; O.length = 0; const cp = camera.position;
+    for (const d of this.items) { if (!d.on) continue; d.t += dt; if (d.t >= d.life) { d.on = false; continue; } d.y += d.rise * dt; d.x += d.vx * dt; d.z += d.vz * dt; d.dd = (d.x - cp.x) ** 2 + (d.y - cp.y) ** 2 + (d.z - cp.z) ** 2; O.push(d); }
+    O.sort((a, b) => b.dd - a.dd); const P = this.aP.array, C = this.aC.array, R = this.aR.array;
+    O.forEach((d, i) => { const k = d.t / d.life; P[i * 4] = d.x; P[i * 4 + 1] = d.y; P[i * 4 + 2] = d.z; P[i * 4 + 3] = d.size * (0.5 + k * 1.2); C[i * 4] = d.r; C[i * 4 + 1] = d.g; C[i * 4 + 2] = d.b; C[i * 4 + 3] = 0.6 * (1 - k); R[i] = d.rot; });
+    this.mesh.geometry.instanceCount = O.length; this.aP.needsUpdate = this.aC.needsUpdate = this.aR.needsUpdate = true; this.mesh.visible = O.length > 0;
+  }
+}
+
 class Flipbook {
   constructor(scene, tex, meta, atlas, n) {
     this.meta = meta; this.frames = Object.values(atlas.frames).map((f) => f.frame); this.W = tex.image.width; this.H = tex.image.height; this.items = [];
@@ -65,7 +108,7 @@ export class Fx {
     }
     // dust puffs
     this.dustTex = softDot(); this.dust = [];
-    for (let i = 0; i < (low ? 72 : 150); i++) { /* (64 and 96 until 2.20: every wheel of the convoy raises dust now) */ const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.dustTex, color: '#cdb27a', transparent: true, depthWrite: false, opacity: 0 })); s.visible = false; s.renderOrder = 5; scene.add(s); this.dust.push({ s, on: false }); }
+    this.dustBatch = new DustBatch(scene, this.dustTex, low ? 72 : 150); this.dust = this.dustBatch.items; // (64 and 96 until 2.20: every wheel of the convoy raises dust now; one draw since 2.34)
     // wreckage the storm throws: real objects you can read, dodge and shoot (pooled)
     const W = '#f3ecd8', K = '#1b2224';
     this.hazGeo = {
@@ -161,8 +204,7 @@ export class Fx {
   clearTelegraphs() { for (const t of this.tele) { t.on = false; t.g.visible = false; } }
 
   puff(x, y, z, size = 6, color = '#cdb27a', life = 0.9, rise = 3, vx = 0, vz = 0) { /* vx, vz: drift (2.20) */
-    const d = this.dust.find((e) => !e.on) || this.dust[(Math.random() * this.dust.length) | 0];
-    d.on = true; d.t = 0; d.life = life; d.size = size; d.rise = rise; d.vx = vx; d.vz = vz; d.s.visible = true; d.s.position.set(x, y, z); d.s.material.color.set(color); d.s.material.rotation = Math.random() * 6;
+    this.dustBatch.get(x, y, z, size, color, life, rise, vx, vz);
   }
   // a thrown object: arcs from `from` to `to` in `dur` seconds; returns the pooled record (x,y,z are live)
   hazard(kind, from, to, dur) {
@@ -303,7 +345,7 @@ export class Fx {
       e.disc.material.opacity = 0.22 + 0.35 * k; e.ring.material.opacity = e.time > e.lock ? 1 : 0.7 + 0.3 * Math.sin(t * 22);
       if (e.time >= e.dur) { e.on = false; e.g.visible = false; e.onLand && e.onLand(e); }
     }
-    for (const d of this.dust) { if (!d.on) continue; d.t += dt; const k = d.t / d.life; if (k >= 1) { d.on = false; d.s.visible = false; continue; } d.s.position.y += d.rise * dt; d.s.position.x += (d.vx || 0) * dt; d.s.position.z += (d.vz || 0) * dt; const s = d.size * (0.5 + k * 1.2); d.s.scale.set(s, s, 1); d.s.material.opacity = 0.6 * (1 - k); }
+    this.dustBatch.update(dt, this.camera);
     for (const h of this.haz) {
       if (!h.on) continue; h.t += dt;
       if (!h.landed) { const k = Math.min(1, h.t / h.dur); h.x = h.fx + (h.tx - h.fx) * k; h.z = h.fz + (h.tz - h.fz) * k; h.y = h.fy + (h.ty - h.fy) * k + Math.sin(k * Math.PI) * (26 + h.dur * 12); h.m.rotation.x += dt * h.spin; h.m.rotation.z += dt * h.spin * 0.7; }

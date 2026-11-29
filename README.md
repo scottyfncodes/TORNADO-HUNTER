@@ -36,17 +36,25 @@ python3 -m http.server 8000
 
 Then open `http://localhost:8000`. Any static host works.
 
-**Measuring a device:** add `?perf` to the address (`https://tornado-hunter.vercel.app/?perf`) for a small readout at the right edge: frames a second, frame time (mean and the worst frame in each half second), the render scale the game has settled on (`low` on the low-detail tier), and the draw calls and triangles each frame asks of the GPU. It sits under the HUD and never takes a touch. Without `?perf` it is not loaded at all.
+**Measuring a device:** add `?perf` to the address (`https://tornado-hunter.vercel.app/?perf`) for a small readout: frames a second, frame time (mean and the worst frame in each half second), the render scale and distant detail the governor has settled on (amber when detail is below full or the scale is under the clarity floor; `low` on the low-detail tier), the picture's height in device pixels, and the draw calls and triangles each frame asks of the GPU. Wide screens have it at the right edge; tall ones in the bottom-left corner while you play. It never takes a touch. Without `?perf` it is not loaded at all.
+
+**Testing a real phone (2.34):**
+
+1. Plug the phone in, close other apps, turn Low Power Mode off, and set the brightness where you play.
+2. Open `https://tornado-hunter.vercel.app/?bench` and put the phone down. It plays five fixed scenes (open country, a town, a farm, a storm's edge, the gun) for about ten seconds each; nothing is saved.
+3. When the results sheet appears, tap **Copy results** and paste them somewhere (a note, a message). Each line gives the median frame rate, the 5th percentile, the worst frame, the draw calls and triangles, and where the governor settled (scale, detail, picture height). The heading line names the phone's screen and GPU.
+4. Run it twice and keep both; then play one fight with `?perf` and note how it feels against what the readout says (a hitch you feel is the `ms max` cell).
+5. Do it portrait and landscape on each phone. What to look for: a median under 50 fps, a scale under the clarity floor (amber), or detail held below 1.00 in the open-country scene. The budgets the tests hold the game to (250 draw calls and 450k triangles in a typical frame, a clarity floor of 0.75 of the phone's resolution) are provisional until these numbers come in.
 
 Tests (Node 22, no dependencies; the browser test uses Playwright with Chromium):
 
 ```
-node --test tests/*.test.mjs   # the tether, the handling, the model files, the ?perf arithmetic, saves (a real v1 save), grades, the Daily Storm and the score
+node --test tests/*.test.mjs   # the tether, the handling, the model files, the ?perf arithmetic, the quality governor, saves (a real v1 save), grades, the Daily Storm and the score
 node tests/e2e.mjs             # the finale on every storm; seat reasons; skipping cinematics; turret fairness; the Daily Storm; a v1 save loaded cold
 node tests/firstminute.mjs     # the first 60 s of every storm, every beat timed, every callout checked (AUDIT=1 for the timeline)
-node tests/layout.mjs          # 44 px targets, 12 px text, no overlaps at 667x375, 844x390, 390x844, and the ?perf readout clear of the HUD (SHOTS=dir to save them)
+node tests/layout.mjs          # 44 px targets, 12 px text, no overlaps at 667x375, 844x390, 390x844, and the ?perf readout clear of the HUD there and at 375x667 (SHOTS=dir to save them)
 node tests/audio.mjs           # the music: rendered offline for a whole fight and measured, then followed through a played one (OUT=dir saves WAVs)
-node tests/perf.mjs            # the low-detail tier holds its frame rate through both set pieces, and with the rig and the whole convoy in the frame
+node tests/perf.mjs            # the low-detail tier holds its frame rate through both set pieces and with the whole convoy in the frame; the full tier stays inside its draw-call and triangle budgets in the five ?bench scenes
 node tests/driving.probe.mjs   # what the handling numbers mean: corners, drifts, the cost of a tree
 node tests/modelshots.mjs      # the vehicles, looked at: a walk-round of each rig and each convoy vehicle, the chase camera at phone size, the convoy in formation (OUT=dir; it checks nothing, the pictures are the result)
 node tests/fullfight.mjs       # whole fights by the test aimer at three skills: what the grade sees (GRADE is calibrated from it)
@@ -77,7 +85,9 @@ node tests/fullfight.mjs       # whole fights by the test aimer at three skills:
 | `assets/models/` | What those scripts export (a `.json` per vehicle), and the terrain |
 | `src/convoy.js` | The crew's vehicles: Winch's harpoon truck, Doc's science bus, Sparks' rocket truck, and the seats on them |
 | `src/main.js` | Boot, camera, state machine, frame loop |
-| `src/perf.js` | The `?perf` readout (loaded only with `?perf`) |
+| `src/governor.js` | The quality governor: what the game gives up to hold its frame rate, and in what order |
+| `src/perf.js` | The `?perf` readout (loaded only with `?perf` or `?bench`) |
+| `src/bench.js` | `?bench`: five fixed scenes played and measured, for testing real phones |
 | `ui/styles.css` | The interface |
 | `assets/` | Terrain, sky, effects, brand and icons |
 | `vendor/` | Three.js r170 (MIT) |

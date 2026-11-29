@@ -316,6 +316,11 @@ export const STORMS = [
   },
 ];
 
+// 2.34: what a frame may ask of the GPU on the full tier, at the chase camera and on the gun (tests/perf.mjs holds the game to it,
+// in the scenes of src/bench.js, at full distant detail). Provisional: a first estimate of what a 2020 phone draws at 60 fps,
+// to be replaced by measurements on real devices (README: measuring a device). `typical` is the mean over the scenes, `peak` any one
+export const BUDGET = { calls: { typical: 250, peak: 320 }, tris: { typical: 450000, peak: 600000 }, cowTris: 15000 };
+
 export const RIGS = [
   { id: 'mule', name: 'The Mule', blurb: 'A lifted farm pickup with a machine gun. Balanced: the reach and the punch the other guns are measured against.', price: 0,
     gun: { name: 'Machine gun', dps: 1, range: 1, every: 0.085, sound: 'mg' },
