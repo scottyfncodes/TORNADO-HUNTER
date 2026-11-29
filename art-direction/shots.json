@@ -14,7 +14,7 @@
    "wait_for": {"js": "window.__game.view === 'gun' && window.__G.mission.gn.on && window.__game.time > 1.5", "timeout_ms": 25000}},
   {"id": "airtime", "name": "Airtime off a ramp", "kind": "moment", "moment": "airtime",
    "steps": [{"eval": "window.__G.debug.start('pete'); window.__G.debug.airtime()"}],
-   "sequence": {"before": {"js": "window.__G.mission && window.__G.mission.rig.air > 0.02"}, "after_ms": 1100},
+   "sequence": {"before": {"js": "!!(window.__G.mission && window.__G.mission.rig.speed > 25 && window.__G.mission.rig.air <= 0)"}, "after_ms": 1400},
    "wait_for": {"js": "!!document.querySelector('#burst[data-kind=airtime]:not([hidden])')", "timeout_ms": 20000}},
   {"id": "torn-open", "name": "Torn open", "kind": "moment", "moment": "torn-open",
    "steps": [{"eval": "window.__G.debug.start('agnes'); window.__G.debug.gun(); window.__G.debug.tear()"}],

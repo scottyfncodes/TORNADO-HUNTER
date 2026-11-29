@@ -22,13 +22,13 @@ export function debugApi(G) {
     gun() { const x = m(); x.enterGun('manual'); G.bot = 'storm'; return true; },
     // a ramp laid square in front of the truck at speed, and the throttle held down until it lands
     async airtime() {
-      const x = m(), r = x.rig, keep = G.input.axes; await until(G, () => x.time > 0.6, 5);
-      const u = Math.atan2(r.vx, r.vz) || r.heading; x.chase.firstRamp = true; x.chase.place(r.x + Math.sin(u) * 45, r.z + Math.cos(u) * 45, u);
+      const x = m(), r = x.rig, keep = G.input.axes; await until(G, () => x.time > 0.2, 5);
+      const u = Math.atan2(r.vx, r.vz) || r.heading; x.chase.firstRamp = true; x.chase.place(r.x + Math.sin(u) * 28, r.z + Math.cos(u) * 28, u);
       G.input.axes = () => ({ steer: 0, throttle: 1 }); r.speed = Math.max(r.speed, 30); r.vx = Math.sin(u) * r.speed; r.vz = Math.cos(u) * r.speed;
       await until(G, () => r.air > 0.02, 6); await until(G, () => r.air <= 0, 6); G.input.axes = keep; return r.air <= 0;
     },
     // a band's last strength taken out of its heart: TORN OPEN
-    tear() { const x = m(); x.damageStorm(x.hp + 1, x.aimPoint(x.gn.weak.clone()), true); return x.stage; },
+    async tear() { const x = m(); await until(G, () => x.gn.on && x.time - x.seatT > 1.0, 6); x.damageStorm(x.hp + 1, x.aimPoint(x.gn.weak.clone()), true); return x.stage; }, // (a second on the gun first: the shot's 'before')
     // the rocket off Sparks' launcher, fired dead on the lead the moment the wall opens
     async killShot() { toKill(); const x = m(); await until(G, () => x.coreOpen, 8); x.gn.aimAtLead(0); return x.killShot(); },
     // the harpoon window allowed to run out: the storm tears free (the timeout path, the same one a miss ends on)
