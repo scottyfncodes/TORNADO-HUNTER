@@ -137,17 +137,24 @@ export class Chase {
       this.airMax = 0; this.burstAir = false; r.jump = false;
     }
     r.pitchX = (r.pitchX || 0) * Math.exp(-dt * 10);
+    // over the lip: on the slope last step and past its top now, however far past (at 60 m/s a step is a metre at 60 fps and
+    // three at 20; a window just beyond the lip let a fast truck step over it and never leave the ground)
+    const prev = this.onRamp;
+    if (prev) {
+      const p = this.on(prev, r), along = r.vx * prev.dx + r.vz * prev.dz;
+      if (p.a >= L / 2 && Math.abs(p.l) < FEEL.rampWid / 2 + 1) {
+        this.onRamp = null; prev.used = true;
+        if (along >= FEEL.rampMinSpeed) { r.y = w.heightAt(r.x, r.z) + H; r.vy = along * FEEL.rampVy; r.air = 0.01; r.jump = true; G.fx.puff(r.x, r.y, r.z, 8, '#cdb27a', 0.6, 2); G.kickFov(); if (m.stats) m.stats.jumps = (m.stats.jumps || 0) + 1; }
+        return;
+      }
+    }
     let q = null, o = null;
-    for (const c of this.ramps) { const p = this.on(c, r); if (Math.abs(p.l) < FEEL.rampWid / 2 + 0.4 && p.a > -L / 2 - 0.5 && p.a < L / 2 + 0.8) { q = c; o = p; break; } }
+    for (const c of this.ramps) { const p = this.on(c, r); if (Math.abs(p.l) < FEEL.rampWid / 2 + 0.4 && p.a > -L / 2 - 0.5 && p.a < L / 2) { q = c; o = p; break; } }
     if (!q) { this.onRamp = null; return; }
     const along = r.vx * q.dx + r.vz * q.dz;
     if (along <= 0) { this.onRamp = null; return; } // driving down the back of one: it is just earth
-    if (o.a < L / 2) { // up the slope: ride its surface, nose up
-      const k = clamp((o.a + L / 2) / L, 0, 1); r.y = w.heightAt(r.x, r.z) + H * k; r.pitchX = -Math.atan2(H, L); r.sync(w, 0); this.onRamp = q;
-    } else if (this.onRamp === q) { // over the lip
-      this.onRamp = null; q.used = true;
-      if (along >= FEEL.rampMinSpeed) { r.y = w.heightAt(r.x, r.z) + H; r.vy = along * FEEL.rampVy; r.air = 0.01; r.jump = true; G.fx.puff(r.x, r.y, r.z, 8, '#cdb27a', 0.6, 2); G.kickFov(); if (m.stats) m.stats.jumps = (m.stats.jumps || 0) + 1; }
-    }
+    // up the slope: ride its surface, nose up
+    const k = clamp((o.a + L / 2) / L, 0, 1); r.y = w.heightAt(r.x, r.z) + H * k; r.pitchX = -Math.atan2(H, L); r.sync(w, 0); this.onRamp = q;
   }
 
   update(dt, t) {
