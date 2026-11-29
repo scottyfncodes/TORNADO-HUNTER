@@ -36,6 +36,21 @@ export function wheelParts(wr, wide, low) {
   return [T, S];
 }
 
+// 2.30: modelled vehicles. A body built in Blender (art-direction/models/<id>.py, exported per material class as three.js
+// geometry with sRGB vertex colours) replaces the block-built one; the turret, cradle, light bar, beacon and upgrade parts stay
+// code-built on top, at the same dimensions, so handling, aim and every attachment are unchanged. If the file is missing the
+// block-built body is used.
+export const MODELS = {};
+function toGeo(v) {
+  const g = new THREE.BufferGeometry(), c = new Float32Array(v.c.length), col = new THREE.Color();
+  for (let i = 0; i < c.length; i += 3) { col.setRGB(v.c[i], v.c[i + 1], v.c[i + 2], THREE.SRGBColorSpace); c[i] = col.r; c[i + 1] = col.g; c[i + 2] = col.b; }
+  g.setAttribute('position', new THREE.Float32BufferAttribute(v.p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(v.n, 3)); g.setAttribute('color', new THREE.BufferAttribute(c, 3));
+  return g;
+}
+export async function loadModels(ids = ['mule']) {
+  await Promise.all(ids.map(async (id) => { try { const j = await (await fetch(new URL(`../assets/models/${id}.json`, import.meta.url))).json(); MODELS[id] = Object.fromEntries(Object.entries(j).map(([k, v]) => [k, toGeo(v)])); } catch (e) { console.warn(`model ${id}: block-built`, e); } }));
+}
+
 function buildModel(def, envMap, glowTex, low, ups = {}) {
   const g = new THREE.Group(), L = def.len, W = def.wid, id = def.id, P = [], K = [], M = [], Gl = [], lit = [], B = def.body, BE = lite(def.body), T = def.trim, TE = lite(def.trim, 0.18);
   const wr = id === 'bulldog' ? 0.78 : 0.64, base = wr + 0.34; // lifted: daylight between tyre and arch
@@ -43,7 +58,9 @@ function buildModel(def, envMap, glowTex, low, ups = {}) {
   K.push(bev(W * 0.8, 0.26, L * 0.96, INK, 0, base - 0.22, 0, 0.04)); // frame rails
   const plate = (y, z) => { P.push(bev(0.44, 0.2, 0.025, CREAM, 0, y, z, 0.01, '#fffaf0')); K.push(bev(0.34, 0.06, 0.006, INK, 0, y, z - 0.014, 0.002)); };
   const flaps = (zr, x) => { for (const sx of [1, -1]) K.push(bev(0.36, 0.42, 0.035, INK, sx * x, base - 0.18, zr, 0.012)); };
-  if (id === 'mule') {
+  const MD = MODELS[id];
+  if (id === 'mule' && MD) cradle(P, K, W, -L / 2 + 0.5, base + 0.56); // the modelled body (lamps, glass, chrome and all) is added below
+  else if (id === 'mule') {
     P.push(bev(W, 0.62, L, B, 0, base + 0.25, 0, 0.07, BE), bev(W + 0.03, 0.15, L * 0.985, T, 0, base + 0.3, 0, 0.03, TE), bev(W + 0.03, 0.07, L * 0.985, '#8a3415', 0, base + 0.1, 0, 0.02));
     P.push(bev(W * 0.95, 0.12, L * 0.3, B, 0, base + 0.6, L * 0.33, 0.04, BE), bev(W * 0.42, 0.06, L * 0.24, B, 0, base + 0.68, L * 0.33, 0.025, BE)); // hood and its power bulge
     K.push(bev(W * 0.64, 0.36, 0.06, INK, 0, base + 0.3, L / 2 + 0.01, 0.02)); for (const y of [-0.09, 0, 0.09]) M.push(bev(W * 0.58, 0.035, 0.04, CHROME, 0, base + 0.3 + y, L / 2 + 0.045, 0.01)); // grille
@@ -109,9 +126,10 @@ function buildModel(def, envMap, glowTex, low, ups = {}) {
   // roof light bar: four amber lamps, always on in the gloom
   K.push(bev(W * 0.84, 0.1, 0.16, INK, 0, cabTop, barZ, 0.03));
   for (const x of [-0.36, -0.12, 0.12, 0.36]) lit.push(bev(0.3, 0.24, 0.22, AMBER, x * W, cabTop + 0.16, barZ, 0.04, '#ffe08a'));
-  lit.push(bev(0.44, 0.24, 0.1, '#fff6d6', W * 0.33, base + 0.3, L / 2 + 0.08, 0.03), bev(0.44, 0.24, 0.1, '#fff6d6', -W * 0.33, base + 0.3, L / 2 + 0.08, 0.03), bev(0.3, 0.2, 0.1, '#ff3f8e', W * 0.38, base + 0.3, -L / 2 - 0.03, 0.03), bev(0.3, 0.2, 0.1, '#ff3f8e', -W * 0.38, base + 0.3, -L / 2 - 0.03, 0.03));
-  for (const sx of [1, -1]) K.push(bev(0.36, 0.26, 0.04, INK, sx * W * 0.38, base + 0.3, -L / 2 - 0.015, 0.01)); // tail-lamp bezels
+  if (!MD) lit.push(bev(0.44, 0.24, 0.1, '#fff6d6', W * 0.33, base + 0.3, L / 2 + 0.08, 0.03), bev(0.44, 0.24, 0.1, '#fff6d6', -W * 0.33, base + 0.3, L / 2 + 0.08, 0.03), bev(0.3, 0.2, 0.1, '#ff3f8e', W * 0.38, base + 0.3, -L / 2 - 0.03, 0.03), bev(0.3, 0.2, 0.1, '#ff3f8e', -W * 0.38, base + 0.3, -L / 2 - 0.03, 0.03));
+  if (!MD) for (const sx of [1, -1]) K.push(bev(0.36, 0.26, 0.04, INK, sx * W * 0.38, base + 0.3, -L / 2 - 0.015, 0.01)); // tail-lamp bezels
   // materials: painted body, chrome, glass that mirrors the storm, lamps; the low tier draws the lot in one Lambert
+  if (MD) { P.push(MD.paint, MD.dark); M.push(MD.chrome); Gl.push(MD.glass); lit.push(MD.lamp); } // (merge copies: grime and ao below mark the copies, not the shared model)
   const y0 = base - 0.45, y1 = base + 0.55, body = ao(grime(merge([...P, ...K]), y0, y1), 1, y0, base + 0.9, 0.62), chrome = M.length ? ao(grime(merge(M), y0, y1, 0.4), 1, y0, base + 0.9, 0.7) : null, glass = Gl.length ? merge(Gl) : null;
   const mat = low ? new THREE.MeshLambertMaterial({ vertexColors: true }) : null;
   const paint = mat || new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.52, metalness: 0.22, envMap, envMapIntensity: 0.75 });
@@ -127,7 +145,7 @@ function buildModel(def, envMap, glowTex, low, ups = {}) {
   turret.add(new THREE.Mesh(ao(merge(tp), 1, -0.1, 1.0, 0.7), paint), new THREE.Mesh(merge(tm), steel));
   g.add(turret); g.userData.turret = turret;
   // wheels: rubber with a tread, steel rims and lugs. Each is a group, turned and steered as one
-  const [wt, ws] = wheelParts(wr, 0.56, low), tyreGeo = merge(wt), rimGeo = merge(ws), rubber = mat || new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.92, metalness: 0, envMap, envMapIntensity: 0.25 });
+  const [wt, ws] = MD ? [[MD.wheel_tyre], [MD.wheel_rim]] : wheelParts(wr, 0.56, low), tyreGeo = merge(wt), rimGeo = merge(ws), rubber = mat || new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.92, metalness: 0, envMap, envMapIntensity: 0.25 });
   g.userData.wheels = [];
   const track = W / 2 + (id === 'whippet' ? 0.3 : 0.14);
   for (const [sx, sz] of [[1, 1], [-1, 1], [1, -1], [-1, -1]]) { const w = new THREE.Group(); w.add(new THREE.Mesh(tyreGeo, rubber), new THREE.Mesh(rimGeo, steel)); w.position.set(sx * track, wr, sz * L * 0.33); w.rotation.order = 'YXZ'; w.userData.front = sz > 0; g.add(w); g.userData.wheels.push(w); }

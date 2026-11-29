@@ -8,7 +8,7 @@ import { audio } from './audio.js';
 import { Sky } from './sky.js';
 import { Crops } from './crops.js';
 import { World, TOWNS } from './world.js';
-import { Rig } from './rig.js';
+import { Rig, loadModels } from './rig.js';
 import { Storm } from './tornado.js';
 import { Fx } from './fx.js';
 import { Mission } from './combat.js';
@@ -280,7 +280,7 @@ async function boot() {
   fetch('assets/brand/palette.json').then((r) => r.json()).then((p) => { const st = document.documentElement.style; for (const [k, v] of Object.entries({ bg: p.background, surface: p.surface, primary: p.primary, accent: p.accent, text: p.text, signal: p.signal, wheat: p.wheat })) if (v) st.setProperty('--' + k, v); }).catch(() => {});
   const fill = $('load-fill'), prog = (v) => { fill.style.transform = `scaleX(${v})`; };
   G.sky = new Sky(scene, camera, !!G.low); G.sky.low = !!G.low; G.world = new World(scene, G.sky); G.fx = new Fx(scene, camera, G.world, G.sky.uniforms, !!G.low);
-  await G.sky.load(); prog(0.2);
+  await Promise.all([G.sky.load(), loadModels()]); prog(0.2); // (2.30: the modelled vehicles, src/rig.js)
   await G.world.load((v) => prog(0.2 + v * 0.6));
   await G.fx.load(); prog(0.95);
   G.crops = G.low ? null : new Crops(scene, G.world, G.sky.uniforms, false); // the near field stands up (src/crops.js); not on the low tier, which keeps its frame rate
