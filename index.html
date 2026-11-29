@@ -6,7 +6,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="description" content="Chase super tornadoes at 140 mph in an overpowered storm truck. Drive in, take the turret, shoot down what it throws, rocket the core.">
 <meta name="author" content="HaveAnApp">
-<meta name="theme-color" content="#0e1b1d">
+<meta name="theme-color" content="#1b231e">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -17,8 +17,9 @@
 <link rel="icon" href="assets/icons/favicon-16.png" type="image/png" sizes="16x16">
 <link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png" sizes="180x180">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="preload" href="fonts/alfa-slab-one-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="preload" href="fonts/barlow-semi-condensed-latin-600-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/big-shoulders-display-latin-900-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/barlow-condensed-latin-600-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/barlow-condensed-latin-800-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="ui/styles.css">
 </head>
 <body>
@@ -46,7 +47,11 @@
     <div class="plate hud-data"><span class="lbl">Data</span><b id="hud-data">0</b></div>
     <button class="plate icon-btn" id="btn-pause" aria-label="Pause and menu"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M6 4h4v16H6zM14 4h4v16h-4z" fill="currentColor"/></svg></button>
   </div>
-  <div class="plate hud-bark" id="hud-bark" hidden><b id="bark-name"></b><span id="bark-text"></span></div>
+  <div class="plate hud-bark" id="hud-bark" hidden><i class="face" id="bark-face" aria-hidden="true"></i><b id="bark-name"></b><span id="bark-text"></span></div>
+  <div class="rec" id="hud-rec" aria-hidden="true"><i></i>REC</div>
+  <div class="grab" id="grab" hidden><span>IT HAS YOU · SHOOT THE HEART</span><div class="bar2"><i id="grab-got"></i></div></div>
+  <div class="gauge" id="gauge" hidden><span id="gauge-label">DEPLOY ON THE GREEN</span><div class="track"><i class="sweet" id="gauge-sweet"></i><i class="needle" id="gauge-needle"></i></div></div>
+  <div class="pip" id="pip" aria-hidden="true" hidden></div>
   <div class="callout" id="hud-callout" hidden></div>
   <div class="coach" id="hud-coach"></div>
   <div class="storm-arrow" id="storm-arrow" hidden><svg viewBox="0 0 24 24" width="30" height="30" aria-hidden="true"><path d="M12 2l9 18H3z" fill="currentColor"/></svg></div>
@@ -63,12 +68,16 @@
     <button class="pad-btn pad-drive gun-only" id="btn-drive" aria-label="Take the wheel"><span>Drive</span><kbd>F</kbd></button>
     <button class="pad-btn pad-swap gun-only" id="btn-swap" aria-label="Switch weapon"><span id="swap-label">Rockets</span><small id="swap-hint"></small><kbd>Q</kbd></button>
     <button class="pad-btn pad-fire gun-only" id="btn-fire" aria-label="Fire"><span id="fire-label">Fire</span><small id="fire-hint"></small><kbd>Space</kbd></button>
+    <button class="pad-btn pad-od gun-only" id="btn-od" aria-label="Overdrive"><span>Overdrive</span><i class="fill" id="od-fill"></i><kbd>R</kbd></button>
   </div>
 </section>
 
+<div class="rec rec-title" aria-hidden="true"><i></i>REC<span class="tape" id="tape">TAPE 03 · 16:42:07</span></div><div class="vf" aria-hidden="true"></div>
+<div id="burst" hidden aria-live="polite"><b id="burst-w"></b><small id="burst-s"></small></div>
 <main id="title" class="screen screen-title" hidden>
   <div class="title-block">
-    <h1 class="wordmark"><img src="ui/wordmark.svg" alt="Tornado Hunter" width="340" height="102"></h1>
+    <p class="kicker" id="title-kicker">Storm chase footage · Tornado Alley</p>
+    <h1 class="wordmark"><img src="assets/brand/logo.svg" alt="Tornado Hunter" width="510" height="165"></h1>
     <p class="tagline">Chase it. Hook it. Kill shot.</p>
     <div class="title-actions">
       <button class="slab slab-primary" id="btn-start">Start the chase</button>

@@ -5,7 +5,7 @@
 import { FEEL } from './config.js';
 
 const keys = new Set();
-const pressed = { action: 0, boost: 0, mode: 0, swap: 0, pause: 0, skip: 0 }; // time of the last unconsumed press
+const pressed = { action: 0, boost: 0, mode: 0, swap: 0, pause: 0, skip: 0, overdrive: 0 }; // time of the last unconsumed press
 let stickId = null, stickOrigin = { x: 0, y: 0 }, stick = { x: 0, y: 0, active: false };
 let now = 0, touchSeen = false, els = null, enabled = false, mode = 'drive', modeAt = 0;
 const STICK_R = 56, GUARD = FEEL.gunGuard;
@@ -22,6 +22,7 @@ function onKey(e, down) {
     if (k === 'ShiftLeft' || k === 'ShiftRight') latch('boost');
     if (k === 'KeyF' || k === 'KeyE') latch('mode');
     if (k === 'KeyQ' || k === 'Tab') latch('swap');
+    if (k === 'KeyR') latch('overdrive'); // 2.29 (Shift fires it too, on the gun)
     if (k === 'Escape' || k === 'KeyP') latch('pause');
   }
   if (!down) { if (k === 'Space' || k === 'Enter') fire.key = false; fire.stale.delete(k); }
@@ -99,7 +100,7 @@ function dropHeld() {
   aim.ptrs.clear(); aim.dx = aim.dy = 0; fire.ptrs.clear(); fire.mouse = false; fire.key = false;
   fire.stale.clear(); for (const k of keys) fire.stale.add(k); // a key held through the switch means nothing until it is pressed again
   for (const k in pressed) if (k !== 'pause') pressed[k] = 0;
-  if (els) for (const b of [els.fire, els.action, els.boost, els.swap, els.drive]) b && b.classList.remove('down');
+  if (els) for (const b of [els.fire, els.action, els.boost, els.swap, els.drive, els.od]) b && b.classList.remove('down');
 }
 
 export const input = {
@@ -121,7 +122,7 @@ export const input = {
     document.addEventListener('mousemove', (e) => { if (document.pointerLockElement && mode === 'gun' && enabled) { aim.dx += e.movementX || 0; aim.dy += e.movementY || 0; } });
     document.addEventListener('mousedown', (e) => { if (document.pointerLockElement && mode === 'gun' && enabled && e.button === 0 && !guarded()) fire.mouse = true; });
     document.addEventListener('mouseup', () => { fire.mouse = false; });
-    bindButton(dom.action, 'action'); bindButton(dom.boost, 'boost'); bindButton(dom.swap, 'swap'); bindButton(dom.drive, 'mode'); bindFire(dom.fire);
+    bindButton(dom.action, 'action'); bindButton(dom.boost, 'boost'); if (dom.od) bindButton(dom.od, 'overdrive'); bindButton(dom.swap, 'swap'); bindButton(dom.drive, 'mode'); bindFire(dom.fire);
     // iOS: no rubber-banding, pinch or double-tap zoom on the play surface
     for (const ev of ['gesturestart', 'gesturechange', 'dblclick', 'contextmenu']) document.addEventListener(ev, (e) => e.preventDefault(), { passive: false });
     document.addEventListener('touchmove', (e) => { if (enabled) e.preventDefault(); }, { passive: false });

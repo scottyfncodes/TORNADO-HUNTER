@@ -114,6 +114,52 @@ export const FEEL = {
   autoStandoff: 0.7,          // share of the danger zone the autodrive holds
   autoSpeed: 0.92,            // share of top speed it will use: it never boosts, it never takes the racing line
 
+  // ---- 2.29: the chase pays for driving ----
+  forecastLead: 3.2,          // s between the storm deciding a turn and making it: the forecast track is on the ground for that long
+  forecastRange: 640,         // m: inside this the turn is forecast (beyond it nobody is close enough to cut it off)
+  interceptAngle: 50,         // degrees between your heading and the storm's at the moment you cross into the zone: at least this is cutting it off, not tailing it
+  interceptMinStorm: 8,       // m/s: a storm crawling (hooked, staggered) cannot be intercepted
+  interceptBoost: 1,          // share of a full charge
+  interceptRockets: 1,        // into the rack, up to its most
+  interceptData: 12,
+  ambushSeconds: 5,           // s the guns hit harder after an intercept (the first strike)
+  ambushMul: 1.5,
+  rampEvery: [5, 9],          // s between ramps placed ahead of a truck at the wheel
+  rampAhead: [170, 240],      // m ahead of the truck, on its line
+  rampMinSpeed: 18,           // m/s to leave the ground off one
+  rampVy: 0.24,               // m/s up per m/s forward at the lip: 60 m/s is 14 m/s up, about 1.2 s in the air
+  rampLen: 9, rampWid: 7, rampHigh: 2.2, // m
+  airBoost: 0.35,             // share of a charge per second in the air
+  airBurst: 0.55,             // s in the air before it counts as AIRTIME
+  cleanLanding: 20,           // degrees between the nose and the direction of travel for a clean landing
+  cleanBoost: 0.25,           // share of a charge for landing it clean
+  rough: 0.72,                // share of speed kept through a crooked landing (and a short stumble)
+  // ---- 2.29: the fight is physical ----
+  overdriveCrits: 40,         // critical rounds on the heart to fill OVERDRIVE
+  overdriveSeconds: 4,
+  overdriveRate: 2,           // rounds per second multiplier
+  overdriveMul: 1.5,          // damage multiplier
+  critStopEvery: 12,          // every this many crits a hit-stop and a chunk torn out
+  critStop: 0.05,             // s
+  grabSeconds: 3.2,           // s to shoot free of a grab
+  grabBreak: 0.12,            // share of a band to put into it to break free
+  grabPull: 22,               // m/s^2 toward the funnel while it has you
+  grabHull: 14,               // hull lost if it keeps you
+  // ---- 2.29: the finale can be missed ----
+  harpoonSpeed: 140,          // m/s: no homing, it flies where it was aimed and drops
+  harpoonGravity: 9,          // m/s^2
+  harpoonShots: 2,
+  harpoonHit: 1.5,            // times the glow's radius that counts as hooked
+  deployPeriod: 1.6,          // s for the DEPLOY needle to sweep and come back
+  deploySweet: 0.22,          // share of the sweep that is the green band
+  dorothyDrums: 2,
+  coreCycle: 2.4,             // s between the wall opening on the core
+  coreOpen: 0.9,              // s it stays open
+  killRockets: 2,
+  killSpeed: 220,             // m/s: dumb-fire, straight
+  killHit: 1.0,               // times the core's radius that counts
+  freeRecover: 0.45,          // share of strength a storm takes back when it tears free of the finale
+
   // ---- weather ----
   hailFirst: [20, 30], hailSeconds: [10, 13], hailGap: [28, 42], // s
   hailGrip: 0.3,              // share of sideways grip lost on ice
@@ -227,6 +273,7 @@ export const STORMS = [
     r0: 11, r1: 74, height: 310, suckR: 115, suck: 12, killR: 15, dorothyRange: 135,
     attackEvery: [2.8, 2.2], attacks: [['debris', 'debris', 'crosswind', 'big'], ['debris', 'big', 'lightning', 'crosswind', 'debris']],
     volley: [1, 2], unlocks: 'bulldog', // (2.23: blueprints come one storm sooner, so each rig has fights left to be used in)
+    twist: { id: 'ropeout', grabs: [0.5], jink: 0.35, cycle: 1.0 }, // 2.29: the teacher grabs once a band, the glow jinks gently; in the kill phase he ropes out (the window shrinks as the clock runs)
     heart: 4.6, // degrees: the least its heart may look from the truck (2.28). A rope's heart is 6 m, 2.7 degrees with the touch assist from where the gun is held: smaller than a thumb's error. Now about 5.75, between Midnight's 5.1 and Agnes's 7.1. Only Pete needs it: the others' are bigger, and the Sisters' small one is hers
     // harpooned: the teacher. Small lunges, long warnings, long breathers. Metres of reach, and multipliers on TETHER
     tether: { jitter: 1.5, restless: 3, aggressive: 9, violent: 17, windup: 1.2, rest: 1.35, fury: 0.7 },
@@ -240,6 +287,7 @@ export const STORMS = [
     attackEvery: [2.7, 2.3, 1.9], attacks: [['field', 'big', 'debris'], ['field', 'big', 'lightning', 'field'], ['field', 'field', 'big', 'lightning']],
     volley: [2, 2, 3], unlocks: 'whippet',
     tether: { jitter: 2.5, restless: 5, aggressive: 14, violent: 30, windup: 1.05, rest: 1.1, fury: 0.95 }, // a lot of storm moving a long way
+    twist: { id: 'grabber', grabs: [0.66, 0.33], pull: 1.35, drift: 22, jink: 0.45, cycle: 1.1 }, // 2.29: she grabs twice a band and pulls hardest; DOROTHY's ring drifts with her bulk
   },
   {
     id: 'sisters', name: 'The Sisters', ef: 4, type: 'Multi-vortex', bands: 3, stageHp: 240, zone: 215,
@@ -250,6 +298,7 @@ export const STORMS = [
     attackEvery: [2.9, 2.5, 2.1], attacks: [['debris', 'lightning', 'crosswind'], ['debris', 'big', 'lightning', 'crosswind'], ['field', 'big', 'lightning', 'debris']],
     volley: [2, 2, 3], satellites: [3, 4, 5], unlocks: null,
     tether: { jitter: 2, restless: 4, aggressive: 12, violent: 24, windup: 1, rest: 0.95, fury: 1.1 }, // the angriest; her satellites keep circling the anchor
+    twist: { id: 'hop', grabs: [0.5], jink: 0.55, hop: 2.2, cycle: 0.95 }, // 2.29: for the harpoon and the kill shot her heart hops to a sister every 2.2 s: hit the one that glows
   },
   // 2.26: the fourth, after the Sisters. The fight is at night: the world is dark, the truck's headlights throw a pool ahead of
   // it, and the lightning (a strike every couple of seconds out in the country) is what shows you the funnel and the ground.
@@ -263,13 +312,14 @@ export const STORMS = [
     attackEvery: [2.6, 2.2, 1.85], attacks: [['debris', 'lightning', 'big', 'debris'], ['lightning', 'debris', 'big', 'lightning', 'crosswind'], ['lightning', 'field', 'big', 'debris', 'lightning']],
     volley: [2, 3, 3], unlocks: null,
     tether: { jitter: 2, restless: 4.5, aggressive: 13, violent: 26, windup: 1.05, rest: 1.0, fury: 1.0 }, // between Agnes and the Sisters, but you see the windup by its heart
+    twist: { id: 'lightning', grabs: [0.5], jink: 0.5, cycle: 1.0 }, // 2.29: its core is only exposed when the lightning flashes: wait for the light
   },
 ];
 
 export const RIGS = [
   { id: 'mule', name: 'The Mule', blurb: 'A lifted farm pickup with a machine gun. Balanced: the reach and the punch the other guns are measured against.', price: 0,
     gun: { name: 'Machine gun', dps: 1, range: 1, every: 0.085, sound: 'mg' },
-    speed: 1.0, accel: 1.0, turn: 1.0, hull: 1.0, resist: 1.0, boost: 1.0, body: '#e0662b', trim: '#f3ecd8', len: 4.8, wid: 2.2, hgt: 1.1 },
+    speed: 1.0, accel: 1.0, turn: 1.0, hull: 1.0, resist: 1.0, boost: 1.0, body: '#c23a2c', trim: '#f3ecd8', len: 4.8, wid: 2.2, hgt: 1.1 },
   { id: 'bulldog', name: 'Bulldog', blurb: 'An armoured wedge with a minigun: 35% more damage, but it reaches wreckage 15% less far. Most hull, shrugs off the wind, turns like a barn.', price: 450, needs: 'pete',
     gun: { name: 'Minigun', dps: 1.35, range: 0.85, every: 0.045, sound: 'minigun' },
     speed: 0.9, accel: 0.85, turn: 0.82, hull: 1.6, resist: 0.55, boost: 0.9, body: '#4f6b54', trim: '#ffc531', len: 5.4, wid: 2.6, hgt: 1.5 },
@@ -290,7 +340,7 @@ export const CREW = [
 ];
 
 // Doc's science bus, when you are the one driving it: heavy, steady, hard to push around
-export const BUS = { id: 'bus', name: 'Science bus', gun: { name: '', dps: 0, range: 1, every: 1, sound: 'mg' }, speed: 0.92, accel: 1.05, turn: 0.88, hull: 1, resist: 0.45, boost: 1, body: '#d9cfae', trim: '#3d7f86', len: 6.8, wid: 2.4, hgt: 1.5 };
+export const BUS = { id: 'bus', name: 'Science bus', gun: { name: '', dps: 0, range: 1, every: 1, sound: 'mg' }, speed: 0.92, accel: 1.05, turn: 0.88, hull: 1, resist: 0.45, boost: 1, body: '#353d42', trim: '#c9412e', len: 6.8, wid: 2.4, hgt: 1.5 };
 
 // kept so old saves load; the gadget slot was retired with the tether fight
 export const GADGETS = [{ id: 'anchor', name: 'Ground Anchor' }, { id: 'thumper', name: 'Thumper' }];

@@ -35,9 +35,9 @@ function camper(low) { // a tired pickup under a camper shell twice its age; Spa
   return V;
 }
 function harpooner(low) { // Winch's flatbed: a launcher the size of a telegraph pole and the drum of cable that feeds it
-  const V = kit(), body = '#2f8f9a', BE = lite(body), b = 0.98;
-  V.P.push(bev(2.2, 0.55, 5.6, body, 0, b + 0.2, 0, 0.06, BE), bev(2.23, 0.13, 5.5, CREAM, 0, b + 0.24, 0, 0.03, '#fffaf0'), bev(2.1, 0.12, 1.5, body, 0, b + 0.52, 2.0, 0.04, BE));
-  V.P.push(bev(2.06, 0.8, 1.45, body, 0, b + 0.9, 0.75, 0.06, BE), bev(2.1, 0.1, 1.5, CREAM, 0, b + 1.34, 0.75, 0.03, '#fffaf0')); V.Gl.push(bev(1.8, 0.42, 0.04, GLASS, 0, b + 0.98, 1.48, 0.012, null, -0.2), bev(1.6, 0.34, 0.03, GLASS, 0, b + 1.0, 0.02, 0.01)); for (const sx of [1, -1]) V.Gl.push(bev(0.03, 0.38, 1.0, GLASS, sx * 1.035, b + 0.98, 0.75, 0.01));
+  const V = kit(), body = '#d6ae3e', BE = lite(body, 0.35), b = 0.98; // faded school-bus yellow, an ink stripe down the flank
+  V.P.push(bev(2.2, 0.55, 5.6, body, 0, b + 0.2, 0, 0.06, BE), bev(2.23, 0.13, 5.5, INK, 0, b + 0.24, 0, 0.03), bev(2.1, 0.12, 1.5, body, 0, b + 0.52, 2.0, 0.04, BE));
+  V.P.push(bev(2.06, 0.8, 1.45, body, 0, b + 0.9, 0.75, 0.06, BE), bev(2.1, 0.1, 1.5, INK, 0, b + 1.34, 0.75, 0.03)); V.Gl.push(bev(1.8, 0.42, 0.04, GLASS, 0, b + 0.98, 1.48, 0.012, null, -0.2), bev(1.6, 0.34, 0.03, GLASS, 0, b + 1.0, 0.02, 0.01)); for (const sx of [1, -1]) V.Gl.push(bev(0.03, 0.38, 1.0, GLASS, sx * 1.035, b + 0.98, 0.75, 0.01));
   V.P.push(bev(2.3, 0.14, 3.0, INK, 0, b + 0.52, -1.3, 0.03)); for (let i = 0; i < 7; i++) V.M.push(bev(2.2, 0.03, 0.06, '#5d6967', 0, b + 0.6, -2.6 + i * 0.43, 0.01)); // the deck and its tread bars
   for (const sx of [1, -1]) V.P.push(bev(0.4, 0.4, 1.2, INK, sx * 0.9, b + 0.8, -0.4, 0.04, '#3a4446')); // toolboxes either side
   V.M.push(bev(1.8, 0.4, 0.08, CHROME, 0, b + 0.2, 2.82, 0.03), bev(2.3, 0.2, 0.26, CHROME, 0, b - 0.05, 2.9, 0.05), bev(2.3, 0.2, 0.22, CHROME, 0, b - 0.05, -2.9, 0.05));
@@ -50,12 +50,12 @@ function harpooner(low) { // Winch's flatbed: a launcher the size of a telegraph
   return V;
 }
 function bus(low) { // a short bus retired from school and drafted into science; DOROTHY racked on the roof
-  const V = kit(), body = '#d9cfae', BE = lite(body, 0.35), TE = '#3d7f86', b = 1.0;
-  V.P.push(bev(2.4, 2.0, 5.2, body, 0, b + 1.0, -0.6, 0.12, BE), bev(2.43, 0.2, 5.2, TE, 0, b + 0.75, -0.6, 0.04, lite(TE, 0.2)), bev(2.2, 0.16, 5.0, '#b9af90', 0, b + 2.06, -0.6, 0.04));
+  const V = kit(), body = '#353d42', BE = lite(body, 0.25), TE = '#c9412e', b = 1.0; // a dark instrument van, a red stripe, the dishes on the roof
+  V.P.push(bev(2.4, 2.0, 5.2, body, 0, b + 1.0, -0.6, 0.12, BE), bev(2.43, 0.2, 5.2, TE, 0, b + 0.75, -0.6, 0.04, lite(TE, 0.2)), bev(2.2, 0.16, 5.0, '#2a3034', 0, b + 2.06, -0.6, 0.04));
   for (const sx of [1, -1]) for (let i = 0; i < 5; i++) V.Gl.push(bev(0.03, 0.5, 0.76, GLASS, sx * 1.205, b + 1.45, 1.35 - i * 0.92, 0.01)); // a window each, pillars between
   V.P.push(bev(2.2, 0.9, 1.5, body, 0, b + 0.45, 2.6, 0.08, BE)); V.Gl.push(bev(2.0, 0.6, 0.06, GLASS, 0, b + 1.5, 2.02, 0.012, null, -0.15));
   V.M.push(bev(1.7, 0.4, 0.08, CHROME, 0, b + 0.4, 3.37, 0.03), bev(2.3, 0.2, 0.28, CHROME, 0, b + 0.02, 3.42, 0.05), bev(2.3, 0.2, 0.24, CHROME, 0, b + 0.02, -3.25, 0.05)); for (const y of [-0.1, 0.05]) V.P.push(bev(1.5, 0.05, 0.03, INK, 0, b + 0.4 + y, 3.42, 0.01));
-  V.P.push(bev(1.3, 1.5, 0.05, '#cfc5a3', 0, b + 1.05, -3.21, 0.03)); V.Gl.push(bev(0.9, 0.5, 0.02, GLASS, 0, b + 1.5, -3.24, 0.01)); V.M.push(bev(0.24, 0.05, 0.04, CHROME, 0.45, b + 1.0, -3.25, 0.01)); // the emergency door
+  V.P.push(bev(1.3, 1.5, 0.05, '#2f363a', 0, b + 1.05, -3.21, 0.03)); V.Gl.push(bev(0.9, 0.5, 0.02, GLASS, 0, b + 1.5, -3.24, 0.01)); V.M.push(bev(0.24, 0.05, 0.04, CHROME, 0.45, b + 1.0, -3.25, 0.01)); // the emergency door
   V.P.push(bev(2.0, 0.08, 3.6, INK, 0, b + 2.3, -0.9, 0.02), bev(0.08, 0.3, 3.6, INK, 0.96, b + 2.2, -0.9, 0.02), bev(0.08, 0.3, 3.6, INK, -0.96, b + 2.2, -0.9, 0.02)); // roof rack
   V.M.push(cyl(0.7, 0.2, 0.3, '#b9b39f', -0.4, b + 2.7, -1.8, 14, 0.5), cyl(0.05, 0.05, 0.5, INK, -0.4, b + 2.45, -1.8, 6), cyl(0.28, 0.12, 0.5, '#b9b39f', 0.6, b + 2.5, 0.4, 10, Z), cyl(0.28, 0.12, 0.5, '#b9b39f', 0.1, b + 2.5, 0.4, 10, Z));
   V.P.push(bev(0.9, 0.5, 0.7, '#c9412e', 0.4, b + 2.56, -0.6, 0.05, '#e0705e'), bev(0.04, 2.0, 0.04, INK, 0.9, b + 3.2, 0.8, 0.01));

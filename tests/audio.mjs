@@ -109,7 +109,7 @@ try {
     const btn = document.getElementById('p-sound'), lab = () => btn.textContent; out.labels = [lab()];
     btn.click(); out.labels.push(lab()); await wait(400); const n1 = A.musicState().notes; await wait(700); out.offNotes = A.musicState().notes - n1; out.offState = A.musicState().on; out.savedMusic = JSON.parse(localStorage.getItem('tornado-hunter/v1')).settings.music;
     btn.click(); out.labels.push(lab()); out.muted = A.muted; btn.click(); out.labels.push(lab()); out.backOn = A.musicState().on && !A.muted;
-    while (!m.result && m.time < 300) { note(); if (m.view === 'drive' && /BOOST/.test(m.coachLine()) && m.rig.boostCharge >= 1) m.rig.boost(); if (m.phase === 'rip' && m.dropped) m.act(); await frame(); }
+    while (!m.result && m.time < 300) { note(); if (m.view === 'drive' && /BOOST/.test(m.coachLine()) && m.rig.boostCharge >= 1) m.rig.boost(); if (m.phase === 'rip' && m.dropped && m.deploySweet()) m.act(); /* (2.29: DEPLOY on the needle) */ await frame(); }
     out.won = !!(m.result && m.result.won); G.fast = 0; G.bot = false; G.input.axes = axes0;
     // from the kill to the results, and on: how long until the screen, and whether any second of it is silent
     const t0 = performance.now(); out.rms = []; let shown = null, acc = 0, cnt = 0, sec = 0;

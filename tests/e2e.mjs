@@ -32,7 +32,7 @@ async function finale(page, { id, seed, driver, scenario = 'full' }) {
     while (s.bandsLeft > 1) { await until(() => m.phase === 'chase', 30, 'back to the chase'); m.damageStorm(m.hp + 1, { x: s.x, y: 40, z: s.z }); }
     await until(() => m.phase === 'chase', 30, 'the last band'); m.damageStorm(m.hp + 1, { x: s.x, y: 40, z: s.z });
     log.stagger = m.phase === 'stagger' && m.gn.seatId === 'harpoon';
-    await until(() => { if (m.phase === 'stagger' && !m.harpoonBusy) m.fireHarpoon(); return m.phase === 'rip'; }, 12, 'the harpoon to land');
+    await until(() => { if (m.phase === 'stagger' && !m.harpoonBusy) G.debug.harpoon(); return m.phase === 'rip'; }, 20, 'the harpoon to land'); // (2.29: it flies, up to two shots)
     G.fast = 2;
     log.hooked = { bus: !!m.home && m.rig.def.id === 'bus', tether: !!m.tether, seed: m.tetherSeed, hookT: m.hookT };
     log.radius = m.tether.radius; log.wall = m.dropR - FEEL.dropMargin + TETHER.hitPad;
@@ -75,13 +75,13 @@ async function finale(page, { id, seed, driver, scenario = 'full' }) {
       }
       await until(() => m.dropped || m.phase !== 'rip', 25, 'DOROTHY to be set down');
       log.dropped = m.dropped; log.leftAtDrop = m.hookT; log.braked = Math.hypot(m.rig.vx, m.rig.vz);
-      log.drum = m.dropped && m.dorothy.visible && Math.abs(m.ringDist - m.dropR) < 12 && Math.hypot(m.dorothy.position.x - s.ax, m.dorothy.position.z - s.az) < m.dropR + 6; // she is on the ground, on the ring
+      log.drum = m.dropped && m.dorothy.visible && Math.abs(m.ringDist - m.dropR) < 12 && Math.hypot(m.dorothy.position.x - m.ringX, m.dorothy.position.z - m.ringZ) < m.dropR + 6 /* 2.29: Agnes's ring drifts */; // she is on the ground, on the ring
       if (!m.dropped) return { ...log, phaseAfter: m.phase };
-      for (let i = 0; i < 3; i++) await frame(); log.deploy = m.act(); await frame();
+      for (let i = 0; i < 3; i++) await frame(); await until(() => m.deploySweet(), 4, 'the DEPLOY needle'); log.deploy = m.act(); await frame();
       log.dorothy = m.phase === 'dorothy'; log.swarm = !!(G.fx.swarm && G.fx.swarm.on); log.cine = !!m.cine;
       G.fast = 6; await until(() => m.phase === 'kill', 10, 'the core to go critical');
       log.killSeat = m.gn.seatId; log.killTether = !!m.tether;
-      await until(() => { if (m.phase === 'kill' && m.reload <= 0) m.killShot(); return !!m.result; }, 15, 'the kill shot');
+      await until(() => { if (m.phase === 'kill') G.debug.fire(); return !!m.result; }, 15, 'the kill shot');
       log.result = { won: m.result.won, reason: m.result.reason, phase: m.phase, tug: s.tug, tether: m.tether };
       // the data: every band's shards, the last one's included, banked once; the HUD, the results screen and the save agree
       const atEnd = m.result.data; G.fast = 6; await until(() => G.resultShown, 15, 'the results screen');
@@ -101,7 +101,7 @@ async function shoot(page, id, file) {
     G.tetherSeed = 99; G.startMission(def); G.fast = 6; const m = G.mission, s = m.storm, frame = () => new Promise((r) => requestAnimationFrame(r));
     while (s.bandsLeft > 1) { while (m.phase !== 'chase') await frame(); m.damageStorm(m.hp + 1, { x: s.x, y: 40, z: s.z }); }
     while (m.phase !== 'chase') await frame(); m.damageStorm(m.hp + 1, { x: s.x, y: 40, z: s.z });
-    while (m.phase !== 'rip') { if (m.phase === 'stagger' && !m.harpoonBusy) m.fireHarpoon(); await frame(); }
+    while (m.phase !== 'rip') { if (m.phase === 'stagger' && !m.harpoonBusy) G.debug.harpoon(); await frame(); }
     G.fast = 1; m.hookT = 6; // into the second act, the bus three quarters of the way in
     const axes0 = G.input.axes; G.input.axes = () => { const r = m.rig, dx = s.ax - r.x, dz = s.az - r.z, l = Math.hypot(dx, dz) || 1, hx = Math.sin(r.heading), hz = Math.cos(r.heading); return { steer: Math.max(-1, Math.min(1, (hx * dz / l - hz * dx / l) * 3)), throttle: m.ringDist - m.dropR > 45 ? 1 : 0 }; };
     const t0 = m.time; while (!(m.tether && m.tether.tier === 2 && m.tether.step === 'windup' && m.tether.stepT > m.tether.stepDur * 0.75) && m.time - t0 < 30 && m.phase === 'rip') { if (m.hookT < 3) m.hookT = 6; await frame(); }
@@ -139,7 +139,7 @@ try {
       ok(L.result && L.result.won && L.result.reason === 'destroyed' && !L.result.tug && !L.result.tether, `${tag}: no victory`);
       const D = L.data || {};
       ok(D.atEnd === D.live && D.hud === D.atEnd && D.shown === '+' + D.atEnd && D.banked === D.atEnd && D.owed === 0, `${tag}: the data does not agree: result ${D.atEnd}, after the shards ${D.live}, HUD ${D.hud}, results ${D.shown}, banked ${D.banked}`);
-      ok(['Time', 'Hull left', 'Accuracy', 'Critical hits', 'Near misses'].every((k) => (D.rows || []).includes(k)), `${tag}: the results do not read back every number the grade reads (${(D.rows || []).join(', ')})`);
+      ok(['Time', 'Hull left', 'Accuracy', 'Critical hits', 'Driving'].every((k) => (D.rows || []).includes(k)), `${tag}: the results do not read back every number the grade reads (${(D.rows || []).join(', ')})`);
       ok(D.atEnd >= D.floor, `${tag}: ${D.atEnd} data banked, less than the bands and the win pay (${D.floor}): a band's shards went missing`);
       ok(D.after === D.banked, `${tag}: a second completion paid again (${D.banked} then ${D.after})`);
       if (driver === 'attentive') ok(lungeHits.length === 0, `${tag}: an attentive driver was bitten by a telegraphed lunge ${JSON.stringify(lungeHits)}`);
@@ -166,13 +166,13 @@ try {
     m.rig.place(s.x + 150, s.z, -Math.PI / 2, G.world); m.storm.vx = 0; await until(() => m.view === 'gun', 5, 'auto seat'); note('auto'); await frame(); await frame(); out.tones.auto = document.getElementById('hud-coach').className;
     while (s.bandsLeft > 1) { await until(() => m.phase === 'chase', 30, 'chase'); if (m.view !== 'gun') m.enterGun('auto'); m.damageStorm(m.hp + 1, { x: s.x, y: 40, z: s.z }); note('band'); }
     await until(() => m.phase === 'chase', 30, 'last band'); m.damageStorm(m.hp + 1, { x: s.x, y: 40, z: s.z }); note('harpoon');
-    await until(() => { if (m.phase === 'stagger' && !m.harpoonBusy) m.fireHarpoon(); return m.phase === 'rip'; }, 12, 'hook'); note('bus');
+    await until(() => { if (m.phase === 'stagger' && !m.harpoonBusy) G.debug.harpoon(); return m.phase === 'rip'; }, 20, 'hook'); note('bus');
     m.rig.place(s.ax + m.dropR + 2, s.az, -Math.PI / 2, G.world); m.home.place(s.ax - 140, s.az, Math.PI / 2, G.world); await until(() => m.dropped, 6, 'drop'); // your own rig where its autodrive holds it
     // DEPLOY, and a tap in the same moment: that tap started it, it must not skip it
-    G.fast = 1; m.act(); tap(); await frame(); await frame(); const t0 = m.time; await until(() => m.time - t0 > 0.5, 3, 'half a second'); out.skips.deployTap = m.phase !== 'dorothy';
+    G.fast = 1; await until(() => m.deploySweet(), 4, 'the DEPLOY needle'); m.act(); tap(); await frame(); await frame(); const t0 = m.time; await until(() => m.time - t0 > 0.5, 3, 'half a second'); out.skips.deployTap = m.phase !== 'dorothy';
     if (skipAt !== null) { tap(); for (let i = 0; i < 4; i++) await frame(); out.skips.dorothy = { phase: m.phase, after: +(m.time - t0).toFixed(2), coach: m.coachLine() }; }
     G.fast = 4; await until(() => m.phase === 'kill', 8, 'kill'); note('kill'); out.killSeat = m.gn.seatId; out.view = G.input.mode;
-    out.guarded = !G.input.firing; await until(() => m.reload <= 0 && m.gn.locked, 5, 'lock'); G.fast = 1; m.killShot(); await frame(); await frame(); const t1 = m.time; await until(() => m.time - t1 > 0.35 || m.result, 3, 'rocket away');
+    out.guarded = !G.input.firing; await until(() => m.reload <= 0 && m.coreOpen, 5, 'the wall to open'); G.fast = 1; G.debug.fire(); await frame(); await frame(); const t1 = m.time; await until(() => m.time - t1 > 0.35 || m.result, 3, 'rocket away');
     out.skipLine = m.cine ? m.coachLine() : null; if (skipAt !== null) { tap(); for (let i = 0; i < 4; i++) await frame(); out.skips.kill = { result: m.result && m.result.reason, after: +(m.time - t1).toFixed(2) }; }
     await until(() => !!m.result, 8, 'result'); out.seen = { ...G.save.s.seen }; out.result = m.result.reason; G.fx.calm = false; G.fast = 1;
     // the reasons for the game taking your seat back: the line running out
@@ -208,7 +208,7 @@ try {
     const out = { storm: m.def.id, want: dailyFor(day).storm.id, daily: m.daily, j: trail.j.slice(0, 8).map((v) => v.toFixed(8)), a: trail.a.slice(0, 16).map((v) => v.toFixed(8)), hail0, used: G.save.s.daily.used, chip: document.getElementById('storm-ef').textContent };
     if (finish) { // see it to the end: shed every band, harpoon, DOROTHY, kill shot
       G.fast = 6; const s = m.storm; m.rig.hull = m.rig.hullMax;
-      while (!m.result) { if (m.phase === 'chase') m.damageStorm(m.hp + 1, { x: s.x, y: 40, z: s.z }); else if (m.phase === 'stagger' && !m.harpoonBusy) m.fireHarpoon(); else if (m.phase === 'rip') { if (!m.dropped) { m.rig.place(s.ax + m.dropR + 2, s.az, -Math.PI / 2, G.world); m.home.place(s.ax - 140, s.az, Math.PI / 2, G.world); } else m.act(); } else if (m.phase === 'kill' && m.reload <= 0 && m.gn.locked) m.killShot(); await frame(); }
+      while (!m.result) { if (m.phase === 'chase') m.damageStorm(m.hp + 1, { x: s.x, y: 40, z: s.z }); else if (m.phase === 'stagger' && !m.harpoonBusy) G.debug.harpoon(); else if (m.phase === 'rip') { if (!m.dropped) { m.rig.place(s.ax + m.dropR + 2, s.az, -Math.PI / 2, G.world); m.home.place(s.ax - 140, s.az, Math.PI / 2, G.world); } else if (m.deploySweet()) m.act(); } else if (m.phase === 'kill') G.debug.fire(); await frame(); }
       while (!G.resultShown) await frame(); out.tether = m.tetherSeed === dailyFor(day).tetherSeed; out.result = { ...G.save.s.daily.result, rows: undefined }; out.streak = { ...G.save.s.streak }; out.share = !document.getElementById('res-share').hidden; out.grade = document.getElementById('res-letter').textContent;
     }
     Math.random = R; G.fast = 1; return out;
@@ -355,7 +355,7 @@ try {
     ok(/^WINCH IS CLOSING IN: \d+ M$/.test(L.coachFar) || /WINCH'S HARPOON IS UP/.test(L.coachFar), `${L.id}: the coach line did not say he was closing in (${L.coachFar})`);
     ok(L.retFar && L.hintFar === 'CLOSING IN' && L.notes.includes('CLOSING IN') && L.refused >= 1, `${L.id}: a press out of range was not answered with CLOSING IN (${JSON.stringify(L.notes)}, reticle far ${L.retFar}, hint ${L.hintFar})`);
     ok(L.held !== null && L.held < 0.2, `${L.id}: the window ran down ${L.held} s while Winch was closing in`);
-    ok(L.hooked && L.lockAfter !== null && L.lockAfter <= 1.2, `${L.id}: in range, the lock and the hook did not follow (${L.lockAfter}, ${L.hooked})`);
+    ok(L.hooked, `${L.id}: in range, the bot's aimed harpoon did not hook (2.29: no lock in the finale; it flies where it is aimed)`);
   }
   const fair = await page.evaluate(async () => {
     const { STORMS, FEEL } = await import('/src/config.js'); const G = window.__G, frame = () => new Promise((r) => requestAnimationFrame(r));

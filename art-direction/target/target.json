@@ -1,0 +1,33 @@
+{
+ "style": "halftone-comic",
+ "look_name": "Halftone Comic",
+ "style_how": "picked",
+ "liked_in_others": "The person picked A (Storm Footage) with the slicker icon, as recommended. No note on the others.",
+ "approved_by": "a person (production_approve)",
+ "icon": "slicker",
+ "icon_idea": "The tornado mark cut in ink from a slicker-yellow field, a tail-light red heart: the boldest at 32 px.",
+ "design": "a",
+ "name": "Storm Footage",
+ "idea": "The game is the tape in the chaser's camcorder: REC, a timecode, viewfinder corners, and the title as the lower third over the storm.",
+ "palette": {
+  "background": "#1b231e",
+  "surface": "#26302a",
+  "primary": "#f2c230",
+  "accent": "#d23a26",
+  "text": "#ede6d3"
+ },
+ "type": {
+  "display": "Big Shoulders Display 900 (condensed, 1990s TV caption)",
+  "body": "Barlow Condensed 400/600/800"
+ },
+ "composition": "Full-bleed graded footage, storm in the upper two thirds; everything the player reads sits left-aligned in a lower third on a deepening vignette; one yellow action, two quiet ones beside each other.",
+ "flavor": "Found storm-chase footage from the summer of 1996: grainy, green-grey, a yellow slicker and a red tail light.",
+ "files": {
+  "phone": "art-direction/target/phone.png",
+  "browser": "art-direction/target/browser.png",
+  "desktop": "art-direction/target/desktop.png",
+  "play": "art-direction/target/play.png",
+  "icon": "art-direction/target/icon.png"
+ },
+ "saved": "2026-11-28T22:29:04+00:00"
+}

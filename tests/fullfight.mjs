@@ -49,7 +49,7 @@ export async function fight(page, { id, skill, seed, daily, rig = 'mule', fast =
     try {
       while (!m.result && m.time < 300) {
         if (m.view === 'drive' && /BOOST/.test(m.coachLine()) && m.rig.boostCharge >= 1 && m.rig.boost()) G.audio.boost();
-        if (m.phase === 'rip' && m.dropped) m.act();
+        if (m.phase === 'rip' && m.dropped && m.deploySweet()) m.act(); // 2.29: DEPLOY on the needle's green
         await frame();
       }
       for (let i = 0; i < 4; i++) await frame();
