@@ -223,7 +223,7 @@ export class Rig {
     const m = this.model; m.position.set(this.x, this.y, this.z);
     world.normalAt(this.x, this.z, _n); if (this.air > 0) _n.set(0, 1, 0);
     _q.setFromUnitVectors(_up, _n); m.quaternion.copy(_q);
-    _e.set(this.squat + (this.pitchX || 0) + (this.air > 0 && !this.jump ? Math.sin(this.air * 5) * 0.4 : 0), this.heading, this.lean || 0, 'YXZ'); // pitchX: up a ramp and in the air off one (2.29); a fling tumbles, a jump does not _q.setFromEuler(_e); m.quaternion.multiply(_q);
+    _e.set(this.squat + (this.pitchX || 0) + (this.air > 0 && !this.jump ? Math.sin(this.air * 5) * 0.4 : 0), this.heading, this.lean || 0, 'YXZ'); _q.setFromEuler(_e); m.quaternion.multiply(_q); // pitchX: up a ramp and in the air off one (2.29); a fling tumbles, a jump does not
     this.steerVis = (this.steerVis || 0) + ((this.steerIn || 0) - (this.steerVis || 0)) * Math.min(1, (dt || 0.016) * 14);
     for (const w of m.userData.wheels) { w.rotation.x = this.wheelSpin; if (w.userData.front) w.rotation.y = -this.steerVis * 0.5; }
     m.userData.turret.rotation.y = this.aim - this.heading;
