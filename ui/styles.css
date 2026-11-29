@@ -444,7 +444,7 @@ body:not(.playing) #lens { display: none; }
 #burst::before { content: ""; position: absolute; z-index: -1; inset: -34% -18%; background: radial-gradient(circle, rgba(17, 21, 17, 0.55) 1.8px, transparent 2px) 0 0 / 7px 7px; -webkit-mask: radial-gradient(closest-side, #000 40%, transparent); mask: radial-gradient(closest-side, #000 40%, transparent); }
 #burst.go { animation: burst 900ms cubic-bezier(.2, 1.6, .4, 1) both; }
 @keyframes burst { 0% { opacity: 0; transform: translate(-50%, -50%) rotate(-9deg) scale(1.45); } 10% { opacity: 1; transform: translate(-50%, -50%) rotate(-5deg) scale(1); } 80% { opacity: 1; } 100% { opacity: 0; transform: translate(-50%, -50%) rotate(-5deg) scale(1.04); } }
-#burst[data-kind="grab"] b, #burst[data-kind="free"] b, #burst[data-kind="miss"] b { color: var(--accent); }
+#burst[data-kind="grab"] b, #burst[data-kind="free"] b, #burst[data-kind="miss"] b, #burst[data-kind="wreck"] b { color: var(--accent); }
 #burst[data-kind="torn"] b, #burst[data-kind="broke"] b, #burst[data-kind="kill"] b { color: var(--text); text-shadow: 5px 5px 0 var(--accent); }
 #burst[data-kind="hooked"] b, #burst[data-kind="intercept"] b, #burst[data-kind="landing"] b { color: var(--signal); }
 .bursting #hud-callout { visibility: hidden; } /* one shout at a time: the burst is the call */
@@ -488,4 +488,9 @@ body:not(.playing) #lens { display: none; }
 @media (max-width: 620px) and (orientation: portrait) {
   .pad-swap { right: 0; bottom: 220px; }
   .pad-drive { right: 12px; bottom: 320px; }
+}
+/* 2.29: on a tall phone the results run past the fold (the stats, the blueprint); the two actions stay pinned to the panel's
+   foot and the rest scrolls above them, so FIGHT IT AGAIN is never cut off at the edge */
+@media (max-width: 620px) and (orientation: portrait) {
+  .screen-results .panel > .btn-row { position: sticky; bottom: calc(-1 * var(--s5)); z-index: 1; margin: 0 calc(-1 * var(--s5)) calc(-1 * var(--s5)); padding: var(--s3) var(--s5) var(--s5); background: var(--bg); border-top: 1px solid var(--line); }
 }

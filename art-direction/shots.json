@@ -29,7 +29,7 @@
    "wait_for": {"js": "!!document.querySelector('#burst[data-kind=free]:not([hidden])')", "timeout_ms": 30000}},
   {"id": "wreck", "name": "Wrecked: the instant the hull goes", "kind": "fail",
    "steps": [{"eval": "window.__G.debug.start('sisters'); window.__G.debug.wreck()"}],
-   "wait_for": {"js": "!!(window.__G.mission && window.__G.mission.result && !window.__G.mission.result.won) && document.getElementById('results').hidden", "timeout_ms": 20000}},
+   "wait_for": {"js": "!!document.querySelector('#burst[data-kind=wreck]:not([hidden])') && document.getElementById('results').hidden", "timeout_ms": 20000}},
   {"id": "results", "name": "Results after a win", "kind": "results",
    "steps": [{"eval": "window.__G.debug.start('pete'); window.__G.debug.win()"}],
    "wait_for": {"selector": "#results.won:not([hidden])", "timeout_ms": 40000}}

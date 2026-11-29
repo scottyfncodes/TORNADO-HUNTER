@@ -446,7 +446,7 @@ export class Mission {
       s.die(); fx.slowMo(1.4); fx.flash(1); fx.shake(18); fx.hitStop(0.12); this.G.audio.win(); this.G.audio.death(); this.say('win'); fx.blowout(s.x, s.groundY + 24, s.z, 60, PALETTE.accent, 1);
       for (let i = 0; i < 4; i++) fx.anim(0.25 + i * 0.3, () => {}, () => { fx.explode(s.x + rand(-20, 20), s.groundY + 20 + i * 28, s.z + rand(-20, 20), 22); this.G.audio.boom(0.8); fx.shake(8); });
       fx.shardBurst(s.x, s.groundY + 14, s.z, 20, this.rig, (i) => this.G.audio.pickup(i));
-    } else { this.G.audio.fail(); this.rig.dead = true; const d = this.dist || 1; this.rig.fling((this.rig.x - s.x) / d, (this.rig.z - s.z) / d, 24, 13); fx.explode(this.rig.x, this.rig.y + 2, this.rig.z, 14); this.G.audio.boom(0.9); }
+    } else { this.G.audio.fail(); this.rig.dead = true; this.G.hud.burst('wreck', 'WRECKED!', reason === 'wrecked' ? 'THE HULL IS GONE' : ''); fx.shake(14); fx.flash(0.6, PALETTE.accent); const d = this.dist || 1; this.rig.fling((this.rig.x - s.x) / d, (this.rig.z - s.z) / d, 24, 13); fx.explode(this.rig.x, this.rig.y + 2, this.rig.z, 14); this.G.audio.boom(0.9); }
     this.result = { won, reason, storm: this.def, data: Math.round(this.data), lines, time: this.time, stats: this.stats, rematch: this.rematch, hull: Math.max(0, this.rig.hull), hullMax: this.rig.hullMax, rows: this.rows(), daily: this.daily };
   }
 
