@@ -24,9 +24,9 @@ export class Hud {
   deny(id) { const b = $(id); if (!b) return; b.classList.remove('deny'); void b.offsetWidth; b.classList.add('deny'); }
   show(on) { this.el.hidden = !on; if (!on) { this.last = {}; this.ret.hidden = true; } }
   // 2.29: a big beat punches in over the footage as a comic burst (and is gone in under a second)
-  burst(kind, text, sub = '') {
-    const e = $('burst'); $('burst-w').textContent = text; $('burst-s').textContent = sub; e.dataset.kind = kind; e.hidden = false;
-    e.classList.remove('go'); void e.offsetWidth; e.classList.add('go'); document.body.classList.add('bursting'); this.burstAt = this.clock; clearTimeout(this.burstT); this.burstT = setTimeout(() => { e.hidden = true; e.classList.remove('go'); document.body.classList.remove('bursting'); }, 950);
+  burst(kind, text, sub = '', ms = 950) {
+    const e = $('burst'); $('burst-w').textContent = text; $('burst-s').textContent = sub; e.dataset.kind = kind; e.hidden = false; e.style.animationDuration = `${ms - 50}ms`;
+    e.classList.remove('go'); void e.offsetWidth; e.classList.add('go'); document.body.classList.add('bursting'); this.burstAt = this.clock; clearTimeout(this.burstT); this.burstT = setTimeout(() => { e.hidden = true; e.classList.remove('go'); document.body.classList.remove('bursting'); }, ms);
   }
   flash(strength, color) { this.flashV = Math.max(this.flashV, strength * 0.7); this.flashEl.style.background = color || '#ffffff'; }
 
