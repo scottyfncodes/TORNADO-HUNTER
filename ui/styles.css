@@ -483,3 +483,9 @@ body:not(.playing) #lens { display: none; }
 .hud-bark.has-face { grid-template-columns: 40px 1fr; column-gap: var(--s2); align-items: center; }
 .hud-bark .face { grid-row: 1 / span 2; width: 40px; height: 40px; background: center / cover no-repeat var(--surface); border: 2px solid var(--ink); }
 .hud-bark:not(.has-face) .face { display: none; }
+/* 2.29: a tall phone on the gun. ROCKETS and DRIVE sat in the middle of the bottom edge, over your own gun barrel; they stack up
+   the right edge above OVERDRIVE instead, where the thumb on FIRE reaches them */
+@media (max-width: 620px) and (orientation: portrait) {
+  .pad-swap { right: 0; bottom: 220px; }
+  .pad-drive { right: 12px; bottom: 320px; }
+}

@@ -14,7 +14,7 @@ export function debugApi(G) {
   const toKill = () => {
     const x = m(), s = x.storm, r = x.rig; while (s.bandsLeft > 1) { s.snapBand(s.band); x.stage++; }
     const a = Math.atan2(r.x - s.x, r.z - s.z), d = FEEL.rocketRange * 0.6; r.place(s.x + Math.sin(a) * d, s.z + Math.cos(a) * d, a + Math.PI, G.world); x.convoy.place(r);
-    x.phase = 'kill'; x.phaseT = 0; x.killT = x.p.kill; x.reload = 0; x.tries = { harpoon: 0, drums: 0, rockets: FEEL.killRockets }; x.enterGun('kill');
+    x.hp = 0; x.phase = 'kill'; x.phaseT = 0; x.killT = x.p.kill; x.reload = 0; x.tries = { harpoon: 0, drums: 0, rockets: FEEL.killRockets }; x.enterGun('kill');
   };
   const api = {
     start(id = 'pete') { G.startMission(STORMS.find((s) => s.id === id) || STORMS[0]); return true; },
