@@ -6,11 +6,13 @@ An arcade chase-combat game in two seats (third person at the wheel, first perso
 
 ## How it plays
 
-1. **Chase (you drive).** The storm is already running. Dodge what it throws while the crew shoot wreckage out of the air. Get inside the danger zone.
-2. **Guns (you shoot).** Crossing into the zone puts you on the turret, first person, and the truck drives itself. Machine gun on its glowing heart for critical hits (anywhere else on the funnel only glances); shoot down what the storm throws before it lands on you; rockets for cars, tractors and satellite twisters. DRIVE takes the wheel back whenever you want it. It fights in phases: tear it open and it roars, surges and bolts, and you are back at the wheel to outrun the debris wall.
-3. **Harpoon (Winch's truck).** The finale is a seat each: the camera swings across to Winch's harpoon truck. Hold the launcher on the glow until it locks, and hook the storm. It is restrained, not tamed: it goes nowhere, but it fights the line, twisting and lunging, and every lunge that can reach you is telegraphed (it leans, the line goes taut, the ground is marked) before it comes.
-4. **DOROTHY (Doc's bus).** You have the wheel of the science bus. Drive it right to the foot of the harpooned funnel, past its lunges, into the green ring, and DOROTHY is set down. Hit DEPLOY: a swarm of sensors is sucked in and swirls inside the funnel; the camera rides with them while the truck drives itself. The core goes critical.
-5. **Kill shot (Sparks' rocket truck).** Hold the launcher on the glowing core until it locks, then one rocket.
+1. **Chase (you drive).** The storm is already running. Dodge what it throws while the crew shoot wreckage out of the air. Get inside the danger zone. It decides its turns a few seconds early and shows you: a magenta line on the ground and a beam where it will be. Cut across and meet it there for an **intercept** (a boost, a rocket, and five seconds of extra damage on the gun). Dirt ramps turn up in the fields: hit one fast for airtime, and land it straight for another boost.
+2. **Guns (you shoot).** Crossing into the zone puts you on the turret, first person, and the truck drives itself. Machine gun on its glowing heart for critical hits (anywhere else on the funnel only glances); shoot down what the storm throws before it lands on you; rockets for cars, tractors and satellite twisters. DRIVE takes the wheel back whenever you want it. It fights in phases: tear it open and it roars, surges and bolts, and you are back at the wheel to outrun the debris wall. Critical hits charge **OVERDRIVE** (double rate, half again the damage, four seconds). Partway through a phase it **grabs** the truck and drags it toward the funnel: pour fire into its heart to break free, or take the hit and be flung.
+3. **Harpoon (Winch's truck).** The finale is a seat each: the camera swings across to Winch's harpoon truck. There is no lock: the harpoon flies where you aim it and drops, and the glow will not sit still, so lead it (a pip shows where it will be). Two shots. It is restrained, not tamed: it goes nowhere, but it fights the line, twisting and lunging, and every lunge that can reach you is telegraphed (it leans, the line goes taut, the ground is marked) before it comes.
+4. **DOROTHY (Doc's bus).** You have the wheel of the science bus. Drive it right to the foot of the harpooned funnel, past its lunges, into the green ring, and DOROTHY is set down. Hit DEPLOY when the needle is in the green, or she tumbles (two drums): a swarm of sensors is sucked in and swirls inside the funnel; the camera rides with them while the truck drives itself. The core goes critical.
+5. **Kill shot (Sparks' rocket truck).** The rocket flies straight. The core is walled shut and opens in beats: fire into the open wall, on the pip. Two rockets.
+
+**It can get away.** Miss every harpoon, drum or rocket (or let a window run out) and the storm **tears free**: back to the chase with some of its strength back, to run it down again.
 
 Whenever the game changes your seat for you, the line under the storm says why, and how to take the wheel back. The DOROTHY ride and the kill-shot camera play in full the first time; after that a tap skips them.
 
@@ -20,9 +22,9 @@ Hail cores and lightning come and go over a fight: stones on the lens, a slick r
 
 **Touch, at the wheel:** hold the left half of the screen to drive, slide to steer, pull back to brake, pull back while steering to drift. Right thumb: BOOST, and one big button that is always the next step (GUNS, HARPOON, DOROTHY).
 
-**Touch, on the gun:** drag anywhere to aim, hold FIRE (the thumb on FIRE can slide to aim too). ROCKETS / GUN swaps weapon, DRIVE takes the wheel.
+**Touch, on the gun:** drag anywhere to aim, hold FIRE (the thumb on FIRE can slide to aim too). ROCKETS / GUN swaps weapon, OVERDRIVE fires when it is charged, DRIVE takes the wheel.
 
-**Keyboard and mouse:** WASD or arrows drive, Space takes the turret, Shift boost. On the gun: mouse or arrows aim, click or Space fires, Q swaps weapon, F takes the wheel. Esc or P pause.
+**Keyboard and mouse:** WASD or arrows drive, Space takes the turret, Shift boost. On the gun: mouse or arrows aim, click or Space fires, Q swaps weapon, R fires OVERDRIVE, F takes the wheel. Esc or P pause.
 
 ## Run it
 

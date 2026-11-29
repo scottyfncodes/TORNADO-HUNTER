@@ -17,6 +17,7 @@ import { Gunner, TARGET } from './gunner.js';
 import { Tether } from './tether.js';
 import { stream } from './daily.js';
 import { SetPiece } from './setpiece.js';
+import { Chase } from './chase.js';
 
 const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _c = new THREE.Vector3();
 const _hb = {}; // the band the heart is on (centre, radius, height), for its size
@@ -29,7 +30,11 @@ const STARTS = { pete: [768, -1100, 0], agnes: [-1050, 768, Math.PI / 2], sister
 const SEATS = { harpoon: 'harpoon', kill: 'rocket' };
 // DOROTHY herself: a steel drum of sensors with a beacon on it, set down at the foot of the funnel
 const DOROTHY_GEO = merge([cyl(0.95, 1.05, 1.5, '#c9cdca', 0, 0.75, 0, 10), cyl(1.0, 1.0, 0.22, '#e8b21c', 0, 0.5, 0, 10), cyl(1.0, 1.0, 0.22, '#e8b21c', 0, 1.1, 0, 10), cyl(0.8, 0.95, 0.12, '#1b2224', 0, 1.56, 0, 10),
-  cyl(0.2, 0.2, 0.5, '#62f58c', 0.4, 1.85, 0.25, 7), cyl(0.2, 0.2, 0.5, '#62f58c', -0.4, 1.85, 0.25, 7), cyl(0.2, 0.2, 0.5, '#62f58c', 0, 1.85, -0.42, 7), box(0.08, 1.3, 0.08, '#1b2224', 0, 2.2, 0), box(0.3, 0.3, 0.3, '#ffc531', 0, 2.95, 0)]);
+  cyl(0.2, 0.2, 0.5, '#62f58c', 0.4, 1.85, 0.25, 7), cyl(0.2, 0.2, 0.5, '#62f58c', -0.4, 1.85, 0.25, 7), cyl(0.2, 0.2, 0.5, '#62f58c', 0, 1.85, -0.42, 7), box(0.08, 1.3, 0.08, '#1b2224', 0, 2.2, 0), box(0.3, 0.3, 0.3, '#ffc531', 0, 2.95, 0),
+  // 2.29: her yellow roll cage, four posts and two square frames, so she reads as a thing built to be left in a tornado
+  ...[[1, 1], [1, -1], [-1, 1], [-1, -1]].map(([x, z]) => box(0.12, 1.78, 0.12, '#e8b21c', x * 1.1, 0.89, z * 1.1)),
+  ...[0.08, 1.7].flatMap((y) => [box(2.32, 0.1, 0.1, '#e8b21c', 0, y, 1.1), box(2.32, 0.1, 0.1, '#e8b21c', 0, y, -1.1), box(0.1, 0.1, 2.32, '#e8b21c', 1.1, y, 0), box(0.1, 0.1, 2.32, '#e8b21c', -1.1, y, 0)])]);
+const _sat = new THREE.Vector3();
 const SMALL = ['cow', 'bale', 'cow', 'door', 'cow', 'sign'], BIG = ['car', 'tractor'];
 
 export class Mission {
@@ -58,14 +63,14 @@ export class Mission {
     this.staggerT = 0; this.hookT = 0; this.tether = null; this.tetherSeed = 0; this.mercyT = 0; this.taughtLunge = false; this.home = null; this.busUnit = null; this.dropped = false; this.line = null; this.surge = null; this.wind = null; this.windWait = 0; this.hz = []; this.sats = []; this.attackT = 3.2;
     this.dist = lead; this.tension = null; this.bark = null; this.barkT = 0; this.callout = null; this.calloutT = 0; this.calloutUp = 0; this.callQ = []; this.far = 0;
     this.seatT = -9; this.attacks = 0; this.lastAttack = ''; this.lastAimed = false; this.pipT = 0; this.seatWhy = ''; this.seatNote = null; this.skipped = false;
-    this.stats = { snaps: 0, shot: 0, rockets: 0, direct: 0, hits: 0, close: 0, dorothys: 0, fired: 0, rounds: 0, crits: 0, sats: 0 }; // fired: turret rounds that hit something, rounds: all of them
+    this.stats = { snaps: 0, shot: 0, rockets: 0, direct: 0, hits: 0, close: 0, dorothys: 0, fired: 0, rounds: 0, crits: 0, sats: 0, intercepts: 0, airtime: 0, jumps: 0, grabs: 0, freed: 0 }; // fired: turret rounds that hit something, rounds: all of them
     // how each phase went, for the share text: hull lost at the wheel and the turret's rounds per band, each window of the finale
     this.rec = { wheel: [], rounds: [], hits: [], harpoon: [], dorothy: [], kill: [], busHits: 0 };
     this.gn = new Gunner(this, upgrades);
     this.dorothy = new THREE.Mesh(DOROTHY_GEO, new THREE.MeshLambertMaterial({ vertexColors: true })); this.dorothy.scale.setScalar(1.5); this.dorothy.visible = false; G.scene.add(this.dorothy);
-    this.say('start'); this.spawnSats(); this.sp = new SetPiece(this);
+    this.say('start'); this.spawnSats(); this.sp = new SetPiece(this); this.chase = new Chase(this); this.ambushT = 0;
   }
-  dispose() { this.sp.dispose(); this.leaveBus(); this.G.scene.remove(this.dorothy); this.dorothy.material.dispose(); this.gn.dispose(); this.storm.dispose(); this.convoy.dispose(); for (const s of this.sats) { s.storm.dispose(); this.G.scene.remove(s.mark); } this.rig.dispose(); this.G.fx.reset(); }
+  dispose() { this.chase.dispose(); this.sp.dispose(); this.leaveBus(); this.G.scene.remove(this.dorothy); this.dorothy.material.dispose(); this.gn.dispose(); this.storm.dispose(); this.convoy.dispose(); for (const s of this.sats) { s.storm.dispose(); this.G.scene.remove(s.mark); } this.rig.dispose(); this.G.fx.reset(); }
 
   jr(a, b) { return a + this.rj() * (b - a); } // a juke draw
   ar(a, b) { return a + this.ra() * (b - a); } // an attack draw
@@ -103,7 +108,9 @@ export class Mission {
   earn(n) { if (this.result) return; this.data += n * this.p.dataMul; }
   get dropR() { return this.storm.radiusAt(0.02) + FEEL.dropMargin; } // the ring at the funnel's foot where DOROTHY is set down
   // the ring is drawn round the line's anchor, not the funnel: you drive to a place, not after every lunge
-  get ringDist() { return Math.hypot(this.rig.x - this.storm.ax, this.rig.z - this.storm.az); }
+  get ringDist() { return Math.hypot(this.rig.x - this.ringX, this.rig.z - this.ringZ); }
+  get ringX() { const d = this.def.twist && this.def.twist.drift; return this.storm.ax + (d ? Math.cos(this.time * 0.4) * d : 0); } // 2.29: Agnes's ring drifts with her bulk
+  get ringZ() { const d = this.def.twist && this.def.twist.drift; return this.storm.az + (d ? Math.sin(this.time * 0.4) * d : 0); }
   get shield() { return this.phase === 'stagger' || this.phase === 'rip' ? 0 : this.hp / this.stageMax; }
   get stability() { return this.shield; }
   get stormMph() { return Math.round(Math.hypot(this.storm.vx, this.storm.vz) * FEEL.mph); }
@@ -139,7 +146,7 @@ export class Mission {
     const s = this.storm, b = s.band; if (this.result || !b) return false;
     if (this.phase === 'chase') { if (this.sp.busy) return false; if (this.sp.armed) this.sp.cancel(); this.enterGun('manual'); return true; } // not while the elevator is coming down
     if (this.phase === 'stagger') { this.enterGun('harpoon'); return true; }
-    if (this.phase === 'rip') { if (!this.dropped) return false; this.deployNow = true; return true; } // DEPLOY, once she is on the ground (done at the top of the next step: it changes which rig is yours)
+    if (this.phase === 'rip') { if (!this.dropped) return false; if (this.deploySweet()) this.deployNow = true; else this.tumble(); return true; } // DEPLOY, once she is on the ground, on the needle (done at the top of the next step: it changes which rig is yours)
     if (this.phase === 'kill') { this.enterGun('kill'); return true; } // phase 5 is fired from the turret
     return false;
   }
@@ -154,10 +161,13 @@ export class Mission {
   fireHarpoon() {
     const G = this.G, s = this.storm, b = s.band, u = this.seatAt; if (this.phase !== 'stagger' || this.harpoonBusy || !b) return false;
     if (Math.hypot(u.x - s.x, u.z - s.z) > FEEL.harpoonRange) { this.gn.say('CLOSING IN', 0.8); return false; }
-    this.harpoonBusy = true; G.audio.harpoon(); G.fx.shake(3);
-    G.fx.launchHarpoon(this.seatMuzzle(_a), (out) => s.seam(b, u.x, u.z, out), () => {
+    if (!this.tries || this.tries.harpoon <= 0) return false;
+    this.tries.harpoon--; this.harpoonBusy = true; G.audio.harpoon(); G.fx.shake(3); const gn = this.gn, from = this.seatMuzzle(_a).clone(), aimD = gn.weak.distanceTo(from), range = gn.leadOn ? gn.lead.distanceTo(from) : aimD; // range: where it meets the glow
+    // 2.29: no homing. It flies along the sights at FEEL.harpoonSpeed and drops; it bites only if it reaches the glow
+    G.fx.shell('bolt', from, gn.zeroed(from, range, _c).multiplyScalar(FEEL.harpoonSpeed), FEEL.harpoonGravity, (p) => (p.distanceTo(gn.weak) < gn.weakR * FEEL.harpoonHit ? 'hit' : p.distanceTo(from) > Math.max(aimD, range) + 40 ? 'miss' : null), (res, p) => {
       this.harpoonBusy = false; if (this.phase !== 'stagger' || s.band !== b) { G.fx.hideCable(0); return; }
-      this.rec.harpoon.push('g'); this.phase = 'rip'; this.phaseT = 0; this.hookT = this.p.hook; this.line = { u: u === this.rig ? null : u }; this.restrainStart(); G.audio.twang(); G.audio.stagger(); G.fx.hitStop(FEEL.hitStopHarpoon); G.fx.shake(10); G.fx.slowMo(0.35); this.call('HOOKED', 'good', 1.4);
+      if (res !== 'hit') { G.fx.hideCable(0); G.fx.puff(p.x, p.y, p.z, 8, '#b89a58', 0.7); this.missed('harpoon', this.tries.harpoon); return; }
+      this.rec.harpoon.push('g'); this.phase = 'rip'; this.phaseT = 0; this.hookT = this.p.hook; this.line = { u: u === this.rig ? null : u }; this.restrainStart(); G.audio.twang(); G.audio.stagger(); G.fx.hitStop(FEEL.hitStopHarpoon); G.fx.shake(10); G.fx.slowMo(0.35); this.call('HOOKED', 'good', 1.4); G.hud.burst('hooked', 'HOOKED!', 'GET DOROTHY IN');
       s.seam(b, u.x, u.z, _a); G.fx.blowout(_a.x, _a.y, _a.z, 18, PALETTE.primary, 0.5); this.leaveGun(); this.takeBus();
     });
     return true;
@@ -210,7 +220,7 @@ export class Mission {
     const G = this.G, r = this.rig, s = this.storm, d = this.ringDist || 1; this.dropped = true;
     r.vx *= 0.35; r.vz *= 0.35; r.speed *= 0.35; r.immune = Math.max(r.immune, 1.2); // brakes on as she goes: a second to turn away before the wall can hurt you
     // set down on the ring, toward its anchor, and nothing is aimed at the bus while she goes over the tailgate
-    const x = r.x + (s.ax - r.x) / d * 6, z = r.z + (s.az - r.z) / d * 6; this.mercyT = TETHER.mercy; this.dorothy.position.set(x, G.world.heightAt(x, z), z); this.dorothy.rotation.y = Math.random() * 6; this.dorothy.visible = true;
+    const x = r.x + (this.ringX - r.x) / d * 6, z = r.z + (this.ringZ - r.z) / d * 6; this.mercyT = TETHER.mercy; this.dorothy.position.set(x, G.world.heightAt(x, z), z); this.dorothy.rotation.y = Math.random() * 6; this.dorothy.visible = true;
     G.audio.thump(); G.audio.ready_(); G.fx.shake(6); G.fx.hitStop(0.05); G.fx.puff(x, this.dorothy.position.y + 1, z, 10, '#cdb27a', 0.8); G.fx.ringAt(x, this.dorothy.position.y + 2, z, 16, PALETTE.signal, 0.45); this.call('DOROTHY IS DOWN: DEPLOY', 'good', 1.6);
   }
   // the sensors go: up the funnel, and the camera with them. The bus is Doc's again and gets out of there. Then the seat is Sparks'.
@@ -233,16 +243,25 @@ export class Mission {
   killShot() {
     const G = this.G, r = this.rig; if (this.phase !== 'kill' || this.reload > 0 || this.result) return false;
     if (this.dist > FEEL.rocketRange) { this.call('OUT OF RANGE', 'warn', 0.7); return false; }
-    this.reload = FEEL.rocketReload; G.audio.rocket(); G.fx.shake(4); this.rec.kill.push(this.killT >= this.p.kill / 2 ? 'g' : 'y');
+    if (!this.tries || this.tries.rockets <= 0) return false;
+    this.tries.rockets--; this.reload = FEEL.rocketReload; G.audio.rocket(); G.fx.shake(4); this.rkOpen = this.coreOpen; // fired into an open wall: it holds open for this rocket
     this.seatMuzzle(_a); G.fx.flashAt(_a.x, _a.y, _a.z, 7, '#ffb14a', 0.12); G.fx.puff(_a.x, _a.y, _a.z, 5, '#e9e2cc', 0.5, 2);
-    const rk = G.fx.rocket(_a.clone(), (out) => this.aimPoint(out), FEEL.rocketSpeed * 0.7, (pt) => { this.cine = null; this.sawCine('kill'); this.skipped = false; this.impact = pt.clone(); this.rocketHit(pt); }); // impact: where the camera watches it die (2.24)
-    if (rk) { this.cine = { kind: 'rocket', pos: rk.p, at: this.time }; G.fx.slowMo(0.5); r.immune = Math.max(r.immune, 1.5); }
+    // 2.29: dumb-fire. It flies straight along the sights; it kills only if it meets the core while the wall is open
+    const gn = this.gn, from = _a.clone(), aimD = gn.weak.distanceTo(from), range = gn.leadOn ? gn.lead.distanceTo(from) : aimD;
+    const rk = G.fx.shell('rocket', from, gn.zeroed(from, range, _c).multiplyScalar(FEEL.killSpeed), 0, (p) => (p.distanceTo(gn.weak) < gn.weakR * FEEL.killHit ? (this.coreOpen ? 'hit' : 'wall') : p.distanceTo(from) > Math.max(aimD, range) + 50 ? 'miss' : null), (res, pt) => {
+      this.cine = null; this.skipped = false; this.rkOpen = false; if (this.phase !== 'kill' || this.result) return;
+      if (res === 'hit') { this.sawCine('kill'); this.rec.kill.push(this.killT >= this.p.kill / 2 ? 'g' : 'y'); this.impact = pt.clone(); this.rocketHit(pt); return; } // impact: where the camera watches it die (2.24)
+      G.fx.explode(pt.x, pt.y, pt.z, res === 'wall' ? 18 : 10); G.audio.boom(0.6); this.missed(res === 'wall' ? 'wall' : 'rocket', this.tries.rockets);
+    });
+    this.cine = { kind: 'rocket', pos: rk.p, at: this.time }; G.fx.slowMo(0.5); r.immune = Math.max(r.immune, 1.5);
     return true;
   }
   killSat(st) {
     if (st.dead) return; const G = this.G, q = st.storm; st.dead = true; q.die(); this.stats.sats++; this.earn(5);
     G.fx.burst(q.x, q.groundY + 16, q.z, 16, ['#5d6b62', '#b89a58', '#1d2a2b'], 8); G.audio.boom(0.7); this.call('SATELLITE DOWN', 'good', 0.8, 1);
   }
+  // where a satellite twister is `ahead` s from now: it orbits the anchor on a breathing radius (the Sisters' heart hops into one, so it is led there)
+  satAt(st, ahead, out) { const s = this.storm, a = st.ang + s.spin * 0.55 * ahead, rad = 78 + 38 * Math.sin(((st.t || 0) + ahead) * 0.55 + st.i * 2.1); return out.set(s.ax + s.vx * ahead + Math.cos(a) * rad, st.storm.groundY + 30, s.az + s.vz * ahead + Math.sin(a) * rad); } // (the anchor travels at vx,vz)
   aimPoint(out) { const s = this.storm, b = s.band, u = this.seatAt; return b && s.alive ? s.seam(b, u.x, u.z, out) : out.set(s.x, s.groundY + 30, s.z); }
   rocketHit(pt) {
     const G = this.G; G.fx.explode(pt.x, pt.y, pt.z, 28); G.audio.boom(1); G.fx.shake(FEEL.shakeRocket * 1.6); this.storm.hit = 1;
@@ -263,6 +282,8 @@ export class Mission {
   damageStorm(n, pt, crit) {
     if (this.phase !== 'chase' || this.result) return;
     const was = this.hp / this.stageMax; this.hp -= n; const is = this.hp / this.stageMax; this.storm.hit = Math.max(this.storm.hit || 0, crit ? 1 : 0.6);
+    if (this.grab) this.grab.got += n; // shooting your way out of a grab (2.29)
+    else if (this.view === 'gun' && is > 0) for (const th of (this.def.twist && this.def.twist.grabs) || []) if (was > th && is <= th) { this.startGrab(); break; }
     // a band fails in stages you can see and hear: it cracks at two thirds, it is coming apart at one third
     for (const th of [0.66, 0.33]) if (was > th && is <= th && is > 0 && pt) {
       const G = this.G; G.fx.blowout(pt.x, pt.y, pt.z, 22, th > 0.5 ? PALETTE.primary : PALETTE.accent, 0.35); G.audio.crack(); G.audio.stormCrack(th < 0.5); G.fx.shake(4); this.call(th > 0.5 ? 'IT IS CRACKING' : 'IT IS COMING APART', 'good', 0.8, 1);
@@ -270,9 +291,27 @@ export class Mission {
     if (this.hp <= 0) {
       this.hp = 0; const G = this.G, s = this.storm;
       for (let i = 0; i < 6; i++) { const a = i / 6 * 6.283, rr = s.radiusAt(0.1) * 1.4; G.fx.explode(s.x + Math.cos(a) * rr, s.groundY + 18 + Math.random() * 30, s.z + Math.sin(a) * rr, 14); }
-      if (s.bandsLeft > 1) { this.clearCalls(); this.call('TORN OPEN', 'good', 0.75, 4); this.ripBand(); return; }   // a phase lost: it tears, roars, surges and runs, and comes back angrier
-      this.phase = 'stagger'; this.phaseT = 0; this.staggerT = this.p.stagger; this.closeT = 0; this.attackT = 2.5; this.wind = null; this.enterGun('harpoon'); this.note("WEAKENED: WINCH'S HARPOON IS UP");
-      G.audio.stagger(); G.audio.roar(0.8); G.audio.boom(0.9); G.fx.hitStop(0.08); G.fx.shake(11); G.fx.flash(0.6); G.sky.strike(0.8); this.clearCalls(); this.call('WEAKENED', 'good', 1.0, 4); this.clearHazards(true);
+      if (s.bandsLeft > 1) { this.clearCalls(); this.call('TORN OPEN', 'good', 0.75, 4); G.hud.burst('torn', 'TORN OPEN!', `${s.bandsLeft - 1} TO GO`); this.ripBand(); return; }   // a phase lost: it tears, roars, surges and runs, and comes back angrier
+      this.phase = 'stagger'; this.phaseT = 0; this.staggerT = this.p.stagger; this.closeT = 0; this.tries = { harpoon: FEEL.harpoonShots, drums: FEEL.dorothyDrums, rockets: FEEL.killRockets }; this.grab = null; this.attackT = 2.5; this.wind = null; this.enterGun('harpoon'); this.note("WEAKENED: WINCH'S HARPOON IS UP");
+      G.audio.stagger(); G.audio.roar(0.8); G.audio.boom(0.9); G.fx.hitStop(0.08); G.fx.shake(11); G.fx.flash(0.6); G.sky.strike(0.8); this.clearCalls(); this.call('WEAKENED', 'good', 1.0, 4); G.hud.burst('weak', 'WEAKENED!', 'HARPOON IT'); this.clearHazards(true);
+    }
+  }
+  // ---- 2.29: the storm grabs back. Halfway through a band (twice for Agnes) it reaches for the truck and drags it toward the
+  // funnel; put FEEL.grabBreak of a band into its heart in FEEL.grabSeconds and you tear free, or it keeps you: hull, and flung ----
+  startGrab() {
+    const G = this.G; this.stats.grabs++; this.grab = { t: FEEL.grabSeconds, need: this.stageMax * FEEL.grabBreak, got: 0, pull: (this.def.twist && this.def.twist.pull) || 1 };
+    G.hud.burst('grab', 'GRAB!', 'SHOOT THE HEART TO BREAK FREE'); G.audio.roar(0.7); G.audio.gust(); G.fx.shake(10); G.fx.flash(0.35, PALETTE.accent); this.clearCalls(); this.call('IT HAS YOU', 'bad', 1.2, 4);
+  }
+  holdGrab(dt, nx, nz) {
+    const g = this.grab, G = this.G, fx = G.fx, r = this.rig, s = this.storm;
+    if (this.result || this.phase !== 'chase' || !s.alive || (this.view === 'drive' && this.dist > this.zone)) { this.grab = null; return; } // over, or you drove out of it
+    g.t -= dt; fx.shake(2.5); if (Math.random() < dt * 26) fx.puff(r.x - nx * (8 + Math.random() * 30), r.y + 2 + Math.random() * 5, r.z - nz * (8 + Math.random() * 30), 6, '#b89a58', 0.6, 2, -nx * 24, -nz * 24);
+    if (g.got >= g.need) { // torn free: it reels
+      this.grab = null; this.stats.freed++; s.hit = 1; this.attackT = Math.max(this.attackT, 2.2); r.addBoost(0.3); this.earn(6);
+      this.gn.placeSeam(0); const W = this.gn.weak; fx.blowout(W.x, W.y, W.z, 26, PALETTE.primary, 0.6); fx.hitStop(0.08); fx.shake(9); G.audio.twang(); G.audio.boom(0.7);
+      G.hud.burst('broke', 'BROKE FREE!', 'IT REELS'); this.call('BROKE FREE', 'good', 1.0, 3);
+    } else if (g.t <= 0) { // it kept you
+      this.grab = null; if (this.hurt(FEEL.grabHull) && r.hull > 0) { r.fling(nx, nz, 26, 7); this.call('IT HAD YOU', 'bad', 1.0, 3); }
     }
   }
   hurt(n, key = 'hurt') {
@@ -343,6 +382,43 @@ export class Mission {
     } else if (kind === 'crosswind') { const side = this.ra() < 0.5 ? 1 : -1; this.windWait = Math.max(FEEL.telegraphMin, 0.95 * this.p.tele); this.windSide = side; this.call(side > 0 ? 'CROSSWIND  >>>' : '<<<  CROSSWIND', 'bad', this.windWait + 0.4); G.audio.warn(); }
   }
 
+  // ---- 2.29: the finale can be missed ----
+  // each step: the needle on DEPLOY, the wall over the core (open in windows; Pete's shrink as he ropes out, Midnight's come with lightning)
+  finale(dt) {
+    const G = this.G, tw = this.def.twist || {};
+    if (this.phase === 'rip' && this.dropped) this.needleT = (this.needleT || 0) + dt;
+    if (this.phase !== 'kill' || this.result) { this.coreOpen = false; this.wallT = 0; return; }
+    const cyc = FEEL.coreCycle * (tw.cycle || 1), was = this.coreOpen;
+    let open = FEEL.coreOpen; if (tw.id === 'ropeout') open *= 0.45 + 0.55 * Math.max(0, this.killT / this.p.kill);
+    this.wallT = (this.wallT || 0) + dt; const ph = this.wallT % cyc;
+    if (tw.id === 'lightning') { if (ph < dt && this.wallT > dt) { G.sky.strike(1.2); G.fx.flash(0.5); G.audio.thunder(); } } // it only opens in the light
+    this.coreOpen = (ph < open && this.wallT > 0.6) || !!this.rkOpen; // a moment to settle on Sparks' launcher first; and a rocket fired into the open wall is let in
+    if (this.coreOpen && !was) { G.audio.tick && G.audio.tick(); if (tw.id === 'ropeout' && this.killT < this.p.kill * 0.5) this.call('ROPING OUT', 'bad', 0.7, 1); }
+  }
+  get needle() { return 0.5 - 0.5 * Math.cos((this.needleT || 0) / FEEL.deployPeriod * Math.PI * 2); } // 0..1..0 over a period
+  deploySweet() { return this.needle >= 1 - FEEL.deploySweet; } // the green band is the top of the sweep: the inflow at its strongest
+  tumble() { // DEPLOY off the needle: the drum goes over and tumbles, the sensors scatter
+    const G = this.G, d = this.dorothy.position; this.tries.drums--; G.fx.puff(d.x, d.y + 1.5, d.z, 14, '#c9cdca', 0.8, 3); G.fx.debris(d.x, d.y + 2, d.z, 8, ['#c9cdca', '#62f58c', '#e8b21c'], 0.6, 12); G.audio.impact(); G.fx.shake(5);
+    this.dorothy.visible = false; this.dropped = false; this.needleT = 0; // (the next drum goes down as soon as the bus is in the ring)
+    this.missed('dorothy', this.tries.drums);
+  }
+  // a finishing shot missed: a try gone, or the last one and it tears free
+  missed(what, left) {
+    const G = this.G, say = { harpoon: 'HARPOON MISSED', rocket: 'ROCKET MISSED', wall: 'THE WALL WAS SHUT', dorothy: 'DOROTHY TUMBLED' }[what];
+    this.stats.misses = (this.stats.misses || 0) + 1; G.audio.deny();
+    if (left > 0) { this.call(`${say}: ONE LEFT`, 'bad', 1.4, 3); G.hud.burst('miss', 'MISSED!', `${left} LEFT`); this.say('hurt'); return; }
+    this.tearFree(what === 'wall' ? 'rocket' : what, FEEL.freeRecover);
+  }
+  // it got away: back to the chase with some of its strength back. The timeouts come here too
+  tearFree(where, recover) {
+    const G = this.G, fx = G.fx, s = this.storm; if (this.result) return; const phase = this.phase;
+    this.rec[{ harpoon: 'harpoon', stagger: 'harpoon', dorothy: 'dorothy', rip: 'dorothy', rocket: 'kill', kill: 'kill' }[where] || 'kill'].push('r');
+    this.leaveBus(); this.leaveGun(); this.dorothy.visible = false; this.zoneLatch = false; this.phase = 'chase'; this.phaseT = 0; this.line = null; this.cine = null; fx.hideCable(0); fx.endSwarm(); this.tether = null; s.tug = null; this.harpoonBusy = false; this.coreOpen = false; this.rkOpen = false;
+    this.hp = this.stageMax * recover; s.thinTarget = 0.42 + 0.58 * s.bandsLeft / s.bands.length; this.stats.escapes = (this.stats.escapes || 0) + 1;
+    G.audio.lineSnap(); G.audio.roar(0.8); fx.shake(10); this.clearCalls(); this.call('TORN FREE', 'bad', 1.6, 4); this.note(phase === 'stagger' ? 'MISSED IT: YOUR WHEEL, CLOSE IN' : 'TORN FREE: YOUR WHEEL, CHASE IT DOWN');
+    G.hud.burst('free', 'TORN FREE!', 'IT GOT AWAY: CHASE IT DOWN');
+  }
+
   // ---- the harpoon pays off ----
   ripBand() {
     const s = this.storm, b = s.band, G = this.G, fx = G.fx, r = this.rig; if (!b || this.result) return; // a band breaks once, and never after the fight is over
@@ -383,8 +459,10 @@ export class Mission {
       const cur = Math.atan2(a.hz, a.hx); let ang;
       if (out) { ang = Math.atan2(-s.z, -s.x) + this.jr(-0.6, 0.6); a.edgeCd = 2.5; }
       else { ang = cur + (this.rj() < 0.5 ? 1 : -1) * this.jr(this.def.jukeAngle[0], this.def.jukeAngle[1]); const fx2 = s.x + Math.cos(ang) * 420, fz2 = s.z + Math.sin(ang) * 420; if (Math.abs(fx2) > BOUND || Math.abs(fz2) > BOUND) ang = Math.atan2(-s.z, -s.x) + this.jr(-0.7, 0.7); }
-      a.pending = { ang, t: out ? 0.3 : 0.75 }; a.jukeT = this.jr(this.def.juke[0], this.def.juke[1]) * (1 - 0.1 * this.stage);
-      if (d < 420 && !out) { let turn = ang - cur; turn = Math.atan2(Math.sin(turn), Math.cos(turn)); if (Math.abs(turn) > 0.5 && this.view === 'drive') { if (this.coach && !this.taughtDrift) { this.taughtDrift = true; this.call('BRAKE + STEER = DRIFT', 'good', 2.2); } else this.call('IT IS TURNING', 'warn', 0.9, 1); } }
+      const lead = out || this.phase !== 'chase' || d > FEEL.forecastRange ? (out ? 0.3 : 0.75) : FEEL.forecastLead; // 2.29: in reach, it decides a turn well ahead and the turn is painted on the ground
+      a.pending = { ang, t: lead }; a.jukeT = this.jr(this.def.juke[0], this.def.juke[1]) * (1 - 0.1 * this.stage); // (a pending turn holds the next decision back: turns keep the storm's own rhythm)
+      if (!out && lead === FEEL.forecastLead) this.chase.decided(ang, lead);
+      if (d < 420 && !out) { let turn = ang - cur; turn = Math.atan2(Math.sin(turn), Math.cos(turn)); if (Math.abs(turn) > 0.5 && this.view === 'drive' && this.coach && !this.taughtDrift) { this.taughtDrift = true; this.call('BRAKE + STEER = DRIFT', 'good', 2.2); } }
     }
     let sp = this.def.run * (1 + this.rematch * 0.1) * (1 + 0.06 * this.stage);
     // rubber band: it never simply leaves, and it never lets you sit on it
@@ -424,12 +502,14 @@ export class Mission {
     // ---- the storm moves ----
     this.drive(dt, t, over);
     // the harpoon window is yours to aim in: it does not run down while Winch's truck is still closing to range (FEEL.harpoonCloseMax at most)
-    if (this.phase === 'stagger') { if (!this.canFire && this.view === 'gun' && this.closeT < FEEL.harpoonCloseMax) this.closeT += dt; else this.staggerT -= dt; if (this.staggerT <= 0 && !this.harpoonBusy) { this.rec.harpoon.push('r'); this.leaveGun(); this.phase = 'chase'; this.phaseT = 0; this.hp = this.stageMax * FEEL.staggerRecover; this.zoneLatch = false; this.call('SHIELD REFORMING', 'bad', 1.4); this.note('MISSED IT: YOUR WHEEL, CLOSE IN'); G.audio.warn(); } }
+    if (this.phase === 'stagger') { if (!this.canFire && this.view === 'gun' && this.closeT < FEEL.harpoonCloseMax) this.closeT += dt; else this.staggerT -= dt; if (this.staggerT <= 0 && !this.harpoonBusy) this.tearFree('harpoon', FEEL.staggerRecover); }
 
+    this.finale(dt);
     // ---- forces on the rig: suction, crosswind, the cable ----
     let ax = 0, az = 0; this.tension = null;
     // the pinned storm still breathes in: the closer the bus gets, the harder the inflow pulls and shakes it
     if (this.phase === 'rip' && this.home && s.alive && dist < 120) { const k = 1 - dist / 120; ax -= nx * 7 * k * r.def.resist / 0.45; az -= nz * 7 * k * r.def.resist / 0.45; fx.shake(1.5 + 5 * k); if (Math.random() < dt * 20 * k) fx.puff(r.x + rand(-9, 9), r.y + rand(0.5, 3), r.z + rand(-9, 9), 4, '#b89a58', 0.5, 1); }
+    if (this.grab) this.holdGrab(dt, nx, nz); if (this.grab && !over) { const k = FEEL.grabPull * this.grab.pull * r.def.resist; ax -= nx * k; az -= nz * k; }
     if (s.alive && this.phase === 'chase' && dist < this.def.suckR) { const k = Math.pow(1 - dist / this.def.suckR, 1.6) * this.def.suck * r.def.resist; ax -= nx * k; az -= nz * k; }
     if (this.windWait > 0) { this.windWait -= dt; if (this.windWait <= 0) { this.wind = { t: 1.4, side: this.windSide }; G.audio.gust(); } }
     if (this.wind) {
@@ -444,11 +524,11 @@ export class Mission {
       if (Math.random() < dt * 12) { s.seam(b, hk.x, hk.z, _a); fx.flashAt(_a.x, _a.y, _a.z, 9, '#ff3f8e', 0.1); }
       fx.shake(this.view === 'gun' ? 0.6 : 2);
       if (this.phase === 'rip') this.hookT -= dt; else if (this.phase === 'kill' && !(this.cine && this.cine.kind === 'rocket')) this.killT -= dt;
-      if ((this.phase === 'rip' && this.hookT <= 0) || (this.phase === 'kill' && this.killT <= 0)) { this.rec[this.phase === 'rip' ? 'dorothy' : 'kill'].push('r'); this.leaveBus(); this.leaveGun(); this.dorothy.visible = false; this.zoneLatch = false; this.phase = 'chase'; this.phaseT = 0; this.line = null; fx.hideCable(0); this.hp = this.stageMax * FEEL.hookRecover; s.thinTarget = 0.42 + 0.58 * s.bandsLeft / s.bands.length; fx.endSwarm(); this.tether = null; s.tug = null; this.call('LINE LET GO', 'bad', 1.4); this.note('THE LINE WENT: YOUR WHEEL AGAIN'); G.audio.lineSnap(); }
+      if ((this.phase === 'rip' && this.hookT <= 0) || (this.phase === 'kill' && this.killT <= 0 && !(this.cine && this.cine.kind === 'rocket'))) this.tearFree(this.phase === 'rip' ? 'dorothy' : 'kill', FEEL.hookRecover);
     }
 
     // ---- rig ----
-    r.update(dt, axes, w, ax, az);
+    r.update(dt, axes, w, ax, az); if (!over) this.chase.ramp(dt); // ramps: up the slope, off the lip, the landing (src/chase.js)
     if (this.home) { // you are driving Doc's bus: it is drawn where you are, and your own rig looks after itself
       const u = this.busUnit; u.x = r.x; u.z = r.z; u.heading = r.heading; u.speed = Math.hypot(r.vx, r.vz); this.home.update(dt, this.gn.autodrive(dt, this.home), w, 0, 0);
     }
@@ -490,7 +570,7 @@ export class Mission {
       }
     }
     // ---- the guns. On the turret they are yours. At the wheel the crew cover the truck: they shoot wreckage, never the storm ----
-    this.inZone = dist < this.zone; this.zoneT = this.inZone ? (this.zoneT || 0) + dt : 0;
+    this.inZone = dist < this.zone; this.zoneT = this.inZone ? (this.zoneT || 0) + dt : 0; if (!over) this.chase.update(dt, t); else this.chase.hideForecast();
     if (!over) {
       if (this.view === 'gun') { r.aim = this.gn.yaw; this.gn.update(dt, input); }
       else if (target && target.state === 'fly') { const h = target.h; _b.set(h.x, h.y, h.z); this.mg(dt, _b, this.gun.every); target.hp -= this.p.mgDps * FEEL.crewGunShare * dt; h.dmg = clamp(1 - target.hp / target.max, 0, 1); if (target.hp <= 0) this.dropHazard(target, 'mg'); }
@@ -505,7 +585,7 @@ export class Mission {
     // satellites circle the anchor (the same point as the funnel until it is harpooned): on the line they do not lunge with her
     for (let i = this.sats.length - 1; i >= 0; i--) {
       const st = this.sats[i], m = st.storm; st.hit -= dt;
-      if (!st.dead) { st.ang += s.spin * 0.55 * dt; const rad = 78 + 38 * Math.sin(t * 0.55 + st.i * 2.1); m.spin = s.spin; m.place(s.ax + Math.cos(st.ang) * rad, s.az + Math.sin(st.ang) * rad); if (!over && st.hit <= 0 && Math.hypot(r.x - m.x, r.z - m.z) < 7.5) { st.hit = 1.5; if (this.hurt(FEEL.dmgSatellite) && r.hull > 0) { const d = Math.hypot(r.x - m.x, r.z - m.z) || 1; r.fling((r.x - m.x) / d, (r.z - m.z) / d, 24, 6); } } }
+      if (!st.dead) { st.ang += s.spin * 0.55 * dt; st.t = t; this.satAt(st, 0, _sat); m.spin = s.spin; m.place(_sat.x, _sat.z); if (!over && st.hit <= 0 && Math.hypot(r.x - m.x, r.z - m.z) < 7.5) { st.hit = 1.5; if (this.hurt(FEEL.dmgSatellite) && r.hull > 0) { const d = Math.hypot(r.x - m.x, r.z - m.z) || 1; r.fling((r.x - m.x) / d, (r.z - m.z) / d, 24, 6); } } }
       m.update(dt, t); st.mark.visible = !st.dead; st.mark.position.set(m.x, m.groundY + 0.5, m.z); if (st.dead && !m.visible) { m.dispose(); G.scene.remove(st.mark); this.sats.splice(i, 1); }
     }
     if (this.phase === 'surge' && this.surge) {
@@ -520,7 +600,7 @@ export class Mission {
     if (!over && s.alive && this.phase === 'chase' && dist < 360) {
       // a piece that will land on the truck is heard as well as ringed: pings that close up as it comes down
       if (this.view === 'gun') { let hot = null; for (const z of this.hz) if (this.willHit(z) && (!hot || z.h.dur - z.h.t < hot.h.dur - hot.h.t)) hot = z; if (!hot) this.pipT = 0; else if ((this.pipT -= dt) <= 0) { const left = hot.h.dur - hot.h.t; G.audio.incoming(clamp(1 - left / 2.2, 0, 1), hot.big); this.pipT = clamp(left * 0.28, 0.11, 0.5); } }
-      this.attackT -= dt * (this.inZone ? 1.1 : 1); if (this.attackT <= 0 && this.time - this.seatT >= FEEL.seatQuiet && !this.sp.busy) { const ev = this.def.attackEvery[Math.min(this.stage, this.def.attackEvery.length - 1)]; this.attackT = ev * this.ar(0.8, 1.2) * this.p.tele * (this.view === 'gun' ? FEEL.gunnerBreather : 1); this.attack(); }
+      this.attackT -= dt * (this.inZone ? 1.1 : 1); if (this.attackT <= 0 && this.time - this.seatT >= FEEL.seatQuiet && !this.sp.busy && !this.grab) { const ev = this.def.attackEvery[Math.min(this.stage, this.def.attackEvery.length - 1)]; this.attackT = ev * this.ar(0.8, 1.2) * this.p.tele * (this.view === 'gun' ? FEEL.gunnerBreather : 1); this.attack(); }
     }
 
     // ---- cable, the monster, what the storm ate ----
@@ -535,12 +615,12 @@ export class Mission {
     if (this.line && b && (this.phase === 'rip' || this.phase === 'dorothy' || this.phase === 'kill')) { const hk = this.line.u; if (hk) this.convoy.muzzle(hk, _a); else r.muzzle(_a); s.seam(b, (hk || r).x, (hk || r).z, _b); const p = this.tether ? this.tether.out.tension : 0.7; fx.setCable(0, _a, _b, (this.phase === 'rip' ? this.hookT : this.killT) < 2.5 && this.phase !== 'dorothy' && p >= 0 ? Math.max(1.2, p) : p, t); } // taut as it winds up, slack as it is hauled back
     else if (!this.harpoonBusy) fx.hideCable(0);
     // the danger zone: amber while you are outside it, green once the guns can reach
-    if (!this.surge) { if (!over && this.phase === 'rip' && this.home && !this.dropped) fx.setRing(s.ax, s.az, this.dropR, 1, 0.6 + 0.3 * Math.sin(t * 7), PALETTE.signal, 4); else if (!over && this.phase === 'chase' && dist < this.zone * 2.6) fx.setRing(s.x, s.z, this.zone, 1, this.inZone ? 0.28 : 0.45 + 0.2 * Math.sin(t * 5), this.inZone ? PALETTE.signal : PALETTE.primary, this.inZone ? 3 : 5); else fx.hideRing(); }
+    if (!this.surge) { if (!over && this.phase === 'rip' && this.home && !this.dropped) fx.setRing(this.ringX, this.ringZ, this.dropR, 1, 0.6 + 0.3 * Math.sin(t * 7), PALETTE.signal, 4); else if (!over && this.phase === 'chase' && dist < this.zone * 2.6) fx.setRing(s.x, s.z, this.zone, 1, this.inZone ? 0.28 : 0.45 + 0.2 * Math.sin(t * 5), this.inZone ? PALETTE.signal : PALETTE.primary, this.inZone ? 3 : 5); else fx.hideRing(); }
     this.convoy.update(dt, t, this.home || r, s);
     w.update(dt, s);
     for (const e of w.events) { if (e.kind === 'rip') { fx.puff(e.x, e.y + 3, e.z, e.big ? 22 : 9, '#b89a58', 1.2); if (e.cow && dist < 420 && this.time - (this.mooT || -9) > 2.2) { this.mooT = this.time; G.audio.moo(); } if (e.big && dist < 500) { G.audio.smash(); fx.shake(3); } } else if (e.kind === 'land' && Math.hypot(e.x - r.x, e.z - r.z) < 120) fx.puff(e.x, e.y + 1, e.z, 7); }
     w.events.length = 0;
-    s.hit = Math.max(0, (s.hit || 0) - dt * 3); const core = this.phase === 'dorothy' ? 0.3 + 0.5 * Math.min(1, this.phaseT / FEEL.dorothySeconds) : this.phase === 'kill' ? 0.85 + 0.15 * Math.sin(t * 18) : this.phase === 'stagger' || this.phase === 'rip' ? 0.5 + 0.2 * Math.sin(t * 10) : Math.max(s.hit * 0.8, this.inZone && this.firing > 0 ? 0.18 : 0);
+    s.hit = Math.max(0, (s.hit || 0) - dt * 3); const core = this.phase === 'dorothy' ? 0.3 + 0.5 * Math.min(1, this.phaseT / FEEL.dorothySeconds) : this.phase === 'kill' ? (this.coreOpen ? 1.0 + 0.2 * Math.sin(t * 30) : 0.3) : this.phase === 'stagger' || this.phase === 'rip' ? 0.5 + 0.2 * Math.sin(t * 10) : Math.max(s.hit * 0.8, this.inZone && this.firing > 0 ? 0.18 : 0);
     s.mat.uniforms.uCore.value += (core - s.mat.uniforms.uCore.value) * Math.min(1, dt * 10);
     this.far = dist > 460 ? this.far + dt : 0;
     this.dataShown += (this.data - this.dataShown) * Math.min(1, dt * 8);
@@ -575,19 +655,22 @@ export class Mission {
     const out = this.sp.coach(); if (out) return out;
     if (ph === 'chase') {
       if (this.view === 'gun') {
+        if (this.grab) return 'IT HAS YOU: SHOOT THE HEART TO BREAK FREE';
         if (this.gn.weapon === 'rocket') return 'ROCKETS: HOLD ON TARGET TO LOCK';
+        if (this.gn.od >= 1 && this.gn.odT <= 0) return this.G.input.usingTouch ? 'OVERDRIVE READY: TAP IT' : 'OVERDRIVE READY: SHIFT';
         if (d > this.zone) return `AUTODRIVE IS CLOSING IN: ${Math.round((d - this.zone) / 5) * 5} M`;
         return 'SHOOT ITS GLOWING HEART';
       }
+      if (this.chase.forecast.on && d > this.zone) return 'DRIVE FOR THE BEAM: MEET IT THERE';
       if (this.far > 2.5) return 'CATCH IT: ROADS ARE FASTER';
       if (d > 250 && this.rig.boostCharge >= 1) return 'BOOST TO CLOSE IN';
       if (d > this.zone) return `GET INSIDE THE DANGER ZONE: ${Math.round((d - this.zone) / 5) * 5} M`;
       return 'IN RANGE: TAP GUNS TO TAKE THE TURRET';
     }
-    if (ph === 'stagger') return this.view === 'gun' && !this.canFire ? `WINCH IS CLOSING IN: ${Math.max(5, Math.round(this.closing / 5) * 5)} M` : this.gn.locked ? 'LOCKED: FIRE THE HARPOON' : "WINCH'S TRUCK: AIM AT THE GLOW";
-    if (ph === 'rip') return this.dropped ? 'DOROTHY IS DOWN: DEPLOY' : `DOC'S BUS: DRIVE TO ITS FOOT: ${Math.max(0, Math.round((this.ringDist - this.dropR) / 5) * 5)} M`;
+    if (ph === 'stagger') return this.view === 'gun' && !this.canFire ? `WINCH IS CLOSING IN: ${Math.max(5, Math.round(this.closing / 5) * 5)} M` : "WINCH'S HARPOON: PIP ON THE GLOW, FIRE";
+    if (ph === 'rip') return this.dropped ? 'DEPLOY ON THE GREEN' : `DOC'S BUS: DRIVE TO ITS FOOT: ${Math.max(0, Math.round((this.ringDist - this.dropR) / 5) * 5)} M`;
     if (ph === 'dorothy') return 'DOROTHY IS READING THE CORE';
-    if (ph === 'kill') return this.gn.locked ? 'LOCKED: FIRE THE KILL SHOT' : "SPARKS' TRUCK: AIM AT THE GLOW";
+    if (ph === 'kill') return this.coreOpen ? 'THE WALL IS OPEN: FIRE' : "SPARKS' ROCKET: WAIT FOR THE WALL TO OPEN";
     if (ph === 'surge' && this.surge) { const gap = Math.hypot(this.rig.x - this.surge.x, this.rig.z - this.surge.z) - this.surge.r; return gap > 0 ? `OUTRUN THE WALL: ${Math.round(gap / 5) * 5} M BEHIND YOU` : 'OUTRUN THE WALL'; }
     return '';
   }

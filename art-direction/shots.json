@@ -8,7 +8,7 @@
    "wait_for": {"js": "!!(window.__G && window.__G.attract && !document.getElementById('title').hidden && document.fonts.status === 'loaded')", "timeout_ms": 20000}},
   {"id": "chase-forecast", "name": "The chase: the storm's forecast turn painted on the ground", "kind": "play",
    "steps": [{"eval": "window.__G.debug.start('pete')"}],
-   "wait_for": {"js": "!!(window.__G.mission && window.__G.mission.forecast && window.__G.mission.forecast.on && window.__game.time > 2)", "timeout_ms": 25000}},
+   "wait_for": {"js": "!!(window.__G.mission && window.__G.mission.chase.forecast.on && window.__game.time > 2)", "timeout_ms": 25000}},
   {"id": "gun", "name": "On the gun: the heart, OVERDRIVE charging", "kind": "play",
    "steps": [{"eval": "window.__G.debug.start('pete'); window.__G.debug.gun()"}],
    "wait_for": {"js": "window.__game.view === 'gun' && window.__G.mission.gn.on && window.__game.time > 1.5", "timeout_ms": 25000}},

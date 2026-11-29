@@ -43,15 +43,15 @@ export const STATES = {
     G.tetherSeed = 3; G.startMission(STORMS[0]); G.fast = 6; const m = G.mission, s = m.storm, frame = () => new Promise((r) => requestAnimationFrame(r));
     while (s.bandsLeft > 1) { while (m.phase !== 'chase') await frame(); m.damageStorm(m.hp + 1, { x: s.x, y: 40, z: s.z }); }
     while (m.phase !== 'chase') await frame(); m.damageStorm(m.hp + 1, { x: s.x, y: 40, z: s.z });
-    while (m.phase !== 'rip') { if (m.phase === 'stagger' && !m.harpoonBusy) m.fireHarpoon(); await frame(); }
+    while (m.phase !== 'rip') { if (m.phase === 'stagger' && !m.harpoonBusy) G.debug.harpoon(); await frame(); }
     m.rig.place(s.ax + m.dropR + 2, s.az, -Math.PI / 2, G.world); while (!m.dropped) await frame();
-    G.fast = 1; m.act(); for (let i = 0; i < 40; i++) await frame(); G.fx.stopT = 1e9;
+    G.fast = 1; while (!m.deploySweet()) await frame(); m.act(); for (let i = 0; i < 40; i++) await frame(); G.fx.stopT = 1e9;
   },
 };
 
 // a fight played straight to its results screen (bands shed by the test, the finale's steps taken as soon as they open)
 const FINISH = `async (m, G) => { const s = m.storm, frame = () => new Promise((r) => requestAnimationFrame(r)); G.fast = 6;
-  while (!m.result) { if (m.phase === 'chase') { m.stats.close += 1; m.damageStorm(m.hp + 1, { x: s.x, y: 40, z: s.z }); } else if (m.phase === 'stagger' && !m.harpoonBusy) m.fireHarpoon(); else if (m.phase === 'rip') { if (!m.dropped) { m.rig.place(s.ax + m.dropR + 2, s.az, -Math.PI / 2, G.world); m.home.place(s.ax - 140, s.az, Math.PI / 2, G.world); } else m.act(); } else if (m.phase === 'kill' && m.reload <= 0 && m.gn.locked) { m.stats.rounds = 940; m.stats.fired = 702; m.stats.crits = 241; m.rig.hull = m.rig.hullMax * 0.71; m.time = 88.4; m.killShot(); } await frame(); } // a believable fight for the numbers on the screen, set before the grade is worked out
+  while (!m.result) { if (m.phase === 'chase') { m.stats.close += 1; m.damageStorm(m.hp + 1, { x: s.x, y: 40, z: s.z }); } else if (m.phase === 'stagger' && !m.harpoonBusy) G.debug.harpoon(); else if (m.phase === 'rip') { if (!m.dropped) { m.rig.place(s.ax + m.dropR + 2, s.az, -Math.PI / 2, G.world); m.home.place(s.ax - 140, s.az, Math.PI / 2, G.world); } else if (m.deploySweet()) m.act(); } else if (m.phase === 'kill' && m.reload <= 0 && m.coreOpen) { m.stats.rounds = 940; m.stats.fired = 702; m.stats.crits = 241; m.rig.hull = m.rig.hullMax * 0.71; m.time = 88.4; G.debug.fire(); } await frame(); } // a believable fight for the numbers on the screen, set before the grade is worked out
   while (!G.resultShown) await frame(); G.fast = 1; }`;
 Object.assign(STATES, {
   // the title once the Daily Storm is open: today's storm, the streak, how today went

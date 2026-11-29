@@ -127,6 +127,7 @@ export class Gunner {
     this.reload = 0; this.shotT = 0; this.recoil = 0; this.kick = 0; this.flashT = 0; this.swapT = 1; this.spinV = 0; this.swayX = 0; this.swayY = 0;
     this.lock = null; this.lockT = 0; this.lockLost = 0; this.locked = false; this.wasFiring = false; this.lastRef = null; this.lastAz = 0; this.lastEl = 0;
     this.aim = { kind: null, ref: null, t: 0, crit: false, point: new THREE.Vector3() }; this.hit = { kind: null, ref: null, t: 0, crit: false, point: new THREE.Vector3() };
+    this.od = 0; this.odT = 0; this.critRun = 0; // 2.29: OVERDRIVE (charged by crits on the heart) and the run of crits that earns a hit-stop
     this.note = ''; this.noteT = 0; this.hitT = 0; this.stuckT = 0; this.backT = 0; this.weakT = Math.random() * 20; this.weak = new THREE.Vector3(); this.weakR = 6;
     // the weapon in front of you
     this.root = new THREE.Group(); this.root.visible = false; G.camera.add(this.root);
@@ -135,6 +136,7 @@ export class Gunner {
     // the heart: the one glowing place on the storm where a hit counts double (the shader draws it into the funnel; these mark it on the gun)
     const sm = (color, order) => { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: G.fx.dustTex, color, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, fog: false })); s.visible = false; s.renderOrder = order; G.scene.add(s); return s; };
     this.seam = sm(PALETTE.accent, 8); this.seamHot = sm('#fff1c4', 9);
+    this.weakV = new THREE.Vector3(); this.lead = new THREE.Vector3(); this.leadOn = false; // 2.29: where to aim so a shot meets the glow (drop and travel included)
   }
   dispose() {
     this.G.camera.remove(this.root); this.G.scene.remove(this.seam, this.seamHot); this.root.traverse((o) => { if (o.geometry) o.geometry.dispose(); }); for (const k in this.models) for (const mt of this.models[k].userData.mats) mt.dispose();
@@ -186,11 +188,50 @@ export class Gunner {
   // the seam drifts back and forth across the face of the band that is turned toward you
   placeSeam(dt) {
     const m = this.m, B = this.bandGeo(_bg); this.weakT += dt; if (!B) return false;
-    if (m.phase !== 'chase' && m.phase !== 'surge') { m.aimPoint(this.weak); this.weakR = this.heartSize(B, true); return true; } // the finale: one glowing place to put the harpoon, then the rocket
+    if (m.phase !== 'chase' && m.phase !== 'surge') { // the finale: one glowing place to put the harpoon, then the rocket. 2.29: it does not sit still
+      const tw = m.def.twist || {}, u = m.seatAt, face = Math.atan2(u.z - B.cz, u.x - B.cx), j = tw.jink || 0, t = this.weakT;
+      this.weakR = this.heartSize(B, true); _w.copy(this.weak);
+      const keep = this.sisNear && !this.sisNear.dead && Math.hypot(this.sisNear.storm.x - u.x, this.sisNear.storm.z - u.z) < 300 ? this.sisNear : null; // the same sister until she is out of reach: the pip must not jump between them
+      const near = tw.hop ? keep || m.sats.find((st) => !st.dead && Math.hypot(st.storm.x - u.x, st.storm.z - u.z) < 260) || null : null; this.sisNear = near;
+      let hop = !!near && Math.floor(t / tw.hop) % 2 === 1; // the Sisters: every other beat the heart is in a sister,
+      if (this.G.fx.shells.some((sh) => sh.on)) hop = !!this.hopping && !!near; // but never while your shot is in the air: it waits for the shot
+      const sis = hop ? near : null;
+      if (sis) { const q = sis.storm; this.weak.set(q.x, q.groundY + 30, q.z); this.weakR = Math.max(10, this.weakR * 0.75); this.hopping = sis; }
+      else { this.glowAt(B, face, j, t, this.weak); this.hopping = null; }
+      const gb = this.glowB || (this.glowB = {}); gb.cx = B.cx; gb.cz = B.cz; gb.y = B.y; gb.r = B.r; gb.face = face; gb.j = j; // what leadPoint() replays forward
+      if (dt > 0) this.weakV.copy(this.weak).sub(_w).divideScalar(dt);
+      this.leadPoint(); return true;
+    }
     const face = Math.atan2(m.rig.z - B.cz, m.rig.x - B.cx), a = face + 0.6 * Math.sin(this.weakT * 0.8) + 0.22 * Math.sin(this.weakT * 2.1 + 1);
     this.weak.set(B.cx + Math.cos(a) * B.r, B.y, B.cz + Math.sin(a) * B.r); this.weakR = this.heartSize(B); return true;
   }
 
+  // 2.29: the launchers are zeroed at the glow's range: the shot leaves the muzzle for the point the sights are on out there,
+  // not on a line parallel to them a metre or two off (which, at a hundred and fifty metres, was most of the glow's width)
+  zeroed(from, range, out) { this.eye(_z); this.dir(out); return out.multiplyScalar(range).add(_z).sub(from).normalize(); }
+  // the finale's glow at time t on its band: it swings across the face turned toward you, and bobs
+  glowAt(B, face, j, t, out) { const a = face + j * (Math.sin(t * 1.1) + 0.45 * Math.sin(t * 2.7 + 1)); return out.set(B.cx + Math.cos(a) * B.r, B.y + j * 10 * Math.sin(t * 1.9), B.cz + Math.sin(a) * B.r); }
+  // 2.29: where to put the sights so the harpoon (it drops) or the kill rocket (straight) meets the glow, where it will be when the
+  // shot gets there. The glow's path is known, so it is played forward (with the storm's drift), not guessed from its velocity
+  leadPoint() {
+    const m = this.m, harp = m.phase === 'stagger', kill = m.phase === 'kill'; this.leadOn = harp || kill; if (!this.leadOn) return null;
+    const sp = harp ? FEEL.harpoonSpeed : FEEL.killSpeed, g = harp ? FEEL.harpoonGravity : 0, G = this.glowB, s = m.storm; m.seatMuzzle(_e);
+    let t = this.weak.distanceTo(_e) / sp;
+    for (let i = 0; i < 4; i++) {
+      const T = this.weakT + t, q = this.hopping ? this.hopping : null; // (the Sisters' heart does not hop while a shot is in the air)
+      if (q) m.satAt(q, t, this.lead);
+      else if (G) { _bg2.cx = G.cx + s.vx * t; _bg2.cz = G.cz + s.vz * t; _bg2.y = G.y; _bg2.r = G.r; this.glowAt(_bg2, G.face, G.j, T, this.lead); }
+      else this.lead.copy(this.weak).addScaledVector(this.weakV, t);
+      // the time to get there: it is launched high enough to drop onto it, so it covers the ground at sp cos(elevation), not sp
+      const dh = Math.hypot(this.lead.x - _e.x, this.lead.z - _e.z), el = Math.atan2(this.lead.y - _e.y + 0.5 * g * t * t, dh); t = dh / (sp * Math.cos(el));
+    }
+    this.leadT = t; this.lead.y += 0.5 * g * t * t; return this.lead;
+  }
+  // put the sights on the lead (tests' aimers; never the player)
+  aimAtLead(errDeg = 0, t = 0) {
+    const p = this.leadPoint(); if (!p) return; this.eye(_e); _p.copy(p).sub(_e); const e = errDeg * Math.PI / 180;
+    this.yaw = Math.atan2(_p.x, _p.z) + e * Math.sin(t * 1.7); this.pitch = clamp(Math.atan2(_p.y, Math.hypot(_p.x, _p.z)) + e * 0.6 * Math.sin(t * 2.3 + 1), FEEL.gunPitchMin, FEEL.gunPitchMax);
+  }
   // ---- buttons and sights (called every step while the fight is on) ----
   handle(dt, input) {
     const m = this.m, G = this.G, ph = m.phase;
@@ -200,6 +241,7 @@ export class Gunner {
     }
     if (!this.on) return;
     if (input.take('swap') && !this.swap()) G.hud.deny('btn-swap');
+    if ((input.take('overdrive') || input.take('boost')) && !this.overdrive()) G.hud.deny('btn-od');
     input.aimDelta(_px); input.aimKeys(_ky);
     // a finger's drag turns the gun about as far as it moved across the picture; on a target the sights slow down so a thumb can hold it
     const perPx = G.camera.fov * Math.PI / 180 / Math.max(320, window.innerHeight) * (this.touch ? 1.5 : 0.8) * (this.touch && this.aim.kind ? 0.62 : 1);
@@ -255,30 +297,30 @@ export class Gunner {
   // ---- every step in the seat: what is under the sights, lock, trigger ----
   update(dt, input) {
     const m = this.m, G = this.G, fx = G.fx, ph = m.phase; this.noteT -= dt; this.hitT -= dt; this.reload = Math.max(0, this.reload - dt); this.shotT -= dt;
-    this.recoil = Math.max(0, this.recoil - dt * 9); this.kick *= Math.exp(-dt * 14); this.flashT -= dt; this.swapT = Math.min(1, this.swapT + dt * 5);
+    if (this.odT > 0) this.odT -= dt; this.recoil = Math.max(0, this.recoil - dt * 9); this.kick *= Math.exp(-dt * 14); this.flashT -= dt; this.swapT = Math.min(1, this.swapT + dt * 5);
     this.swayX *= Math.exp(-dt * 9); this.swayY *= Math.exp(-dt * 9);
     const seam = this.placeSeam(dt); this.eye(_o); if (G.bot) this.bot(_o, dt);
     const assist = this.touch ? FEEL.aimAssist : 1, a = this.trace(_o, this.dir(_d), assist, this.aim);
     // touch: the sights ride along with whatever they are on, half as fast as it moves. On the critical core they hold for
     // everyone: the truck is circling it, and the kill shot is a lock to take, not a target to chase.
     if (a.kind) {
-      this.refPoint(a, _p).sub(_o); const az = Math.atan2(_p.x, _p.z), el = Math.atan2(_p.y, Math.hypot(_p.x, _p.z)), ride = a.kind === 'core' ? 0.92 : this.touch ? 0.5 : 0;
+      this.refPoint(a, _p).sub(_o); const az = Math.atan2(_p.x, _p.z), el = Math.atan2(_p.y, Math.hypot(_p.x, _p.z)), ride = this.touch ? (a.kind === 'core' ? 0.3 : 0.5) : 0; // (0.92 on the core until 2.29: the sights held it for you)
       if (ride && a.ref === this.lastRef) { this.yaw = wrap(this.yaw + wrap(az - this.lastAz) * ride); this.pitch = clamp(this.pitch + (el - this.lastEl) * ride, FEEL.gunPitchMin, FEEL.gunPitchMax); }
       this.lastRef = a.ref; this.lastAz = az; this.lastEl = el;
     } else this.lastRef = null;
     // rockets want a moment on the target; then they follow it
-    const rocket = this.weapon === 'rocket', locks = rocket || this.weapon === 'harpoon', lockable = locks && m.canFire && (a.kind === 'haz' || a.kind === 'sat' || a.kind === 'core' || (a.kind === 'band' && m.inZone)); // no lock on a shot that would be refused
+    const rocket = this.weapon === 'rocket', locks = rocket && ph === 'chase', lockable = locks && m.canFire && (a.kind === 'haz' || a.kind === 'sat' || a.kind === 'core' || (a.kind === 'band' && m.inZone)); // no lock on a shot that would be refused
     if (lockable) { if (this.lock && this.lock.ref === a.ref) this.lockT += dt; else { this.lock = { kind: a.kind, ref: a.ref }; this.lockT = 0; this.locked = false; } this.lockLost = 0; }
     else if (this.lock) { this.lockLost += dt; if (this.lockLost > 0.3 || !locks) { this.lock = null; this.lockT = 0; this.locked = false; } }
     if (this.lock && this.lock.kind === 'haz' && this.lock.ref.state === 'gone') { this.lock = null; this.lockT = 0; this.locked = false; }
     const locked = !!this.lock && this.lockT >= FEEL.rocketLockSeconds; if (locked && !this.locked) G.audio.lock(); this.locked = locked;
     // the trigger
     const firing = input.firing || !!this.botFire, edge = firing && !this.wasFiring; this.wasFiring = firing;
-    if (ph === 'kill') { if (edge) { if (locked) m.killShot(); else if (m.reload <= 0) { this.say('AIM AT THE CORE'); G.audio.deny(); G.hud.deny('btn-fire'); } } }
-    else if (ph === 'stagger') { if (edge && !m.harpoonBusy) { if (!m.canFire) { this.say('CLOSING IN', 0.8); G.audio.deny(); G.hud.deny('btn-fire'); } else if (!locked) { this.say('AIM AT THE GLOW'); G.audio.deny(); G.hud.deny('btn-fire'); } else if (m.fireHarpoon()) { this.recoil = 1.6; this.kick += 0.03; } else G.hud.deny('btn-fire'); } }
+    if (ph === 'kill') { if (edge && m.reload <= 0 && !m.cine) { if (m.killShot()) { this.recoil = 1.6; this.kick += 0.03; } else { G.audio.deny(); G.hud.deny('btn-fire'); } } }
+    else if (ph === 'stagger') { if (edge && !m.harpoonBusy) { if (!m.canFire) { this.say('CLOSING IN', 0.8); G.audio.deny(); G.hud.deny('btn-fire'); } else if (m.fireHarpoon()) { this.recoil = 1.6; this.kick += 0.03; } else G.hud.deny('btn-fire'); } }
     else if (ph !== 'chase') { /* nothing to shoot at between phases */ }
     else if (rocket) { if (edge) this.fireRocket(); }
-    else if (firing && this.shotT <= 0) { this.shotT = m.gun.every; this.shoot(assist); }
+    else if (firing && this.shotT <= 0) { this.shotT = m.gun.every / (this.odT > 0 ? FEEL.overdriveRate : 1); this.shoot(assist); }
     if (this.mg.userData.spin) { this.spinV += ((firing && !rocket ? 34 : 0) - this.spinV) * Math.min(1, dt * 6); this.mg.userData.spin.rotation.z += this.spinV * dt; }
     // the seam marker
     const show = seam && m.storm.alive && (ph === 'chase' || ph === 'kill' || ph === 'stagger'); this.seam.visible = this.seamHot.visible = show;
@@ -296,7 +338,8 @@ export class Gunner {
     this.recoil = 1; this.kick += snd === 'cannon' ? 0.012 : 0.0045; this.flashT = 0.045; if (snd === 'cannon') fx.shake(2);
     const far = h.kind ? h.t : _o.distanceTo(h.point), k = Math.max(1, far * 0.028), P = h.point;
     if (!h.kind) { if (far < 400 && Math.random() < 0.5) fx.puff(P.x, P.y + 0.4, P.z, 1.5 * k, '#b89a58', 0.4, 2); return; }
-    const crit = h.crit, mul = crit ? FEEL.gunCrit : 1; if (h.kind !== 'hide') { m.stats.fired++; m.rec.hits[m.stage] = (m.rec.hits[m.stage] || 0) + 1; } // a glancing round on its body is not one on something you can properly hurt
+    const crit = h.crit, mul = (crit ? FEEL.gunCrit : 1) * (m.ambushT > 0 ? FEEL.ambushMul : 1) * (this.odT > 0 ? FEEL.overdriveMul : 1); // 2.29: the ambush after an intercept, and OVERDRIVE
+    if (h.kind !== 'hide') { m.stats.fired++; m.rec.hits[m.stage] = (m.rec.hits[m.stage] || 0) + 1; } // a glancing round on its body is not one on something you can properly hurt
     if (h.kind === 'haz') {
       const z = h.ref, hz = z.h, T = TARGET[hz.kind]; z.hp -= m.p.mgDps * every * mul; hz.hitFlash = 1; hz.dmg = clamp(1 - z.hp / z.max, 0, 1);
       fx.flashAt(P.x, P.y, P.z, (crit ? 3.4 : 2.2) * k, crit ? '#fff1c4' : '#ffd27a', 0.07); fx.sparks(P.x, P.y, P.z, crit ? 5 : 2, k, 14, crit ? '#fff1c4' : '#ffd27a');
@@ -313,9 +356,20 @@ export class Gunner {
     }
     else {
       fx.flashAt(P.x, P.y, P.z, (crit ? 5 : 3) * k, crit ? '#ffffff' : '#ffd27a', crit ? 0.1 : 0.06); fx.sparks(P.x, P.y, P.z, crit ? 6 : 2, k, 16, crit ? PALETTE.accent : '#ffd27a');
-      const before = m.stage; m.damageStorm(m.p.gunStorm * every * mul, P, crit); if (crit) m.stats.crits++;
+      const before = m.stage; m.damageStorm(m.p.gunStorm * every * mul, P, crit); if (crit) { m.stats.crits++; this.critHit(P); }
+      if (this.odT > 0) { fx.shake(1.4); fx.tracer(_m, P); }
       this.feedback(m.stage !== before || m.phase !== 'chase' ? 'kill' : crit ? 'crit' : 'hit', m.def.name.toUpperCase(), m.shield, 'band');
     }
+  }
+  // 2.29: a crit on the heart charges OVERDRIVE, and a run of them tears a chunk out of the funnel (with a hit-stop you feel)
+  critHit(P) {
+    const G = this.G, fx = G.fx; if (this.odT <= 0 && this.od < 1) { this.od = Math.min(1, this.od + 1 / FEEL.overdriveCrits); if (this.od >= 1) { this.m.call('OVERDRIVE READY', 'good', 1.0, 2); G.audio.ready_ && G.audio.ready_(); } }
+    if (++this.critRun % FEEL.critStopEvery === 0) { if (!fx.calm) fx.hitStop(FEEL.critStop); fx.debris(P.x, P.y, P.z, 7, ['#3f4d45', '#6e5637', '#1d2a2b'], 2.4, 24); fx.blowout(P.x, P.y, P.z, 9, PALETTE.accent, 0.25); G.audio.crack(); }
+  }
+  overdrive() {
+    const m = this.m, G = this.G; if (m.phase !== 'chase' || this.weapon !== 'mg' || this.od < 1 || this.odT > 0) return false;
+    this.od = 0; this.odT = FEEL.overdriveSeconds; G.fx.shake(8); G.kickFov(); G.audio.boom(0.6); G.audio.rocket && G.audio.rocket();
+    G.hud.burst('overdrive', 'BRRRT!', `OVERDRIVE  ${FEEL.overdriveSeconds}s`); m.stats.overdrives = (m.stats.overdrives || 0) + 1; return true;
   }
   // the marker on the reticle, the sound in your ear, the bar under the sights
   feedback(kind, label, frac, what) {
@@ -403,7 +457,11 @@ export class Gunner {
 
   // tests only: an aimer that tracks the most urgent thing and holds the trigger
   bot(o, dt = 0) {
-    const m = this.m; let z = null, soon = 1e9; this.botFire = false; if (m.phase !== 'chase') { _p.copy(this.weak).sub(o); this.botFire = this.locked && !this.wasFiring; }
+    const m = this.m; let z = null, soon = 1e9; this.botFire = false;
+    if (m.phase !== 'chase') { // 2.29: the finale has no lock. It aims at the lead (a thumb with its error) and fires when it is on and the wall is open
+      const A = this.G.botAim, err = A ? A.deg * 0.6 : (this.G.botLag ? 2 : 0); this.aimAtLead(err, this.weakT); this.botWait = (this.botWait || 0) + dt;
+      this.botFire = !this.wasFiring && this.botWait > (A ? A.delay + 0.5 : 0.4) && (m.phase !== 'kill' || m.coreOpen) && (m.phase !== 'stagger' || m.canFire); if (this.botFire) this.botWait = 0; return;
+    }
     else {
       for (const h of m.hz) if (h && h.state === 'fly' && h.h.dur - h.h.t < soon && h.h.t > 0.25 && m.willHit(h)) { soon = h.h.dur - h.h.t; z = h; } // it reads the ring: only a piece that will hit is worth leaving the seam for
       if (this.G.bot === 'storm') z = null;
@@ -426,4 +484,4 @@ export class Gunner {
     this.yaw = Math.atan2(_p.x, _p.z); this.pitch = clamp(Math.atan2(_p.y, Math.hypot(_p.x, _p.z)), FEEL.gunPitchMin, FEEL.gunPitchMax);
   }
 }
-const _bg = { cx: 0, cz: 0, r: 0, y: 0 };
+const _z = new THREE.Vector3(), _bg = { cx: 0, cz: 0, r: 0, y: 0 }, _bg2 = { cx: 0, cz: 0, r: 0, y: 0 };

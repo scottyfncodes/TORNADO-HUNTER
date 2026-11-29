@@ -3,7 +3,7 @@
 // centre of the screen gets the sights: a reticle per weapon, a hit marker, and the health of whatever you are hitting.
 // Writes to the DOM only when a value actually changes.
 import * as THREE from '../vendor/three.module.min.js';
-import { FEEL, efLabel } from './config.js';
+import { FEEL, CREW, efLabel } from './config.js';
 
 const $ = (id) => document.getElementById(id);
 const _v = new THREE.Vector3();
@@ -23,6 +23,11 @@ export class Hud {
   set(key, val, fn) { if (this.last[key] !== val) { this.last[key] = val; fn(val); } }
   deny(id) { const b = $(id); if (!b) return; b.classList.remove('deny'); void b.offsetWidth; b.classList.add('deny'); }
   show(on) { this.el.hidden = !on; if (!on) { this.last = {}; this.ret.hidden = true; } }
+  // 2.29: a big beat punches in over the footage as a comic burst (and is gone in under a second)
+  burst(kind, text, sub = '') {
+    const e = $('burst'); $('burst-w').textContent = text; $('burst-s').textContent = sub; e.dataset.kind = kind; e.hidden = false;
+    e.classList.remove('go'); void e.offsetWidth; e.classList.add('go'); document.body.classList.add('bursting'); this.burstAt = this.clock; clearTimeout(this.burstT); this.burstT = setTimeout(() => { e.hidden = true; e.classList.remove('go'); document.body.classList.remove('bursting'); }, 950);
+  }
   flash(strength, color) { this.flashV = Math.max(this.flashV, strength * 0.7); this.flashEl.style.background = color || '#ffffff'; }
 
   // a shot landed: kind is hit, crit, kill, weak (it barely marked it) or far (out of range)
@@ -41,7 +46,7 @@ export class Hud {
   }
 
   begin(m) {
-    this.last = {}; this.targetT = 0; $('ret-info').hidden = true; $('ret-note').hidden = true; this.ret.hidden = true; for (const k of this.marks) { k.on = false; k.e.hidden = true; }
+    this.last = {}; this.targetT = 0; $('burst').hidden = true; clearTimeout(this.burstT); document.body.classList.remove('bursting'); this.burstAt = -9; this.burstCall = null; $('ret-info').hidden = true; $('ret-note').hidden = true; this.ret.hidden = true; for (const k of this.marks) { k.on = false; k.e.hidden = true; }
     $('storm-name').textContent = m.def.name; $('storm-ef').textContent = m.daily === 'scored' ? 'DAILY' : m.daily ? 'PRACTICE' : efLabel(m.ef);
     const pips = $('band-pips'); pips.textContent = ''; this.pips = m.storm.bands.map(() => { const i = document.createElement('i'); pips.appendChild(i); return i; });
   }
@@ -80,13 +85,19 @@ export class Hud {
     this.set('gun', gun, (v) => { this.ret.hidden = !v; $('hud-speed').classList.toggle('auto', v); this.last.seat = null; $('rig-mph').hidden = false; $('mph-lbl').textContent = v ? 'mph · auto' : 'mph'; if (!v) { for (const k of this.marks) { k.on = false; k.e.hidden = true; } this.targetT = 0; } });
     this.set('bus', !gun && !!m.home, (v) => { if (!gun) $('mph-lbl').textContent = v ? 'mph · Doc\'s bus' : 'mph'; }); // at the wheel of someone else's vehicle
     if (gun) this.gunner(dt, m, g, camera);
+    const gr = m.grab; this.set('grab', !!gr, (v) => { $('grab').hidden = !v; });
+    if (gr) this.set('grabGot', Math.round(Math.min(1, gr.got / gr.need) * 40), (v) => { $('grab-got').style.transform = `scaleX(${v / 40})`; });
+    const ga = !gun && m.phase === 'rip' && m.dropped && !m.cine; this.set('gauge', ga, (v) => { $('gauge').hidden = !v; if (v) $('gauge-sweet').style.width = `${FEEL.deploySweet * 100}%`; });
+    if (ga) { this.set('needle', Math.round(m.needle * 120), (v) => { $('gauge-needle').style.transform = `translateX(${v * 2}px)`; }); this.set('gaugeIn', m.deploySweet(), (v) => $('gauge').classList.toggle('in', v)); this.set('drums', m.tries ? m.tries.drums : 0, (v) => { $('gauge-label').textContent = `DEPLOY ON THE GREEN · ${v} ${v === 1 ? 'DRUM' : 'DRUMS'}`; }); }
     // green: why the game just changed your seat (and how to get the wheel back). Magenta: you are losing it. Amber: do this
     const line = m.coachLine(), n = m.seatNote, tone = n && (line === n.text || line === n.shown) ? 'seat' : /SKIP$/.test(line) ? '' : /CATCH|CLOSER|OUTRUN|GET INSIDE|ARMOUR|INCOMING|TAKE THE FIELD/.test(line) ? 'bad' : /FIRE|GLOW|KILL|BOOST|TAP GUNS|DEPLOY|ITS FOOT|SEAM|LOCK/.test(line) ? 'good' : '';
     this.set('coach', line, (v) => { $('hud-coach').textContent = v; }); this.set('coachTone', tone, (v) => { $('hud-coach').className = 'coach ' + v; });
-    const call = m.calloutT > 0 && m.callout ? m.callout : null;
+    if (m.callout !== this.callObj) { this.callObj = m.callout; this.callAt = this.clock; } // when each call went up
+    if (m.callout && m.callout !== this.burstCall && Math.abs(this.callAt - this.burstAt) < 0.15) this.burstCall = m.callout; // the call raised with a burst: the burst said it
+    const call = m.calloutT > 0 && m.callout && m.callout !== this.burstCall ? m.callout : null;
     this.set('callout', call ? call.text + call.tone : '', () => { const e = $('hud-callout'); e.hidden = !call; if (call) { e.textContent = call.text; e.className = 'callout ' + call.tone; } this.last.clash = null; });
     const bark = m.barkT > 0 && m.bark ? m.bark : null;
-    this.set('bark', bark ? bark.text : '', () => { $('hud-bark').hidden = !bark; if (bark) { $('bark-name').textContent = bark.name; $('bark-text').textContent = bark.text; } this.last.clash = null; });
+    this.set('bark', bark ? bark.text : '', () => { $('hud-bark').hidden = !bark; if (bark) { $('bark-name').textContent = bark.name; $('bark-text').textContent = bark.text; const c = CREW.find((x) => x.name === bark.name); $('hud-bark').classList.toggle('has-face', !!c); if (c) $('bark-face').style.backgroundImage = `url(ui/crew/${c.id}.svg)`; } this.last.clash = null; }); // 2.29: a face beside the line
     // a callout outranks the crew's chatter: where the two would overlap (it depends on the screen and the words), the bark steps aside
     this.set('clash', !!(call && bark) && overlap($('hud-callout'), $('hud-bark')), (v) => $('hud-bark').classList.toggle('aside', v));
     // an arrow on the screen edge when the storm is out of frame
@@ -110,15 +121,21 @@ export class Hud {
     // reticle: cream at rest, amber on something you can hurt, magenta on the seam (or a lock), dim when out of range
     // in a finale seat the launcher can only ever be fired at the core: a satellite or a piece of wreckage under its sights is not a target
     const can = m.canFire, reach = kill ? a.kind === 'core' && can : a.kind === 'haz' || a.kind === 'sat' || ((a.kind === 'band' || a.kind === 'hide') && m.inZone);
-    this.set('aim', !a.kind ? '' : !reach ? 'far' : g.locked || (a.crit && !rk) ? 'hot' : 'on', (v) => { this.ret.classList.toggle('on', v === 'on'); this.ret.classList.toggle('hot', v === 'hot'); this.ret.classList.toggle('far', v === 'far'); });
+    this.set('aim', kill && !can ? 'far' : !a.kind ? '' : !reach ? 'far' : g.locked || (a.crit && !rk) ? 'hot' : 'on', (v) => { this.ret.classList.toggle('on', v === 'on'); this.ret.classList.toggle('hot', v === 'hot'); this.ret.classList.toggle('far', v === 'far'); });
     this.set('lock', locks ? Math.round(Math.min(1, g.lockT / FEEL.rocketLockSeconds) * 12) : 0, (v) => { this.ret.style.setProperty('--lock', v / 12); });
-    const note = g.noteT > 0 ? g.note : g.locked ? 'LOCKED' : locks && g.lock ? 'LOCKING' : kill && !can && a.kind === 'core' ? 'CLOSING IN' : '';
-    this.set('note', note, (v) => { const e = $('ret-note'); e.hidden = !v; e.textContent = v; e.classList.toggle('hot', v === 'LOCKED'); });
+    const fin = m.phase === 'stagger' || m.phase === 'kill', note = g.noteT > 0 ? g.note : fin ? (!can ? 'CLOSING IN' : m.phase === 'kill' ? (m.coreOpen ? 'OPEN: FIRE' : 'WALL SHUT: WAIT') : 'PUT THE PIP ON THE GLOW') : g.locked ? 'LOCKED' : locks && g.lock ? 'LOCKING' : '';
+    this.set('note', note, (v) => { const e = $('ret-note'); e.hidden = !v; e.textContent = v; e.classList.toggle('hot', v === 'LOCKED' || v === 'OPEN: FIRE'); });
+    const pipOn = g.leadOn && fin && can; this.set('pip', pipOn, (v) => { $('pip').hidden = !v; });
+    if (pipOn) { _v.copy(g.lead).project(camera); const px = Math.round((_v.x * 0.5 + 0.5) * W), py = Math.round((-_v.y * 0.5 + 0.5) * H); this.set('pipXY', _v.z < 1 ? px * 10000 + py : -1, () => { $('pip').style.transform = `translate(${px}px, ${py}px)`; }); this.set('pipOpen', m.phase === 'kill' ? m.coreOpen : true, (v) => $('pip').classList.toggle('open', v)); }
+    // OVERDRIVE: fills with crits on the heart, fired from its own button (or Shift / R)
+    this.set('odGone', fin || m.phase !== 'chase', (v) => { $('btn-od').classList.toggle('gone', v); });
+    this.set('od', Math.round(g.od * 20) + (g.odT > 0 ? 100 : 0), (v) => { const b = $('btn-od'); $('od-fill').style.transform = `scaleY(${Math.min(1, (v % 100) / 20)})`; b.classList.toggle('ready', v === 20); b.classList.toggle('on', v >= 100); });
     if (this.targetT > 0) { this.targetT -= dt; if (this.targetT <= 0) this.set('tOn', false, () => { $('ret-info').hidden = true; }); }
     // the pad
     this.set('fLabel', w === 'harpoon' ? 'Harpoon' : kill ? 'Kill shot' : 'Fire', (v) => { $('fire-label').textContent = v; });
-    this.set('fHint', kill ? (m.phase === 'dorothy' ? 'AWAY' : !can ? 'CLOSING IN' : `${Math.ceil(m.phase === 'stagger' ? m.staggerT : m.killT)} s`) : rk ? `ROCKET ${g.rockets}/${g.rocketMax}` : m.gun.name.toUpperCase(), (v) => { $('fire-hint').textContent = v; });
-    this.set('fState', kill ? (g.locked ? 3 : can ? 2 : 0) : rk ? (g.locked ? 3 : g.rockets > 0 && g.reload <= 0 ? 1 : 0) : 1, (v) => { const b = $('btn-fire'); b.classList.toggle('ready', v === 1 || v === 2); b.classList.toggle('danger', v === 3); if (v === 3 && kill) this.onReady && this.onReady(); });
+    const left = m.tries ? (m.phase === 'stagger' ? m.tries.harpoon : m.tries.rockets) : 0;
+    this.set('fHint', kill ? (m.phase === 'dorothy' ? 'AWAY' : !can ? 'CLOSING IN' : `${left} LEFT · ${Math.ceil(m.phase === 'stagger' ? m.staggerT : m.killT)} s`) : rk ? `ROCKET ${g.rockets}/${g.rocketMax}` : m.gun.name.toUpperCase(), (v) => { $('fire-hint').textContent = v; });
+    this.set('fState', kill ? (m.phase === 'kill' ? (can && m.coreOpen ? 3 : can ? 2 : 0) : can ? 3 : 0) : rk ? (g.locked ? 3 : g.rockets > 0 && g.reload <= 0 ? 1 : 0) : 1, (v) => { const b = $('btn-fire'); b.classList.toggle('ready', v === 1 || v === 2); b.classList.toggle('danger', v === 3); if (v === 3 && kill) this.onReady && this.onReady(); });
     this.set('sLabel', rk ? 'Gun' : 'Rockets', (v) => { $('swap-label').textContent = v; });
     this.set('sHint', kill ? '' : rk ? '' : `${g.rockets} LEFT`, (v) => { $('swap-hint').textContent = v; });
     this.set('sOff', !kill && !rk && g.rockets <= 0, (v) => { $('btn-swap').classList.toggle('off', v); });

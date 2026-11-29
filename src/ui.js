@@ -26,9 +26,11 @@ export class UI {
     click('p-quit', () => G.toHQ());
     // one button, three settings: everything, everything but the music, nothing
     click('p-sound', () => { const st = save.s.settings; if (st.mute) { st.mute = false; st.music = true; } else if (st.music) st.music = false; else st.mute = true; save.write(); G.audio.setMuted(st.mute); G.audio.setMusic(st.music); this.syncSettings(); });
-    click('p-calm', () => { save.s.settings.calm = !save.s.settings.calm; save.write(); G.fx.calm = save.s.settings.calm; this.syncSettings(); });
+    click('p-calm', () => { save.s.settings.calm = !save.s.settings.calm; save.write(); G.fx.calm = save.s.settings.calm; document.body.classList.toggle('calm', G.fx.calm); this.syncSettings(); });
     for (const t of document.querySelectorAll('.tab')) t.addEventListener('click', () => { G.audio.ui(); this.tab = t.dataset.tab; this.renderHQ(); });
     this.syncSettings();
+    const t0 = Date.now(), tape = $('tape'), pad = (n) => String(n).padStart(2, '0'); // the camcorder's clock runs from 16:42:07 while the title is up
+    setInterval(() => { if (!document.body.classList.contains('on-title')) return; const s = 60127 + Math.floor((Date.now() - t0) / 1000); tape.textContent = `TAPE 03 · ${pad(Math.floor(s / 3600) % 24)}:${pad(Math.floor(s / 60) % 60)}:${pad(s % 60)}`; }, 1000);
   }
   syncSettings() {
     const st = save.s.settings; $('p-sound').textContent = st.mute ? 'Sound off' : st.music ? 'Sound on' : 'Sound on, music off'; $('p-sound').setAttribute('aria-pressed', String(!st.mute));
@@ -36,6 +38,7 @@ export class UI {
   }
   show(name) {
     for (const k in this.screens) this.screens[k].hidden = k !== name;
+    document.body.classList.toggle('on-title', name === 'title'); // the camcorder's overlay (2.29)
     if (name === 'title') { const first = save.firstRun(); $('btn-start').textContent = first ? 'Start the chase' : 'Play'; $('btn-hq').hidden = true; $('title-hint').textContent = first ? 'Hold to drive. Slide to steer. In range you take the turret: drag to aim, hold to fire.' : `${rankFor(save.s.bands)} · ${Math.round(save.s.data)} Data banked`; }
     if (name === 'title') this.renderDaily();
     if (name === 'hq' && this.nextTab) { this.tab = this.nextTab; this.nextTab = null; } // a blueprint just recovered: open where it is built
@@ -43,7 +46,7 @@ export class UI {
     this.G.onScreen(name);
     const focus = { title: 'btn-start', hq: 'btn-roll', results: 'res-primary', pause: 'p-resume' }[name]; if (focus && !this.G.input.usingTouch) $(focus).focus({ preventScroll: true });
   }
-  hide() { for (const k in this.screens) this.screens[k].hidden = true; }
+  hide() { for (const k in this.screens) this.screens[k].hidden = true; document.body.classList.remove('on-title'); }
 
   // ---- headquarters ----
   renderHQ() {
@@ -189,7 +192,8 @@ export class UI {
     const t = $('res-tally'); t.textContent = '';
     const row = (k, v, small) => { t.appendChild(el('dt', '', k)); const d = el('dd', '', v); if (small) d.appendChild(el('small', '', small)); t.appendChild(d); };
     row('Time', clock(res.time)); if (res.won) row('Hull left', Math.round(100 * res.hull / res.hullMax) + '%');
-    row('Accuracy', st.rounds ? Math.round(100 * st.fired / st.rounds) + '%' : '-', st.rounds ? `${st.fired}/${st.rounds}` : ''); row('Critical hits', st.rounds ? Math.round(100 * st.crits / st.rounds) + '%' : '-', st.rounds ? `${st.crits}/${st.rounds}` : ''); /* a share of rounds, as the grade reads it */ row('Near misses', String(st.close));
+    row('Accuracy', st.rounds ? Math.round(100 * st.fired / st.rounds) + '%' : '-', st.rounds ? `${st.fired}/${st.rounds}` : ''); row('Critical hits', st.rounds ? Math.round(100 * st.crits / st.rounds) + '%' : '-', st.rounds ? `${st.crits}/${st.rounds}` : ''); /* a share of rounds, as the grade reads it */
+    row('Driving', `${st.intercepts || 0} cut-off${st.intercepts === 1 ? '' : 's'}`, `${(st.airtime || 0).toFixed(1)} s air · ${st.close} near miss${st.close === 1 ? '' : 'es'}`); // 2.29: how you drove it
     t.appendChild(el('dt', 'total', res.won ? 'Data banked' : 'Data salvaged')); t.appendChild(el('dd', 'total', '+' + res.data));
     // what a first win opens (2.25): the blueprint, with the rig itself, and the storm that is next
     const u = $('res-unlock'), un = unlockText; u.hidden = !un; u.textContent = ''; u.classList.toggle('has-rig', !!(un && un.rig)); this.nextTab = null;

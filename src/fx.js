@@ -129,7 +129,7 @@ export class Fx {
     this.pod = new THREE.Mesh(new THREE.OctahedronGeometry(1.6), new THREE.MeshBasicMaterial({ color: PALETTE.signal, fog: false })); this.pod.visible = false; scene.add(this.pod);
     this.bolt = new THREE.Mesh(new THREE.ConeGeometry(0.7, 3.4, 5), new THREE.MeshBasicMaterial({ color: PALETTE.text, fog: false })); this.bolt.visible = false; scene.add(this.bolt);
     this.stake = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.1, 3.2, 5), new THREE.MeshBasicMaterial({ color: PALETTE.primary, fog: false })); this.stake.visible = false; scene.add(this.stake);
-    this.anims = [];
+    this.anims = []; this.shells = []; // 2.29: unguided shots (the harpoon, the kill rocket)
   }
 
   async load() {
@@ -248,7 +248,22 @@ export class Fx {
   endSwarm() { if (this.swarm.on) this.swarm.ending = true; }
   // a cinematic you have already seen: straight to the outcome (onEaten / onHit fire on the next step, exactly as they would have)
   skipSwarm() { const sw = this.swarm; if (sw.on && !sw.eaten) sw.t = Math.max(sw.t, sw.dur); }
-  skipRockets() { for (const r of this.rockets) if (r.on) r.t = 99; this.slowT = 0; }
+  skipRockets() { for (const r of this.rockets) if (r.on && !r.shell) r.t = 99; for (const sh of this.shells) for (let i = 0; i < 600 && sh.on; i++) this.stepShell(sh, 1 / 60); this.slowT = 0; }
+  // 2.29: a shot that is not guided. It flies where it was aimed and drops under g; test(p, t) says 'hit', 'wall' or 'miss' (or nothing yet),
+  // and onEnd(result, p) hears how it ended. 'rocket' draws a rocket with its trail, 'bolt' the harpoon with its cable paying out behind it
+  shell(kind, from, vel, g, test, onEnd) {
+    const sh = { kind, p: from.clone(), v: vel.clone(), g, test, onEnd, t: 0, start: from.clone(), on: true, r: null };
+    if (kind === 'rocket') { const r = this.rockets.find((e) => !e.on); if (r) { r.on = true; r.shell = true; r.m.visible = true; r.m.position.copy(from); sh.r = r; } } else this.bolt.visible = true;
+    this.shells.push(sh); return sh;
+  }
+  stepShell(sh, dt) {
+    sh.t += dt; sh.v.y -= sh.g * dt; sh.p.addScaledVector(sh.v, dt);
+    let res = sh.test(sh.p, sh.t); if (!res && (sh.t > 4 || sh.p.y < this.ground(sh.p.x, sh.p.z))) res = 'miss';
+    _b.copy(sh.p).add(sh.v);
+    if (sh.kind === 'rocket') { if (sh.r) { sh.r.m.position.copy(sh.p); sh.r.m.lookAt(_b); } this.puff(sh.p.x, sh.p.y, sh.p.z, 2.6, '#e9e2cc', 0.45, 1); }
+    else { this.bolt.position.copy(sh.p); this.bolt.lookAt(_b); this.bolt.rotateX(Math.PI / 2); this.setCable(0, sh.start, sh.p, 0.5, 0); }
+    if (res) { sh.on = false; if (sh.r) { sh.r.on = false; sh.r.shell = false; sh.r.m.visible = false; } else this.bolt.visible = false; sh.onEnd(res, sh.p.clone()); }
+  }
   launchHarpoon(from, getTarget, onHit) {
     const start = from.clone(); this.bolt.visible = true;
     this.anim(0.28, (k) => { const to = getTarget(_a); this.bolt.position.lerpVectors(start, to, k); this.bolt.lookAt(to); this.bolt.rotateX(Math.PI / 2); this.setCable(0, start, this.bolt.position, 0.5, 0); }, () => { this.bolt.visible = false; onHit(); });
@@ -323,8 +338,9 @@ export class Fx {
     }
     if (cn || this.chunkDirty) { this.chunkMesh.instanceMatrix.needsUpdate = true; this.chunkDirty = cn; }
     for (const r of this.rings) { if (!r.on) continue; r.t += dt; const k = r.t / r.life; if (k >= 1) { r.on = false; r.s.visible = false; continue; } const sz = r.size * (0.25 + 0.75 * Math.sqrt(k)); r.s.scale.set(sz, sz, 1); r.s.material.opacity = (1 - k) * 0.9; }
+    for (const sh of this.shells) { const n = Math.min(40, Math.ceil(sh.v.length() * dt / 2.5)); for (let i = 0; i < n && sh.on; i++) this.stepShell(sh, dt / n); } // in steps of 2.5 m or less: a long frame must not carry a shot through the glow if (this.shells.length && !this.shells.some((sh) => sh.on)) this.shells.length = 0;
     for (const r of this.rockets) {
-      if (!r.on) continue; r.t += dt; const to = r.get(_a); _b.subVectors(to, r.p); const d = _b.length(), step = r.speed * dt;
+      if (!r.on || r.shell) continue; r.t += dt; const to = r.get(_a); _b.subVectors(to, r.p); const d = _b.length(), step = r.speed * dt;
       if (d <= step + 3 || r.t > 3) { r.on = false; r.m.visible = false; r.onHit(to.clone()); continue; }
       r.p.addScaledVector(_b, step / d); r.m.position.copy(r.p); r.m.lookAt(to); this.puff(r.p.x, r.p.y, r.p.z, 2.6, '#e9e2cc', 0.45, 1); this.flashAt(r.p.x - _b.x / d * 1.5, r.p.y - _b.y / d * 1.5, r.p.z - _b.z / d * 1.5, 3.2, '#ffb14a', 0.05);
     }
@@ -367,5 +383,5 @@ export class Fx {
     this.lightning.update(dt);
   }
 
-  reset() { this.clearTelegraphs(); this.hideCable(0); this.hideCable(1); this.hideRing(); this.setStake(false); this.anims.length = 0; this.pod.visible = this.bolt.visible = this.wave.visible = false; this.lightning.stop(); this.swarm = { on: false }; this.swarmMesh.visible = false; for (const h of this.haz) { h.on = false; h.m.visible = false; } for (const r of this.rockets) { r.on = false; r.m.visible = false; } for (const f of this.flashes) { f.on = false; f.s.visible = false; } for (const t of this.tracers) t.on = false; for (const s of this.sparkList) s.on = false; for (const r of this.rings) { r.on = false; r.s.visible = false; } for (let i = 0; i < this.CH; i++) { this.chunks[i].on = false; dummy.scale.setScalar(0); dummy.updateMatrix(); this.chunkMesh.setMatrixAt(i, dummy.matrix); } this.chunkMesh.instanceMatrix.needsUpdate = true; for (const s of this.shards) s.on = false; for (let i = 0; i < this.SH; i++) { dummy.scale.setScalar(0); dummy.updateMatrix(); this.shardMesh.setMatrixAt(i, dummy.matrix); } this.shardMesh.instanceMatrix.needsUpdate = true; this.stopT = 0; this.slowT = 0; this.shakeAmt = 0; }
+  reset() { this.shells.length = 0; this.clearTelegraphs(); this.hideCable(0); this.hideCable(1); this.hideRing(); this.setStake(false); this.anims.length = 0; this.pod.visible = this.bolt.visible = this.wave.visible = false; this.lightning.stop(); this.swarm = { on: false }; this.swarmMesh.visible = false; for (const h of this.haz) { h.on = false; h.m.visible = false; } for (const r of this.rockets) { r.on = false; r.shell = false; r.m.visible = false; } for (const f of this.flashes) { f.on = false; f.s.visible = false; } for (const t of this.tracers) t.on = false; for (const s of this.sparkList) s.on = false; for (const r of this.rings) { r.on = false; r.s.visible = false; } for (let i = 0; i < this.CH; i++) { this.chunks[i].on = false; dummy.scale.setScalar(0); dummy.updateMatrix(); this.chunkMesh.setMatrixAt(i, dummy.matrix); } this.chunkMesh.instanceMatrix.needsUpdate = true; for (const s of this.shards) s.on = false; for (let i = 0; i < this.SH; i++) { dummy.scale.setScalar(0); dummy.updateMatrix(); this.shardMesh.setMatrixAt(i, dummy.matrix); } this.shardMesh.instanceMatrix.needsUpdate = true; this.stopT = 0; this.slowT = 0; this.shakeAmt = 0; }
 }

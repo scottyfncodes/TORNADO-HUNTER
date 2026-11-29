@@ -1,4 +1,5 @@
 // TORNADO HUNTER: boot, state machine (title, hq, playing, over), camera and the frame loop.
+import { debugApi } from './debug.js';
 import * as THREE from '../vendor/three.module.min.js';
 import { FEEL, STORMS, RIGS, upgradeFx } from './config.js';
 import { save } from './save.js';
@@ -16,6 +17,7 @@ import { Weather } from './weather.js';
 import { UI } from './ui.js';
 import { grade, better } from './grade.js';
 import { dayKey, dailyFor, extendStreak } from './daily.js';
+import { Film } from './film.js';
 
 const $ = (id) => document.getElementById(id);
 const canvas = $('view');
@@ -268,7 +270,7 @@ function frame(now) {
   G.weather.update(dt, simT, m, storm, camera);
   G.world.cull(camera, quality.detail); G.crops && G.crops.update(camera, m && !m.result ? m.rig : null, storm, G.fx.tele); if (m) { const r = m.rig, hx = Math.sin(r.heading), hz = Math.cos(r.heading); G.sky.uniforms.uHead.value.set(r.x + hx * 1.5, r.z + hz * 1.5, hx, hz); G.sky.uniforms.uHeadK.value = G.sky.uniforms.uNight.value * (r.dead ? 0.2 : 1); } else G.sky.uniforms.uHeadK.value = 0; // the headlights at night (2.26)
   G.sky.update(dtBase, simT, stormLevel, storm, prox, m && !m.result ? m.rig : null); G.sky.capture(renderer, dtBase);
-  renderer.render(scene, camera);
+  if (G.film) { G.film.calm = fx.calm; G.film.render(scene, camera, simT); } else renderer.render(scene, camera); // 2.29: through the film grade (src/film.js)
 }
 
 async function boot() {
@@ -282,9 +284,10 @@ async function boot() {
   await G.fx.load(); prog(0.95);
   G.crops = G.low ? null : new Crops(scene, G.world, G.sky.uniforms, false); // the near field stands up (src/crops.js); not on the low tier, which keeps its frame rate
   G.weather = new Weather(G);
-  G.hud = new Hud(); G.fx.flashCb = (s, c) => G.hud.flash(s, c); G.fx.calm = save.s.settings.calm || window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  G.film = new Film(renderer, !!G.low);
+  G.hud = new Hud(); G.fx.flashCb = (s, c) => G.hud.flash(s, c); G.fx.calm = save.s.settings.calm || window.matchMedia('(prefers-reduced-motion: reduce)').matches; document.body.classList.toggle('calm', G.fx.calm);
   G.hud.onReady = () => audio.ready_();
-  input.init({ view: canvas, zone: $('stick-zone'), aim: $('aim-zone'), base: $('stick-base'), nub: $('stick-nub'), action: $('btn-action'), boost: $('btn-boost'), fire: $('btn-fire'), swap: $('btn-swap'), drive: $('btn-drive') });
+  input.init({ view: canvas, zone: $('stick-zone'), aim: $('aim-zone'), base: $('stick-base'), nub: $('stick-nub'), action: $('btn-action'), boost: $('btn-boost'), fire: $('btn-fire'), swap: $('btn-swap'), drive: $('btn-drive'), od: $('btn-od') });
   audio.setMuted(save.s.settings.mute); audio.setMusic(save.s.settings.music);
   G.ui = new UI(G); spawnAttract(); G.ui.show('title');
   window.addEventListener('pointerdown', () => audio.unlock(), { once: false, passive: true });
@@ -295,4 +298,4 @@ async function boot() {
   if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 }
 boot().catch((e) => { console.error(e); const p = $('loading').querySelector('p'); if (p) p.textContent = 'Could not load the storm. Reload to try again.'; });
-G.quality = quality; window.__G = G;
+G.quality = quality; G.debug = debugApi(G); window.__G = G;
