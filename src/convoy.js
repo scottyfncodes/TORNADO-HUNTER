@@ -3,7 +3,7 @@
 // take their seat (src/gunner.js mounts on the unit), and that vehicle closes to range and holds while you work.
 import * as THREE from '../vendor/three.module.min.js';
 import { cyl, merge, bev, ao } from './geo.js';
-import { lite, grime, wheelParts } from './rig.js';
+import { lite, grime, wheelParts, MODELS, parts } from './rig.js';
 
 const INK = '#1b2224', CHROME = '#c9cdca', GLASS = '#16262a', AMBER = '#ffc531';
 const HOLD = 150, FLEE = 90, PINK = '#ff3f8e', HAZ = '#e8b21c', CREAM = '#f3ecd8', GREEN = '#62f58c';
@@ -70,17 +70,23 @@ export class Convoy {
     this.scene = scene; this.world = world; this.units = [];
     // painted, chrome, glass, rubber (one Lambert for the lot on the low tier), and the lamps; all reflect the captured storm (src/sky.js)
     const lam = low || !envMap ? new THREE.MeshLambertMaterial({ vertexColors: true }) : null, std = (r, m, e) => lam || new THREE.MeshStandardMaterial({ vertexColors: true, roughness: r, metalness: m, envMap, envMapIntensity: e });
-    const M = { P: std(0.55, 0.2, 0.7), M: std(0.26, 0.9, 1.1), Gl: std(0.06, 0.85, 1.5), T: std(0.92, 0, 0.25), S: std(0.26, 0.9, 1.1), Li: new THREE.MeshBasicMaterial({ vertexColors: true, fog: false }) };
+    const M = { P: std(0.55, 0.2, 0.7), M: std(0.26, 0.9, 1.1), Gl: std(0.06, 0.85, 1.5), T: std(0.92, 0, 0.25), S: std(0.26, 0.9, 1.1), Tr: std(0.86, 0.04, 0.3), Li: new THREE.MeshBasicMaterial({ vertexColors: true, fog: false }) };
     this.mats = [...new Set(Object.values(M))];
     const build = (V, b) => { const g = new THREE.Group(), y0 = b - 0.45, y1 = b + 0.6;
       for (const k of ['P', 'M', 'Gl', 'Li', 'T', 'S']) { if (!V[k].length) continue; let geo = merge(V[k]); if (k === 'P' || k === 'M') geo = ao(grime(geo, y0, y1, k === 'P' ? 0.55 : 0.4), 1, y0, b + 0.9, k === 'P' ? 0.62 : 0.7); g.add(new THREE.Mesh(geo, M[k])); }
       return g; };
+    // 2.32: the convoy is modelled (art-direction/models/harpooner.py, sciencebus.py, camper.py, to STANDARDS.md): five meshes each by what
+    // a surface is, the wheels part of the body (they are never close enough to be seen turning), occlusion baked, mud added here.
+    // A vehicle whose file is missing is block-built. The seat (eye), the launcher's muzzle and the lamps' glow are where they were
+    const modelled = (id, b) => { const MD = MODELS[id]; if (!MD) return null; const g = new THREE.Group(), y0 = b - 0.45, y1 = b + 0.6;
+      for (const [k, m, mud] of [['paint', M.P, 0.5], ['trim', M.Tr, 0.42], ['steel', M.M, 0.4], ['glass', M.Gl, 0], ['lamp', M.Li, 0]]) { if (!MD[k]) continue; const geo = merge(parts(MD, [k])); g.add(new THREE.Mesh(mud ? grime(geo, y0, y1, mud) : geo, m)); }
+      return g; };
     // role, who drives it, model, slot beside the rig, length, and where you sit when the seat is yours (x, y, z in the vehicle)
-    for (const [role, crew, model, side, back, len, eye] of [['harpoon', 'winch', build(harpooner(low), 0.98), -11, 5, 5.6, [0, 3.5, -1.2]], ['dorothy', 'doc', build(bus(low), 1.0), 12.5, -1, 6.8, [0, 4.4, 1.7]], ['rocket', 'sparks', build(camper(low), 0.95), -12.5, -8, 5.4, [0, 4.75, -1.2]]]) {
-      const g = model;
+    for (const [role, crew, id, block, b, side, back, len, eye] of [['harpoon', 'winch', 'harpooner', harpooner, 0.98, -11, 5, 5.6, [0, 3.5, -1.2]], ['dorothy', 'doc', 'sciencebus', bus, 1.0, 12.5, -1, 6.8, [0, 4.4, 1.7]], ['rocket', 'sparks', 'camper', camper, 0.95, -12.5, -8, 5.4, [0, 4.75, -1.2]]]) {
+      const g = modelled(id, b) || build(block(low), b), beacon = (MODELS[id] && MODELS[id].meta.beacon) || [0, 3.6, 0]; // (a model says where its beacon stands: never ahead of its gunner's eye)
       const lamps = [];
       for (const sx of [1, -1]) { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: '#fff1c4', blending: THREE.AdditiveBlending, depthWrite: false, fog: false, transparent: true, opacity: 0.85 })); sp.position.set(sx * 0.75, 1.3, len / 2 + 0.3); sp.scale.setScalar(1.2); g.add(sp); lamps.push(sp); }
-      const bc = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: AMBER, blending: THREE.AdditiveBlending, depthWrite: false, fog: false, transparent: true })); bc.position.set(0, 3.6, 0); bc.scale.setScalar(1.6); g.add(bc);
+      const bc = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: AMBER, blending: THREE.AdditiveBlending, depthWrite: false, fog: false, transparent: true })); bc.position.set(...beacon); bc.scale.setScalar(1.6); g.add(bc);
       const sh = new THREE.Mesh(new THREE.CircleGeometry(1, 16), new THREE.MeshBasicMaterial({ color: '#000', transparent: true, opacity: 0.28, depthWrite: false, fog: false })); sh.rotation.x = -Math.PI / 2; sh.scale.set(1.6, len * 0.6, 1); sh.renderOrder = 1;
       scene.add(g, sh); this.units.push({ role, crew, eye, active: false, driven: false, g, sh, bc, side, back, x: 0, y: 0, z: 0, heading: 0, speed: 0, phase: Math.random() * 6 });
     }
