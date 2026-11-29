@@ -36,13 +36,15 @@ python3 -m http.server 8000
 
 Then open `http://localhost:8000`. Any static host works.
 
+**Measuring a device:** add `?perf` to the address (`https://tornado-hunter.vercel.app/?perf`) for a small readout at the right edge: frames a second, frame time (mean and the worst frame in each half second), the render scale the game has settled on (`low` on the low-detail tier), and the draw calls and triangles each frame asks of the GPU. It sits under the HUD and never takes a touch. Without `?perf` it is not loaded at all.
+
 Tests (Node 22, no dependencies; the browser test uses Playwright with Chromium):
 
 ```
-node --test tests/*.test.mjs   # the tether, the handling, the model files, saves (a real v1 save), grades, the Daily Storm and the score
+node --test tests/*.test.mjs   # the tether, the handling, the model files, the ?perf arithmetic, saves (a real v1 save), grades, the Daily Storm and the score
 node tests/e2e.mjs             # the finale on every storm; seat reasons; skipping cinematics; turret fairness; the Daily Storm; a v1 save loaded cold
 node tests/firstminute.mjs     # the first 60 s of every storm, every beat timed, every callout checked (AUDIT=1 for the timeline)
-node tests/layout.mjs          # 44 px targets, 12 px text, no overlaps at 667x375, 844x390, 390x844 (SHOTS=dir to save them)
+node tests/layout.mjs          # 44 px targets, 12 px text, no overlaps at 667x375, 844x390, 390x844, and the ?perf readout clear of the HUD (SHOTS=dir to save them)
 node tests/audio.mjs           # the music: rendered offline for a whole fight and measured, then followed through a played one (OUT=dir saves WAVs)
 node tests/perf.mjs            # the low-detail tier holds its frame rate through both set pieces, and with the rig and the whole convoy in the frame
 node tests/driving.probe.mjs   # what the handling numbers mean: corners, drifts, the cost of a tree
@@ -75,6 +77,7 @@ node tests/fullfight.mjs       # whole fights by the test aimer at three skills:
 | `assets/models/` | What those scripts export (a `.json` per vehicle), and the terrain |
 | `src/convoy.js` | The crew's vehicles: Winch's harpoon truck, Doc's science bus, Sparks' rocket truck, and the seats on them |
 | `src/main.js` | Boot, camera, state machine, frame loop |
+| `src/perf.js` | The `?perf` readout (loaded only with `?perf`) |
 | `ui/styles.css` | The interface |
 | `assets/` | Terrain, sky, effects, brand and icons |
 | `vendor/` | Three.js r170 (MIT) |
