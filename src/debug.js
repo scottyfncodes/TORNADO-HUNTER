@@ -4,7 +4,7 @@
 import { STORMS, FEEL } from './config.js';
 
 const frame = () => new Promise((r) => requestAnimationFrame(r));
-async function until(G, test, secs = 20) { const t0 = performance.now(); while (!test()) { if (performance.now() - t0 > secs * 1000 || !G.mission) return false; await frame(); } return true; }
+async function until(G, test, secs = 20, needMission = true) { const t0 = performance.now(); while (!test()) { if (performance.now() - t0 > secs * 1000 || (needMission && !G.mission)) return false; await frame(); } return true; }
 
 export function debugApi(G) {
   const m = () => G.mission;
@@ -16,7 +16,7 @@ export function debugApi(G) {
     const a = Math.atan2(r.x - s.x, r.z - s.z), d = FEEL.rocketRange * 0.6; r.place(s.x + Math.sin(a) * d, s.z + Math.cos(a) * d, a + Math.PI, G.world); x.convoy.place(r);
     x.phase = 'kill'; x.phaseT = 0; x.killT = x.p.kill; x.reload = 0; x.tries = { harpoon: 0, drums: 0, rockets: FEEL.killRockets }; x.enterGun('kill');
   };
-  return {
+  const api = {
     start(id = 'pete') { G.startMission(STORMS.find((s) => s.id === id) || STORMS[0]); return true; },
     // on the gun with the test aimer holding the trigger: the heart taking fire, OVERDRIVE filling
     gun() { const x = m(); x.enterGun('manual'); G.bot = 'storm'; return true; },
@@ -41,4 +41,10 @@ export function debugApi(G) {
     // the last band ripped by a rocket hit: the storm is destroyed
     win() { toKill(); const x = m(); x.rocketHit(x.aimPoint(x.gn.weak.clone())); return !!x.result; },
   };
+  // the shot list's calls wait for the game to have booted (it fires its steps as soon as the page loads) and run in the order
+  // they were made, so start(); gun(); tear() in one breath still happens one after the other. harpoon() and fire() act at once:
+  // the tests read what they did in the same frame
+  let chain = Promise.resolve(); const booted = () => until(G, () => !!G.attract || !!G.mission, 90, false);
+  for (const k of ['start', 'gun', 'airtime', 'tear', 'killShot', 'missFinale', 'wreck', 'win']) { const f = api[k]; api[k] = (...a) => (chain = chain.then(booted).then(() => f(...a))); }
+  return api;
 }
