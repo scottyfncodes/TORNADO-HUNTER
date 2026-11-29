@@ -18,6 +18,7 @@ import { UI } from './ui.js';
 import { grade, better } from './grade.js';
 import { dayKey, dailyFor, extendStreak } from './daily.js';
 import { Film } from './film.js';
+import { GOV, governed, step } from './governor.js';
 
 const $ = (id) => document.getElementById(id);
 const canvas = $('view');
@@ -32,23 +33,21 @@ G.scene = scene; G.camera = camera; G.renderer = renderer; scene.add(camera); //
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 
 // ---- resolution governor: hold the frame rate by trading pixels, never by dropping input ----
-const quality = { scale: Math.min(window.devicePixelRatio || 1, 2), min: 0.45, max: Math.min(window.devicePixelRatio || 1, 2), acc: 0, n: 0, good: 0, detail: 1 };
+const quality = governed({ scale: Math.min(window.devicePixelRatio || 1, 2), min: 0.45, max: Math.min(window.devicePixelRatio || 1, 2), acc: 0, n: 0, detail: 1, low: false });
 { // a software rasteriser (or a very old GPU) starts on the low tier instead of discovering it the slow way
   const gl = renderer.getContext(), ext = gl.getExtension('WEBGL_debug_renderer_info'), name = ext ? String(gl.getParameter(ext.UNMASKED_RENDERER_WEBGL)) : '';
-  if (/swiftshader|llvmpipe|software/i.test(name)) { quality.scale = 0.4; quality.min = 0.34; quality.max = 0.6; quality.detail = 0.3; G.low = true; }
+  if (/swiftshader|llvmpipe|software/i.test(name)) { quality.scale = 0.4; quality.min = 0.34; quality.max = 0.6; quality.detail = 0.3; quality.low = G.low = true; }
 }
 function resize() {
   const w = window.innerWidth, h = window.innerHeight; renderer.setPixelRatio(quality.scale); renderer.setSize(w, h, false);
   camera.aspect = w / h; G.baseFov = camera.aspect >= 1 ? FEEL.camFov : Math.min(96, 2 * Math.atan(Math.tan(FEEL.camFov * Math.PI / 360) / Math.max(0.5, camera.aspect) * 0.9) * 180 / Math.PI);
   camera.fov = G.baseFov; camera.updateProjectionMatrix();
 }
-function govern(rawDt) {
+function govern(rawDt) { // 2.34: distant detail before clarity (src/governor.js)
   quality.acc += rawDt; quality.n++;
-  if (quality.acc < 0.75) return; const ms = quality.acc / quality.n * 1000; quality.acc = 0; quality.n = 0; window.__game.fps = Math.round(1000 / ms);
-  if (ms > 30 && quality.scale <= quality.min && quality.detail > 0.3) quality.detail = Math.max(0.3, quality.detail - 0.2);
-  if (ms > 24 && quality.scale > quality.min) { quality.scale = Math.max(quality.min, quality.scale * (ms > 40 ? 0.7 : 0.85)); quality.good = 0; resize(); if (quality.scale < 0.8 && G.sky) G.sky.setRain(ms < 45); }
-  else if (ms < 13 && quality.scale < quality.max) { if (++quality.good > 4) { quality.scale = Math.min(quality.max, quality.scale * 1.12); quality.good = 0; resize(); } } else quality.good = 0;
-  window.__game.scale = +quality.scale.toFixed(2);
+  if (quality.acc < GOV.window) return; const ms = quality.acc / quality.n * 1000; quality.acc = 0; quality.n = 0; window.__game.fps = Math.round(1000 / ms);
+  if (step(quality, ms) === 'scale') { resize(); if (G.sky) G.sky.setRain(quality.scale >= 0.8 || ms < 45); }
+  window.__game.scale = +quality.scale.toFixed(2); window.__game.detail = +quality.detail.toFixed(2);
 }
 window.addEventListener('resize', resize); window.addEventListener('orientationchange', () => setTimeout(resize, 250));
 
@@ -236,7 +235,7 @@ function attractCamera(dt, t) {
 
 // ---- frame ----
 let last = performance.now(), simT = 0;
-const PERF = new URLSearchParams(location.search).has('perf'); let perf = null; // 2.33: ?perf, a readout for measuring a real device (src/perf.js); without it the module is never loaded
+const QS = new URLSearchParams(location.search), PERF = QS.has('perf'), BENCH = QS.has('bench'); let perf = null; // 2.33: ?perf, a readout for measuring a real device (src/perf.js); 2.34: ?bench plays fixed scenes with it (src/bench.js). Without them neither module is loaded
 function frame(now) {
   requestAnimationFrame(frame); if (perf) perf.begin();
   const raw = Math.min(0.1, (now - last) / 1000); last = now; govern(raw);
@@ -296,9 +295,10 @@ async function boot() {
   window.addEventListener('pointerdown', () => audio.unlock(), { once: false, passive: true });
   document.addEventListener('visibilitychange', () => { if (document.hidden && G.state === 'playing' && !G.paused && !G.mission.result) G.setPaused(true); else if (!G.paused) audio.suspend(document.hidden); }); // nothing plays to a hidden tab: a fight pauses, a menu goes quiet
   try { await document.fonts.ready; } catch { /* fonts are a nicety */ }
-  if (PERF) perf = await import('./perf.js').then((P) => P.perfOverlay(renderer, quality, G)).catch((e) => { console.warn('perf overlay', e); return null; });
+  if (PERF || BENCH) perf = G.perf = await import('./perf.js').then((P) => P.perfOverlay(renderer, quality, G)).catch((e) => { console.warn('perf overlay', e); return null; });
   prog(1); $('loading').hidden = true;
   last = performance.now(); requestAnimationFrame(frame);
+  if (BENCH && perf) import('./bench.js').then((B) => B.runBench(G, quality)).catch((e) => console.warn('bench', e)); // 2.34: ?bench, the fixed scenes for measuring a device
   if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 }
 boot().catch((e) => { console.error(e); const p = $('loading').querySelector('p'); if (p) p.textContent = 'Could not load the storm. Reload to try again.'; });

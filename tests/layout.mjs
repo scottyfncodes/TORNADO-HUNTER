@@ -15,7 +15,7 @@ const { chromium } = require('playwright');
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const PORT = 8000 + Math.floor(Math.random() * 900), URL = `http://127.0.0.1:${PORT}/`;
 const SHOTS = process.env.SHOTS || '';
-const SIZES = [[667, 375], [844, 390], [390, 844]];
+const SIZES = [[667, 375], [844, 390], [390, 844]], PERF_SIZES = [...SIZES, [375, 667]]; // the readout also on a short phone (2.34)
 const server = spawn('python3', ['-m', 'http.server', String(PORT), '--bind', '127.0.0.1'], { cwd: ROOT, stdio: 'ignore' });
 const fails = []; let checks = 0;
 const ok = (cond, msg) => { checks++; if (!cond) { fails.push(msg); console.log('  FAIL', msg); } };
@@ -132,7 +132,7 @@ function audit() {
 
 export async function run(states = Object.keys(STATES), shots = SHOTS, query = '') {
   const browser = await chromium.launch();
-  for (const [w, h] of SIZES) {
+  for (const [w, h] of query ? PERF_SIZES : SIZES) {
     const page = await browser.newPage({ viewport: { width: w, height: h }, deviceScaleFactor: shots ? 2 : 1, hasTouch: true, isMobile: true });
     const errors = []; page.on('pageerror', (e) => errors.push(String(e)));
     await page.goto(URL + query); await page.waitForFunction(() => window.__G && window.__G.ui && document.getElementById('loading').hidden, null, { timeout: 60000 });
@@ -147,7 +147,8 @@ export async function run(states = Object.keys(STATES), shots = SHOTS, query = '
       ok(!A.tiny.length, `${tag}: text under 12 px: ${A.tiny.join(', ')}`);
       ok(!A.off.length, `${tag}: off the screen: ${A.off.join(', ')}`);
       ok(!A.overlap.length, `${tag}: HUD overlaps: ${A.overlap.join(', ')}`);
-      if (query) { await page.waitForTimeout(900); const n = (await page.evaluate(audit)).perf.n; ok(n.length === 6 && n[0] > 0 && n[1] > 0 && n[3] > 0 && n[4] > 0 && n[5] > 0, `${tag}: the perf readout has no numbers (${n})`); }
+      if (query) { await page.waitForTimeout(900); const n = (await page.evaluate(audit)).perf.n; ok(n.length === 8 && [0, 1, 3, 4, 5, 6, 7].every((i) => n[i] > 0), // fps, ms, (worst), scale, detail, px, calls, tris (2.34)
+         `${tag}: the perf readout has no numbers (${n})`); }
       console.log(`${tag.padEnd(22)} ${A.small.length + A.tiny.length + A.off.length + A.overlap.length ? 'issues' : 'clean'}`);
       if (shots) { fs.mkdirSync(shots, { recursive: true }); await page.screenshot({ path: path.join(shots, `${name}${query ? '-perf' : ''}-${w}x${h}.jpg`), type: 'jpeg', quality: 80 }); }
       await page.evaluate(() => { const G = window.__G; G.fx.stopT = 0; G.fast = 1; });

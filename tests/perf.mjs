@@ -3,6 +3,9 @@
 // It measures the frame rate the game itself reports (window.__game.fps) through an ordinary chase, and through the
 // grain elevator and the power lines coming down, at real speed (no fast-forward). The check: neither costs more than 15% of it.
 // And (2.32) with the rig and all three convoy vehicles in the frame at once: no more than 15% either, inside a triangle and draw-call budget.
+// Then (2.34) the full tier, which every real device gets: in the five scenes of src/bench.js, at full distant detail, what each
+// frame asks of the GPU (draw calls and triangles, which do not depend on the hardware) is held to src/config.js BUDGET; the cattle
+// in view to theirs; and a fight's worth of dust is one draw. Its frame rate is not checked here: this machine draws in software.
 import { createRequire } from 'node:module';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
@@ -39,6 +42,33 @@ try {
   const ok = R.low && R.piece.median >= R.plain.median * 0.85 && R.lines.median >= R.plain.median * 0.85, crowd = R.crowd.median >= R.plain.median * 0.85 && R.veh.tris <= 75000 && R.veh.calls <= 48;
   console.log(ok ? 'the low tier holds its frame rate through the elevator and the power lines' : 'FAIL: a set piece costs more than 15% of the frame rate');
   console.log(crowd ? `and with the rig and the whole convoy in the frame (${Math.round(R.veh.tris)} triangles, ${R.veh.calls} draw calls between them)` : `FAIL: the vehicles cost too much: ${Math.round(R.veh.tris)} triangles (75,000 at most), ${R.veh.calls} draw calls (48 at most), ${R.crowd.median} fps with all four in the frame against ${R.plain.median}`); failed = !ok || !crowd;
+
+  // the full tier: the GPU's name masked, so the game takes this machine for real hardware
+  const full = await browser.newPage({ viewport: { width: 844, height: 390 }, deviceScaleFactor: 1 });
+  await full.addInitScript(() => { for (const C of [WebGLRenderingContext, WebGL2RenderingContext]) { const g = C.prototype.getParameter; C.prototype.getParameter = function (p) { const v = g.call(this, p); return typeof v === 'string' && /swiftshader|llvmpipe|software/i.test(v) ? 'x' : v; }; } });
+  await full.goto(URL + '?perf'); await full.waitForFunction(() => window.__G && window.__G.ui && document.getElementById('loading').hidden && window.__G.perf, null, { timeout: 90000 });
+  const F = await full.evaluate(async () => {
+    const G = window.__G, THREE = await import('/vendor/three.module.min.js'), { SCENES, setScene } = await import('/src/bench.js'), { BUDGET } = await import('/src/config.js'), frame = () => new Promise((r) => requestAnimationFrame(r));
+    Object.assign(G.quality, { scale: 0.5, min: 0.5, max: 0.5, detail: 1, hold: true }); // counts do not depend on resolution; detail held at full, the worst case
+    const cows = () => { const c = G.camera, fr = new THREE.Frustum().setFromProjectionMatrix(new THREE.Matrix4().multiplyMatrices(c.projectionMatrix, c.matrixWorldInverse)), s = new THREE.Sphere(); let n = 0;
+      for (const k of G.world.chunks) if (k.type === 'cow' && k.mesh.visible) { s.copy(k.mesh.boundingSphere).applyMatrix4(k.mesh.matrixWorld); if (fr.intersectsSphere(s)) { const g = k.mesh.geometry; n += (g.index ? g.index.count : g.attributes.position.count) / 3 * k.mesh.count; } } return Math.round(n); };
+    const out = {};
+    for (const sc of SCENES) { await setScene(G, sc); const m = G.mission; while (m.time < 1.6) await frame(); const t0 = performance.now(); let last = G.perf.last; while (G.perf.last === last && performance.now() - t0 < 20000) await frame(); last = G.perf.last; while (G.perf.last === last && performance.now() - t0 < 40000) await frame();
+      out[sc.id] = { calls: Math.round(G.perf.last.calls), tris: Math.round(G.perf.last.tris), cows: cows() }; }
+    // a fight's worth of dust: every puff the pool holds, and still one draw
+    for (let i = 0; i < 160; i++) G.fx.puff(G.mission.rig.x + i % 9, G.mission.rig.y + 1, G.mission.rig.z + i / 9, 4); await frame(); await frame();
+    let sprites = 0; G.scene.traverse((o) => { if (o.isSprite && o.visible && o.material.map === G.fx.dustTex && o.material.color.getHexString() === 'cdb27a') sprites++; });
+    const dust = { instances: G.fx.dustBatch.mesh.geometry.instanceCount, sprites };
+    G.toHQ(); return { out, dust, BUDGET };
+  });
+  const B = F.BUDGET, scenes = Object.entries(F.out), mean = (k) => scenes.reduce((a, [, v]) => a + v[k], 0) / scenes.length;
+  for (const [id, v] of scenes) console.log(`full tier, ${id.padEnd(6)} ${String(v.calls).padStart(4)} calls, ${String(v.tris).padStart(7)} triangles, cattle ${v.cows}`);
+  const fails = [];
+  for (const [id, v] of scenes) { if (v.calls > B.calls.peak) fails.push(`${id}: ${v.calls} draw calls (${B.calls.peak} at most)`); if (v.tris > B.tris.peak) fails.push(`${id}: ${v.tris} triangles (${B.tris.peak} at most)`); if (v.cows > B.cowTris) fails.push(`${id}: ${v.cows} triangles of cattle (${B.cowTris} at most)`); }
+  if (mean('calls') > B.calls.typical) fails.push(`a mean of ${Math.round(mean('calls'))} draw calls (${B.calls.typical} at most)`); if (mean('tris') > B.tris.typical) fails.push(`a mean of ${Math.round(mean('tris'))} triangles (${B.tris.typical} at most)`);
+  if (F.dust.sprites || F.dust.instances < 100) fails.push(`dust is not one draw (${F.dust.instances} instances, ${F.dust.sprites} sprites)`);
+  console.log(fails.length ? 'FAIL: ' + fails.join('; ') : `the full tier is inside its budget: a mean of ${Math.round(mean('calls'))} draw calls and ${Math.round(mean('tris') / 1000)}k triangles (provisional: ${B.calls.typical} and ${B.tris.typical / 1000}k), and a fight's dust is one draw (${F.dust.instances} puffs)`);
+  failed = failed || fails.length > 0;
   await browser.close();
 } finally { server.kill(); }
 process.exit(failed ? 1 : 0);

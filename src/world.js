@@ -46,7 +46,7 @@ const KIT = {
   pole: { r: 0.5, solid: 1, g: () => merge([cyl(0.22, 0.28, 10, C.trunk, 0, 5, 0, 5), box(3.2, 0.25, 0.25, C.trunk, 0, 9.2, 0)]) },
   fence: { r: 2.6, soft: 1, drag: 0.94, g: () => merge([box(0.3, 1.5, 0.3, C.cream, -2.8, 0.75, 0), box(0.3, 1.5, 0.3, C.cream, 0, 0.75, 0), box(0.3, 1.5, 0.3, C.cream, 2.8, 0.75, 0), box(6, 0.2, 0.14, C.cream, 0, 1.25, 0), box(6, 0.2, 0.14, C.cream, 0, 0.7, 0)]) },
   bale: { r: 1.5, soft: 1, drag: 0.86, g: () => merge([cyl(1.25, 1.25, 1.7, C.wheat, 0, 1.25, 0, 10, 0, Math.PI / 2)]) },
-  cow: { r: 1.4, soft: 1, drag: 0.9, g: () => cowGeo() },
+  cow: { r: 1.4, soft: 1, drag: 0.9, g: () => cowGeo(), far: () => merge([box(1.2, 1.1, 2.4, C.hide, 0, 1.4, 0), box(1.22, 0.6, 0.9, '#22292a', 0, 1.55, 0.45), box(0.72, 0.72, 0.85, C.hide, 0, 1.85, 1.5), box(1.0, 0.95, 2.0, '#cfcabd', 0, 0.47, 0)]), cull: 700 }, // 2.34: four boxes past FAR_NEAR (48 triangles to 156), none past `cull`
   sign: { r: 1.2, soft: 1, drag: 0.96, g: () => merge([box(0.2, 2.6, 0.2, C.tin, 0, 1.3, 0), box(1.8, 1.2, 0.12, C.mustard, 0, 2.6, 0)]) },
   car: { r: 2.3, soft: 1, drag: 0.7, g: () => merge([box(1.9, 0.8, 4.2, C.teal, 0, 0.8, 0), box(1.7, 0.7, 2.1, C.cream, 0, 1.5, -0.2)]) },
   oak: { r: 1.0, tree: 1, veg: 1, g: () => merge([open(cyl(0.35, 0.5, 3.2, C.trunk, 0, 1.6, 0, 4)), blob(2.6, C.leaf, 0, 4.6, 0, 0.85), octa(1.8, C.leaf2, 1.2, 5.6, 0.6)]) },
@@ -78,6 +78,7 @@ export const HEAD = `uniform sampler2D uNoise; uniform vec3 uTint,uFog,uTor,uGol
 
 const FLY_MAX = 64;
 const LOD_NEAR = 620; // m from a 512 m chunk's middle: chunks nearer than this draw the hero props (src/props.js), the rest the plain kit
+const FAR_NEAR = 560; // m (2.34): chunks further than this draw a kit's far model where it has one (the cattle: the nearest of them is 200 m off)
 const dummy = new THREE.Object3D(), tmp = new THREE.Vector3();
 
 export class World {
@@ -265,8 +266,8 @@ export class World {
       float camD = length(vViewPosition); if (camD < 11.0 && fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) > camD / 11.0 - 0.12) discard;`); };
     this.chunks = []; this.props = []; this.grid = new Map(); this.gcell = 96;
     for (const [key, list] of groups) {
-      const [type, cx, cz] = key.split('|'), kit = KIT[type], plain = geos[type] || (geos[type] = kit.g()), hero = !this.env.low && HERO[type] ? (geos['hero:' + type] || (geos['hero:' + type] = HERO[type]())) : null, mesh = new THREE.InstancedMesh(hero || plain, mat, list.length); // the hero props (src/props.js, 2.27) near the camera, the plain kit further out and on the low tier
-      this.group.add(mesh); this.chunks.push({ mesh, x: (+cx + 0.5) * CH, z: (+cz + 0.5) * CH, range: kit.veg ? kit.range || 1250 : 0, hero, plain });
+      const [type, cx, cz] = key.split('|'), kit = KIT[type], plain = geos[type] || (geos[type] = kit.g()), far = kit.far ? (geos['far:' + type] || (geos['far:' + type] = kit.far())) : null, hero = !this.env.low && HERO[type] ? (geos['hero:' + type] || (geos['hero:' + type] = HERO[type]())) : null, mesh = new THREE.InstancedMesh(hero || plain, mat, list.length); // the hero props (src/props.js, 2.27) near the camera, the plain kit further out and on the low tier
+      mesh.userData.fly = 0; this.group.add(mesh); this.chunks.push({ type, mesh, x: (+cx + 0.5) * CH, z: (+cz + 0.5) * CH, range: kit.veg ? kit.range || 1250 : kit.cull || 0, hero, plain, far });
       list.forEach((p, i) => {
         const y = this.heightAt(p.x, p.z), rec = { type, kit, mesh, i, x: p.x, y, z: p.z, rot: p.rot, scale: p.scale, bx: p.x, by: y, bz: p.z, state: 0, r: (kit.r || 0) * p.scale };
         this.place(rec); if (kit.deco) return;
@@ -277,16 +278,25 @@ export class World {
       mesh.instanceMatrix.needsUpdate = true; mesh.computeBoundingSphere(); mesh.boundingSphere.radius += 12;
     }
   }
-  // distance culling for vegetation (frustum culling does the rest); detail 0..1 shortens the range on weak GPUs
-  cull(camera, detail = 1) { const cx = camera.position.x, cz = camera.position.z; for (const c of this.chunks) { const d = Math.hypot(c.x - cx, c.z - cz); if (c.range) c.mesh.visible = d < c.range * detail + (detail < 1 ? 280 : 360); if (c.hero) c.mesh.geometry = d < LOD_NEAR ? c.hero : c.plain; } } // (2.27) the detail where it can be seen
+  // distance culling for vegetation and cattle (frustum culling does the rest), and which model each chunk draws. `detail` (0.3..1,
+  // src/governor.js) is the first thing a struggling device gives up: it shortens the ranges and brings the hero props and the
+  // far cattle in toward the camera, but never inside the chunk you are in. A chunk with something in the air (thrown by the
+  // storm or by your truck) is drawn whole and at its nearest model, wherever it is
+  cull(camera, detail = 1) {
+    const cx = camera.position.x, cz = camera.position.z, k = 0.55 + 0.45 * detail, hero = LOD_NEAR * k, far = FAR_NEAR * k;
+    for (const c of this.chunks) { const d = Math.hypot(c.x - cx, c.z - cz), busy = c.mesh.userData.fly > 0;
+      if (c.range) c.mesh.visible = busy || d < c.range * detail + (detail < 1 ? 280 : 360);
+      if (c.hero) c.mesh.geometry = busy || d < hero ? c.hero : c.plain; // (2.27) the detail where it is seen
+      else if (c.far) c.mesh.geometry = busy || d < far ? c.plain : c.far; }
+  }
   place(p, rx = 0, rz = 0, s = p.scale) { dummy.position.set(p.x, p.y, p.z); dummy.rotation.set(rx, p.rot, rz); dummy.scale.setScalar(s); dummy.updateMatrix(); p.mesh.setMatrixAt(p.i, dummy.matrix); p.mesh.instanceMatrix.needsUpdate = true; }
-  reset() { for (const p of this.props) if (p.state !== 0) { p.state = 0; p.x = p.bx; p.y = p.by; p.z = p.bz; this.place(p); p.mesh.frustumCulled = true; } this.flying.length = 0; this.events.length = 0; }
+  reset() { for (const p of this.props) if (p.state !== 0) { p.state = 0; p.x = p.bx; p.y = p.by; p.z = p.bz; this.place(p); p.mesh.frustumCulled = true; } for (const c of this.chunks) c.mesh.userData.fly = 0; this.flying.length = 0; this.events.length = 0; }
 
   near(x, z, radius, fn) {
     const g = this.gcell, x0 = Math.floor((x - radius) / g), x1 = Math.floor((x + radius) / g), z0 = Math.floor((z - radius) / g), z1 = Math.floor((z + radius) / g);
     for (let cx = x0; cx <= x1; cx++) for (let cz = z0; cz <= z1; cz++) { const list = this.grid.get(cx + ',' + cz); if (list) for (let i = 0; i < list.length; i++) fn(list[i]); }
   }
-  launch(p, vx, vy, vz) { if (p.state === 0) this.flying.push(p); p.mesh.frustumCulled = false; p.state = 3; p.vx = vx; p.vy = vy; p.vz = vz; p.tx = Math.random() * 6; p.tz = Math.random() * 6; p.spin = 2 + Math.random() * 5; }
+  launch(p, vx, vy, vz) { if (p.state === 0) { this.flying.push(p); p.mesh.userData.fly++; } p.mesh.frustumCulled = false; p.state = 3; p.vx = vx; p.vy = vy; p.vz = vz; p.tx = Math.random() * 6; p.tz = Math.random() * 6; p.spin = 2 + Math.random() * 5; }
 
   // the storm eats whatever its base passes over
   feed(storm) {
@@ -295,7 +305,7 @@ export class World {
       if (p.state !== 0) return; const dx = p.x - storm.x, dz = p.z - storm.z, d2 = dx * dx + dz * dz; if (d2 > (R + p.r) * (R + p.r)) return;
       this.events.push({ kind: 'rip', x: p.x, y: p.y, z: p.z, big: !!p.kit.solid && p.r > 3, cow: p.type === 'cow' });
       if (this.flying.length >= FLY_MAX + (p.type === 'cow' ? 24 : 0)) { p.state = 2; this.place(p, 0, 0, 0); return; }
-      p.state = 1; p.mesh.frustumCulled = false; p.ang = Math.atan2(dz, dx); p.rad = Math.sqrt(d2); p.h = 0; p.life = 0; p.climb = 14 + Math.random() * 22; p.tx = 0; p.tz = 0; p.spin = 1 + Math.random() * 3; p.storm = storm; this.flying.push(p);
+      p.state = 1; p.mesh.userData.fly++; p.mesh.frustumCulled = false; p.ang = Math.atan2(dz, dx); p.rad = Math.sqrt(d2); p.h = 0; p.life = 0; p.climb = 14 + Math.random() * 22; p.tx = 0; p.tz = 0; p.spin = 1 + Math.random() * 3; p.storm = storm; this.flying.push(p);
     });
   }
 
@@ -332,9 +342,9 @@ export class World {
         this.place(p, p.tx, p.tz);
       } else if (p.state === 3) {
         p.vy -= 22 * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt;
-        if (p.y <= this.heightAt(p.x, p.z) && p.vy < 0) { p.state = 2; this.place(p, 0, 0, 0); this.events.push({ kind: 'land', x: p.x, y: p.y, z: p.z }); F.splice(i, 1); continue; }
+        if (p.y <= this.heightAt(p.x, p.z) && p.vy < 0) { p.state = 2; this.place(p, 0, 0, 0); this.events.push({ kind: 'land', x: p.x, y: p.y, z: p.z }); F.splice(i, 1); p.mesh.userData.fly--; continue; }
         this.place(p, p.tx, p.tz);
-      } else F.splice(i, 1);
+      } else { F.splice(i, 1); p.mesh.userData.fly--; }
     }
   }
 }

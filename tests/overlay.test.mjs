@@ -21,10 +21,12 @@ test('a frame with no interval (the first, or a clock that did not move) is not 
 });
 
 test('the plate reads as numbers with units, and flags a slow or hitching window', () => {
-  const R = rows({ fps: 59.6, ms: 16.78, worst: 21.2, calls: 206.4, tris: 254463 }, 2, false);
-  assert.deepEqual(R.map((r) => r.slice(0, 2)), [['60', 'fps'], ['16.8', 'ms'], ['21', 'ms max'], ['×2.00', 'scale'], ['206', 'calls'], ['254k', 'tris']]);
+  const R = rows({ fps: 59.6, ms: 16.78, worst: 21.2, calls: 206.4, tris: 254463 }, { scale: 2, detail: 1, px: 780, floor: 1.5 }, false);
+  assert.deepEqual(R.map((r) => r.slice(0, 2)), [['60', 'fps'], ['16.8', 'ms'], ['21', 'ms max'], ['×2.00', 'scale'], ['1.00', 'detail'], ['780', 'px high'], ['206', 'calls'], ['254k', 'tris']]);
   assert.ok(R.every((r) => r[2] === ''), 'a good window is not flagged');
-  const slow = rows({ fps: 27, ms: 37, worst: 120, calls: 9, tris: 9000 }, 0.4, true);
-  assert.equal(slow[0][2], 'bad'); assert.equal(slow[2][2], 'bad'); assert.equal(slow[3][1], 'scale low'); assert.equal(slow[5][0], '9000');
-  assert.equal(rows({ fps: 45, ms: 22, worst: 60, calls: 1, tris: 1 }, 1, false)[0][2], 'warn');
+  const slow = rows({ fps: 27, ms: 37, worst: 120, calls: 9, tris: 9000 }, { scale: 0.4, detail: 0.3, px: 156, floor: 0.34 }, true);
+  assert.equal(slow[0][2], 'bad'); assert.equal(slow[2][2], 'bad'); assert.equal(slow[3][1], 'scale low'); assert.equal(slow[7][0], '9000');
+  assert.equal(slow[3][2], '', 'above its floor, the scale is not flagged'); assert.equal(slow[4][2], 'warn', 'distant detail given up is flagged');
+  assert.equal(rows({ fps: 45, ms: 22, worst: 60, calls: 1, tris: 1 }, { scale: 1.2, detail: 1, px: 1, floor: 1.5 }, false)[3][2], 'warn', 'under the clarity floor');
+  assert.equal(rows({ fps: 45, ms: 22, worst: 60, calls: 1, tris: 1 }, { scale: 1, detail: 1, px: 1, floor: 0.75 }, false)[0][2], 'warn');
 });

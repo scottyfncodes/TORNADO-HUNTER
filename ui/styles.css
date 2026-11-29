@@ -506,4 +506,29 @@ body:not(.playing) #lens { display: none; }
 #perf b.warn { color: var(--primary); }
 #perf b.bad { color: var(--accent); }
 .screen:not([hidden]):not(.screen-title) ~ #perf { display: none; }
-@media (max-width: 620px) { #perf { top: calc(272px + var(--st)); } }
+/* portrait (2.34): in play, one column in the bottom-left corner, the one place clear of the callouts, the bark and the gun's
+   buttons on every phone down to 375x667 (tests/layout.mjs); over the title, where that corner has the copy, under the bark line */
+@media (max-width: 620px) {
+  #perf { top: auto; right: auto; left: calc(var(--s3) + var(--sl)); bottom: calc(var(--s3) + var(--sb)); grid-template-columns: auto auto; }
+  #perf span:nth-of-type(odd) { margin-right: 0; }
+  .screen-title:not([hidden]) ~ #perf { top: calc(272px + var(--st)); bottom: auto; left: auto; right: calc(var(--s3) + var(--sr)); grid-template-columns: repeat(2, auto auto); }
+  .screen-title:not([hidden]) ~ #perf span:nth-of-type(odd) { margin-right: var(--s2); }
+}
+
+/* 2.34: ?bench (src/bench.js): a line saying which scene is playing, then the results over the title, to read or copy */
+#bench-status { position: fixed; z-index: 30; left: calc(var(--s3) + var(--sl)); bottom: calc(var(--s3) + var(--sb)); padding: var(--s1) var(--s2); background: rgba(17, 21, 17, 0.72); border: 1px solid rgba(237, 230, 211, 0.16); font: 800 var(--t-sm)/1.2 var(--body); letter-spacing: 0.08em; text-transform: uppercase; color: var(--primary); pointer-events: none; }
+#bench { position: fixed; z-index: 35; inset: 0; overflow: auto; display: grid; align-content: start; gap: var(--s3); padding: calc(var(--s4) + var(--st)) calc(var(--s4) + var(--sr)) calc(var(--s4) + var(--sb)) calc(var(--s4) + var(--sl)); background: var(--bg); color: var(--text); font: 500 var(--t-md)/1.35 var(--body); }
+#bench h2 { margin: 0; font: 900 var(--t-xl)/1 var(--display); text-transform: uppercase; }
+#bench .bench-head { margin: 0; color: var(--muted); font-size: var(--t-sm); overflow-wrap: anywhere; }
+#bench .bench-scroll { overflow-x: auto; margin: 0 calc(-1 * var(--s1)); }
+#bench table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; font-size: var(--t-sm); }
+#bench th, #bench td { padding: 6px var(--s1); border-bottom: 1px solid var(--line); text-align: right; white-space: nowrap; }
+#bench th:first-child, #bench td:first-child { white-space: normal; }
+#bench th:first-child, #bench td:first-child { text-align: left; }
+#bench th { font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; color: var(--primary); font-size: var(--t-xs); vertical-align: bottom; }
+@media (max-width: 620px) { #bench table { font-size: var(--t-xs); } #bench th, #bench td { padding: 6px 3px; } #bench th { letter-spacing: 0.02em; white-space: normal; } }
+#bench textarea { width: 100%; box-sizing: border-box; font: 500 var(--t-xs)/1.4 ui-monospace, Menlo, monospace; background: var(--surface); color: var(--text); border: 1px solid var(--line); padding: var(--s2); resize: vertical; }
+#bench .bench-row { display: flex; flex-wrap: wrap; gap: var(--s2); }
+#bench .bench-row .slab { min-height: 44px; min-width: 0; flex: 1 1 120px; padding: 0 var(--s3); }
+#bench .bench-row .slab-primary { flex-basis: 100%; }
+
