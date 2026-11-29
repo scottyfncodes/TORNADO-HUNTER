@@ -36,30 +36,44 @@ export function wheelParts(wr, wide, low) {
   return [T, S];
 }
 
-// 2.30: modelled vehicles. A body built in Blender (art-direction/models/<id>.py, exported per material class as three.js
-// geometry with sRGB vertex colours) replaces the block-built one; the turret, cradle, light bar, beacon and upgrade parts stay
-// code-built on top, at the same dimensions, so handling, aim and every attachment are unchanged. If the file is missing the
-// block-built body is used.
+// 2.30, 2.31: modelled vehicles. A body built in Blender (art-direction/models/<id>.py; the standard is STANDARDS.md beside
+// them) replaces the block-built one, and one turret (turret.py) is carried by every modelled rig. A model is written per material
+// class (paint, trim, steel, glass, lamp), indexed and in integers, with the occlusion baked at every corner; it also says
+// where things bolt on to it (meta: the wheels' track, the workshop's plating, the beacon). Handling, the camera, the muzzle
+// the game fires from and every upgrade are as they were. A rig whose file is missing is block-built.
 export const MODELS = {};
-function toGeo(v) {
-  const g = new THREE.BufferGeometry(), c = new Float32Array(v.c.length), col = new THREE.Color();
-  for (let i = 0; i < c.length; i += 3) { col.setRGB(v.c[i], v.c[i + 1], v.c[i + 2], THREE.SRGBColorSpace); c[i] = col.r; c[i + 1] = col.g; c[i + 2] = col.b; }
-  g.setAttribute('position', new THREE.Float32BufferAttribute(v.p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(v.n, 3)); g.setAttribute('color', new THREE.BufferAttribute(c, 3));
+const AO_FLOOR = 0.34; // a corner that sees no sky keeps this much of its colour (linear)
+function toGeo(d, pal) {
+  const n = d.i.length, P = new Float32Array(n * 3), N = new Float32Array(n * 3), C = new Float32Array(n * 3);
+  for (let k = 0; k < n; k++) { const v = d.i[k], c = pal[d.c[v]], a = AO_FLOOR + (1 - AO_FLOOR) * d.a[v] / 100;
+    P[k * 3] = d.p[v * 3] / 1000; P[k * 3 + 1] = d.p[v * 3 + 1] / 1000; P[k * 3 + 2] = d.p[v * 3 + 2] / 1000;
+    N[k * 3] = d.n[v * 3] / 100; N[k * 3 + 1] = d.n[v * 3 + 1] / 100; N[k * 3 + 2] = d.n[v * 3 + 2] / 100;
+    C[k * 3] = c.r * a; C[k * 3 + 1] = c.g * a; C[k * 3 + 2] = c.b * a; }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.BufferAttribute(N, 3)); g.setAttribute('color', new THREE.BufferAttribute(C, 3));
   return g;
 }
-export async function loadModels(ids = ['mule']) {
-  await Promise.all(ids.map(async (id) => { try { const j = await (await fetch(new URL(`../assets/models/${id}.json`, import.meta.url))).json(); MODELS[id] = Object.fromEntries(Object.entries(j).map(([k, v]) => [k, toGeo(v)])); } catch (e) { console.warn(`model ${id}: block-built`, e); } }));
+// a fetched model (format 2) as geometry per part, colours linear; anything else is refused, and the rig is block-built
+export function readModel(j) {
+  if (!j || j.v !== 2 || !j.parts) throw new Error('not a format 2 model');
+  const pal = j.pal.map((h) => new THREE.Color(h)), m = { meta: j.meta || {} };
+  for (const [k, v] of Object.entries(j.parts)) m[k] = toGeo(v, pal);
+  return m;
 }
+const MODEL_REV = '2.31'; // in the address, so a browser holding last week's file (assets are cached for a day) asks for this one: change it whenever a model is re-exported
+export async function loadModels(ids = ['mule', 'bulldog', 'turret']) {
+  await Promise.all(ids.map(async (id) => { try { MODELS[id] = readModel(await (await fetch(new URL(`../assets/models/${id}.json?v=${MODEL_REV}`, import.meta.url))).json()); } catch (e) { console.warn(`model ${id}: block-built`, e); } }));
+}
+const parts = (m, keys) => keys.map((k) => m[k]).filter(Boolean).map((g) => g.clone()); // copies: merge() consumes what it is given
 
 function buildModel(def, envMap, glowTex, low, ups = {}) {
   const g = new THREE.Group(), L = def.len, W = def.wid, id = def.id, P = [], K = [], M = [], Gl = [], lit = [], B = def.body, BE = lite(def.body), T = def.trim, TE = lite(def.trim, 0.18);
   const wr = id === 'bulldog' ? 0.78 : 0.64, base = wr + 0.34; // lifted: daylight between tyre and arch
   let cabTop = base + 1.45, barZ = L * 0.06, bedZ = -L * 0.3, turretY = base + 0.55;
-  K.push(bev(W * 0.8, 0.26, L * 0.96, INK, 0, base - 0.22, 0, 0.04)); // frame rails
+  const MD = MODELS[id], TM = MODELS.turret, A = (MD && MD.meta) || {}; // A: where things bolt on to a modelled body
+  if (!MD) K.push(bev(W * 0.8, 0.26, L * 0.96, INK, 0, base - 0.22, 0, 0.04)); // frame rails
   const plate = (y, z) => { P.push(bev(0.44, 0.2, 0.025, CREAM, 0, y, z, 0.01, '#fffaf0')); K.push(bev(0.34, 0.06, 0.006, INK, 0, y, z - 0.014, 0.002)); };
   const flaps = (zr, x) => { for (const sx of [1, -1]) K.push(bev(0.36, 0.42, 0.035, INK, sx * x, base - 0.18, zr, 0.012)); };
-  const MD = MODELS[id];
-  if (id === 'mule' && MD) cradle(P, K, W, -L / 2 + 0.5, base + 0.56); // the modelled body (lamps, glass, chrome and all) is added below
+  if (MD) { if (id === 'bulldog') { cabTop = base + 1.66; barZ = -L * 0.02; bedZ = -L * 0.36; turretY = base + 1.35; } } // the modelled body (its cradle, light bar, lamps, glass and all) is added below; the turret, the lights' glow and the muzzle are where they were
   else if (id === 'mule') {
     P.push(bev(W, 0.62, L, B, 0, base + 0.25, 0, 0.07, BE), bev(W + 0.03, 0.15, L * 0.985, T, 0, base + 0.3, 0, 0.03, TE), bev(W + 0.03, 0.07, L * 0.985, '#8a3415', 0, base + 0.1, 0, 0.02));
     P.push(bev(W * 0.95, 0.12, L * 0.3, B, 0, base + 0.6, L * 0.33, 0.04, BE), bev(W * 0.42, 0.06, L * 0.24, B, 0, base + 0.68, L * 0.33, 0.025, BE)); // hood and its power bulge
@@ -109,46 +123,66 @@ function buildModel(def, envMap, glowTex, low, ups = {}) {
   // rear window from 3, a hazard edge at 5. Turbo: exhaust tips under the tail, two then four, wider each level (they flame on boost)
   const pl = Math.min(5, ups.plating | 0), tb = Math.min(5, ups.turbo | 0), STEEL = '#7d8886', STEEL_E = '#b9c2bf', tips = [];
   if (pl) {
-    const F = { mule: [W / 2 + 0.02, base + 0.28, 0.4, [[0, L * 0.27]]], bulldog: [(W + 0.36) / 2 + 0.02, base + 0.12, 0.52, [[L * 0.15, L * 0.2], [-L * 0.15, L * 0.2]]], whippet: [W / 2 + 0.02, base + 0.16, 0.34, [[0, L * 0.25]]] }[id];
+    const F = A.plating || { mule: [W / 2 + 0.02, base + 0.28, 0.4, [[0, L * 0.27]]], bulldog: [(W + 0.36) / 2 + 0.02, base + 0.12, 0.52, [[L * 0.15, L * 0.2], [-L * 0.15, L * 0.2]]], whippet: [W / 2 + 0.02, base + 0.16, 0.34, [[0, L * 0.25]]] }[id];
     const [fx, fy, fh0] = F, fh = fh0 * (0.62 + 0.095 * pl);
     for (const sx of [1, -1]) for (const [z, len] of F[3]) {
       M.push(bev(0.05, fh, len, STEEL, sx * fx, fy, z, 0.015, STEEL_E));
       const n = 2 + pl; for (let i = 0; i < n; i++) for (const ry of [fh / 2 - 0.06, -fh / 2 + 0.06]) K.push(bev(0.03, 0.04, 0.04, '#2c3436', sx * (fx + 0.03), fy + ry, z + (i / (n - 1) - 0.5) * (len - 0.14), 0.01));
       if (pl >= 5) P.push(bev(0.06, 0.06, len, HAZ, sx * (fx + 0.005), fy + fh / 2 + 0.03, z, 0.015, '#f6d36a'));
     }
-    const R = { mule: [base + 1.04, L * 0.045 - L * 0.145 - 0.03, W * 0.72, 0.34], bulldog: [base + 1.32, -L * 0.02 - L * 0.21 - 0.03, W * 0.6, 0.14] }[id];
+    const R = A.guard || { mule: [base + 1.04, L * 0.045 - L * 0.145 - 0.03, W * 0.72, 0.34], bulldog: [base + 1.32, -L * 0.02 - L * 0.21 - 0.03, W * 0.6, 0.14] }[id];
     if (pl >= 3 && R) for (let i = 0; i < 3; i++) M.push(bev(R[2] + 0.06, 0.035, 0.035, STEEL, 0, R[0] - R[3] / 2 + (i + 0.5) * R[3] / 3, R[1], 0.008, STEEL_E));
   }
   if (tb) {
-    const ty = { mule: base - 0.2, bulldog: base - 0.08, whippet: base + 0.06 }[id], tz = -L / 2 - 0.12, r = 0.055 + tb * 0.01, xs = tb >= 3 ? [0.26, 0.38] : [0.3];
+    const [ty, tz] = A.tips || [{ mule: base - 0.2, bulldog: base - 0.08, whippet: base + 0.06 }[id], -L / 2 - 0.12], r = 0.055 + tb * 0.01, xs = tb >= 3 ? [0.26, 0.38] : [0.3];
     for (const sx of [1, -1]) for (const k of xs) { const x = sx * W * k; M.push(cyl(r, r * 0.9, 0.42, CHROME, x, ty, tz + 0.1, 10, Z)); K.push(cyl(r * 0.68, r * 0.68, 0.43, '#0a0e0f', x, ty, tz + 0.1, 10, Z)); tips.push([x, ty, tz - 0.14]); }
   }
   // roof light bar: four amber lamps, always on in the gloom
-  K.push(bev(W * 0.84, 0.1, 0.16, INK, 0, cabTop, barZ, 0.03));
-  for (const x of [-0.36, -0.12, 0.12, 0.36]) lit.push(bev(0.3, 0.24, 0.22, AMBER, x * W, cabTop + 0.16, barZ, 0.04, '#ffe08a'));
+  if (!MD) { K.push(bev(W * 0.84, 0.1, 0.16, INK, 0, cabTop, barZ, 0.03)); for (const x of [-0.36, -0.12, 0.12, 0.36]) lit.push(bev(0.3, 0.24, 0.22, AMBER, x * W, cabTop + 0.16, barZ, 0.04, '#ffe08a')); }
   if (!MD) lit.push(bev(0.44, 0.24, 0.1, '#fff6d6', W * 0.33, base + 0.3, L / 2 + 0.08, 0.03), bev(0.44, 0.24, 0.1, '#fff6d6', -W * 0.33, base + 0.3, L / 2 + 0.08, 0.03), bev(0.3, 0.2, 0.1, '#ff3f8e', W * 0.38, base + 0.3, -L / 2 - 0.03, 0.03), bev(0.3, 0.2, 0.1, '#ff3f8e', -W * 0.38, base + 0.3, -L / 2 - 0.03, 0.03));
   if (!MD) for (const sx of [1, -1]) K.push(bev(0.36, 0.26, 0.04, INK, sx * W * 0.38, base + 0.3, -L / 2 - 0.015, 0.01)); // tail-lamp bezels
-  // materials: painted body, chrome, glass that mirrors the storm, lamps; the low tier draws the lot in one Lambert
-  if (MD) { P.push(MD.paint, MD.dark); M.push(MD.chrome); Gl.push(MD.glass); lit.push(MD.lamp); } // (merge copies: grime and ao below mark the copies, not the shared model)
-  const y0 = base - 0.45, y1 = base + 0.55, body = ao(grime(merge([...P, ...K]), y0, y1), 1, y0, base + 0.9, 0.62), chrome = M.length ? ao(grime(merge(M), y0, y1, 0.4), 1, y0, base + 0.9, 0.7) : null, glass = Gl.length ? merge(Gl) : null;
-  const mat = low ? new THREE.MeshLambertMaterial({ vertexColors: true }) : null;
-  const paint = mat || new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.52, metalness: 0.22, envMap, envMapIntensity: 0.75 });
+  // materials: painted body, matt trim, chrome and steel, glass that mirrors the storm, lamps; the low tier draws the lot in one
+  // Lambert. A modelled body brings its occlusion with it, so only the mud is added here; block-built parts get the old gradient
+  const y0 = base - 0.45, y1 = base + 0.55, mat = low ? new THREE.MeshLambertMaterial({ vertexColors: true }) : null;
+  const paint = mat || new THREE.MeshStandardMaterial({ vertexColors: true, roughness: MD ? 0.44 : 0.52, metalness: 0.22, envMap, envMapIntensity: MD ? 0.9 : 0.75 });
   const steel = mat || new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.26, metalness: 0.9, envMap, envMapIntensity: 1.1 });
+  const matt = mat || new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.86, metalness: 0.04, envMap, envMapIntensity: 0.3 });
   const pane = mat || new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.06, metalness: 0.85, envMap, envMapIntensity: 1.5 });
-  g.add(new THREE.Mesh(body, paint)); if (chrome) g.add(new THREE.Mesh(chrome, steel)); if (glass) g.add(new THREE.Mesh(glass, pane)); g.add(new THREE.Mesh(merge(lit), new THREE.MeshBasicMaterial({ vertexColors: true, fog: false })));
-  // the turret: the one thing that makes it a hunter's rig. Amber, worn at the edges; the harpoon, its head, the cable drum
+  const lamp = new THREE.MeshBasicMaterial({ vertexColors: true, fog: false });
+  if (MD) {
+    const bolted = [...P, ...K]; // the workshop's parts, block-built on the modelled body
+    g.add(new THREE.Mesh(grime(merge([...parts(MD, ['paint']), ...(bolted.length ? [ao(merge(bolted), 1, y0, base + 0.9, 0.62)] : [])]), y0, y1), paint));
+    g.add(new THREE.Mesh(grime(merge(parts(MD, ['trim'])), y0, y1, 0.42), matt));
+    g.add(new THREE.Mesh(grime(merge([...parts(MD, ['steel']), ...M]), y0, y1, 0.4), steel));
+    if (MD.glass) g.add(new THREE.Mesh(merge(parts(MD, ['glass'])), pane));
+    g.add(new THREE.Mesh(merge([...parts(MD, ['lamp']), ...lit]), lamp));
+  } else {
+    const body = ao(grime(merge([...P, ...K]), y0, y1), 1, y0, base + 0.9, 0.62), chrome = M.length ? ao(grime(merge(M), y0, y1, 0.4), 1, y0, base + 0.9, 0.7) : null, glass = Gl.length ? merge(Gl) : null;
+    g.add(new THREE.Mesh(body, paint)); if (chrome) g.add(new THREE.Mesh(chrome, steel)); if (glass) g.add(new THREE.Mesh(glass, pane)); g.add(new THREE.Mesh(merge(lit), lamp));
+  }
+  // the turret: the one thing that makes it a hunter's rig. Modelled (2.31, art-direction/models/turret.py): a harpoon launcher
+  // on a slewing ring, its winch between the A-frames, and this rig's own gun on the trunnion. More cable is wound on the drum
+  // with each Winch level (2.23): the wraps are their own part, and grow about the drum's axle
   const turret = new THREE.Group(); turret.position.set(0, turretY, bedZ);
-  const tp = [cyl(0.5, 0.62, 0.5, INK, 0, 0.25, 0, 12), bev(0.56, 0.5, 0.74, AMBER, 0, 0.75, 0, 0.06, '#ffe08a'), bev(0.58, 0.12, 0.3, INK, 0, 0.75, 0.1, 0.03), cyl(0.05, 0.32, 0.75, '#ff3f8e', 0, 0.85, 3.0, 6, Z), cyl(0.46, 0.46, 0.5, INK, 0.58, 0.75, -0.1, 12, 0, Z)];
-  const wd = Math.min(5, ups.winch | 0) * 0.022; tp[4] = cyl(0.46 + wd, 0.46 + wd, 0.5, INK, 0.58, 0.75, -0.1, 12, 0, Z); // more cable on the drum each Winch level (2.23)
-  for (let i = 0; i < 5; i++) tp.push(cyl(0.36 + wd, 0.36 + wd, 0.06, '#b9b39f', 0.4 + i * 0.09, 0.75, -0.1, 12, 0, Z));
-  const tm = [cyl(0.16, 0.2, 2.7, CREAM, 0, 0.85, 1.45, 10, Z), cyl(0.21, 0.21, 0.08, INK, 0, 0.85, 0.5, 10, Z), cyl(0.21, 0.21, 0.08, INK, 0, 0.85, 2.2, 10, Z)];
-  turret.add(new THREE.Mesh(ao(merge(tp), 1, -0.1, 1.0, 0.7), paint), new THREE.Mesh(merge(tm), steel));
+  if (TM && MD) { // (a block-built rig keeps the block-built turret until it is modelled: it has no seat for this one, and was not built round its sweep)
+    const lvl = Math.min(5, ups.winch | 0), tm = TM.meta, cable = parts(TM, ['cable_steel']);
+    for (const c of cable) { const p = c.attributes.position, k = (tm.wrap + (tm.wrapMax - tm.wrap) * lvl / 5) / tm.wrap; for (let i = 0; i < p.count; i++) { p.setY(i, tm.drum[1] + (p.getY(i) - tm.drum[1]) * k); p.setZ(i, tm.drum[2] + (p.getZ(i) - tm.drum[2]) * k); } }
+    for (const [keys, m, extra] of [[['turret_paint', `gun_${id}_paint`], paint, []], [['turret_trim', `gun_${id}_trim`], matt, []], [['turret_steel', `gun_${id}_steel`], steel, cable]]) { const q = [...parts(TM, keys), ...extra]; if (q.length) turret.add(new THREE.Mesh(merge(q), m)); }
+  } else {
+    const tp = [cyl(0.5, 0.62, 0.5, INK, 0, 0.25, 0, 12), bev(0.56, 0.5, 0.74, AMBER, 0, 0.75, 0, 0.06, '#ffe08a'), bev(0.58, 0.12, 0.3, INK, 0, 0.75, 0.1, 0.03), cyl(0.05, 0.32, 0.75, '#ff3f8e', 0, 0.85, 3.0, 6, Z), cyl(0.46, 0.46, 0.5, INK, 0.58, 0.75, -0.1, 12, 0, Z)];
+    const wd = Math.min(5, ups.winch | 0) * 0.022; tp[4] = cyl(0.46 + wd, 0.46 + wd, 0.5, INK, 0.58, 0.75, -0.1, 12, 0, Z);
+    for (let i = 0; i < 5; i++) tp.push(cyl(0.36 + wd, 0.36 + wd, 0.06, '#b9b39f', 0.4 + i * 0.09, 0.75, -0.1, 12, 0, Z));
+    const tm = [cyl(0.16, 0.2, 2.7, CREAM, 0, 0.85, 1.45, 10, Z), cyl(0.21, 0.21, 0.08, INK, 0, 0.85, 0.5, 10, Z), cyl(0.21, 0.21, 0.08, INK, 0, 0.85, 2.2, 10, Z)];
+    turret.add(new THREE.Mesh(ao(merge(tp), 1, -0.1, 1.0, 0.7), paint), new THREE.Mesh(merge(tm), steel));
+  }
   g.add(turret); g.userData.turret = turret;
-  // wheels: rubber with a tread, steel rims and lugs. Each is a group, turned and steered as one
-  const [wt, ws] = MD ? [[MD.wheel_tyre], [MD.wheel_rim]] : wheelParts(wr, 0.56, low), tyreGeo = merge(wt), rimGeo = merge(ws), rubber = mat || new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.92, metalness: 0, envMap, envMapIntensity: 0.25 });
+  // wheels: rubber with a tread, steel rims and lugs. Each is a group, turned and steered as one. A modelled wheel has an outer
+  // face, so the near-side pair are turned about (side -1: they spin the other way to roll the same way)
+  const rubber = mat || new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.92, metalness: 0, envMap, envMapIntensity: 0.25 });
+  const wheelMeshes = MD ? [[merge(parts(MD, ['wheel_trim'])), rubber], [merge(parts(MD, ['wheel_steel'])), steel], ...(MD.wheel_paint ? [[merge(parts(MD, ['wheel_paint'])), paint]] : [])] : (([wt, ws]) => [[merge(wt), rubber], [merge(ws), steel]])(wheelParts(wr, 0.56, low));
   g.userData.wheels = [];
-  const track = W / 2 + (id === 'whippet' ? 0.3 : 0.14);
-  for (const [sx, sz] of [[1, 1], [-1, 1], [1, -1], [-1, -1]]) { const w = new THREE.Group(); w.add(new THREE.Mesh(tyreGeo, rubber), new THREE.Mesh(rimGeo, steel)); w.position.set(sx * track, wr, sz * L * 0.33); w.rotation.order = 'YXZ'; w.userData.front = sz > 0; g.add(w); g.userData.wheels.push(w); }
+  const track = A.track || W / 2 + (id === 'whippet' ? 0.3 : 0.14);
+  for (const [sx, sz] of [[1, 1], [-1, 1], [1, -1], [-1, -1]]) { const w = new THREE.Group(); for (const [geo, m] of wheelMeshes) w.add(new THREE.Mesh(geo, m)); w.position.set(sx * track, wr, sz * L * 0.33); w.rotation.order = 'YXZ'; w.userData.front = sz > 0; w.userData.side = MD && sx > 0 ? -1 : 1; g.add(w); g.userData.wheels.push(w); }
   // glows: headlights and a red beacon that actually flash (sprites, additive)
   g.userData.glows = [];
   if (glowTex) {
@@ -156,7 +190,7 @@ function buildModel(def, envMap, glowTex, low, ups = {}) {
     glow('#fff1c4', W * 0.33, base + 0.3, L / 2 + 0.2, 1.15, 'head'); glow('#fff1c4', -W * 0.33, base + 0.3, L / 2 + 0.2, 1.15, 'head');
     for (const [x, y, z] of tips) glow('#ff9a3c', x, y, z, 0.8 + tb * 0.12, 'flame'); // Turbo: the exhausts flame while the boost burns
     glow('#ffb52e', -W * 0.3, cabTop + 0.2, barZ, 1.5, 'barA'); glow('#ffb52e', W * 0.3, cabTop + 0.2, barZ, 1.5, 'barB');
-    if (id === 'mule') { g.add(new THREE.Mesh(merge([cyl(0.14, 0.16, 0.26, RED, W * 0.34, base + 1.7, -L / 2 + 0.8, 10)]), new THREE.MeshBasicMaterial({ vertexColors: true, fog: false }))); glow('#ff3a2e', W * 0.34, base + 1.72, -L / 2 + 0.8, 1.9, 'beacon'); }
+    if (id === 'mule') { const [bx, by, bz] = A.beacon || [W * 0.34, base + 1.7, -L / 2 + 0.8]; g.add(new THREE.Mesh(merge([cyl(0.14, 0.16, 0.26, RED, bx, by, bz, 10)]), lamp)); glow('#ff3a2e', bx, by + 0.02, bz, 1.9, 'beacon'); }
   }
   g.userData.muzzle = new THREE.Vector3(0, turretY + 0.85, bedZ);
   g.scale.setScalar(1.2); // chunky on purpose: it has to read at 40 px on a phone
@@ -243,7 +277,7 @@ export class Rig {
     _q.setFromUnitVectors(_up, _n); m.quaternion.copy(_q);
     _e.set(this.squat + (this.pitchX || 0) + (this.air > 0 && !this.jump ? Math.sin(this.air * 5) * 0.4 : 0), this.heading, this.lean || 0, 'YXZ'); _q.setFromEuler(_e); m.quaternion.multiply(_q); // pitchX: up a ramp and in the air off one (2.29); a fling tumbles, a jump does not
     this.steerVis = (this.steerVis || 0) + ((this.steerIn || 0) - (this.steerVis || 0)) * Math.min(1, (dt || 0.016) * 14);
-    for (const w of m.userData.wheels) { w.rotation.x = this.wheelSpin; if (w.userData.front) w.rotation.y = -this.steerVis * 0.5; }
+    for (const w of m.userData.wheels) { const sd = w.userData.side; w.rotation.x = this.wheelSpin * sd; w.rotation.y = (sd < 0 ? Math.PI : 0) - (w.userData.front ? this.steerVis * 0.5 : 0); }
     m.userData.turret.rotation.y = this.aim - this.heading;
     // lights: the bar wig-wags when the storm is close, the beacon turns, headlights hold steady
     this.clock += dt || 0; const fl = Math.sin(this.clock * 13) > 0, bc = 0.5 + 0.5 * Math.sin(this.clock * 7);

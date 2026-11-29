@@ -1,156 +1,260 @@
-# The Mule, modelled: a lifted full-size storm-chase pickup at the game's own dimensions (src/rig.js: L 4.8, W 2.2, wheels r 0.64
-# at z +-1.584, track 1.24, body sill at 0.95). Blender axes: x across, y forward, z up. Exported per material class
-# (paint, dark, chrome, glass, lamp) plus one wheel, as three.js geometry JSON: positions/normals in three axes (x -> -x, z -> y,
-# y -> z), colours sRGB 0..1 (the game converts them to linear). Run: meshcraft run_script with args {out: assets/models/mule.json}. The turret, cradle, light bar, beacon and upgrade parts stay code-built in src/rig.js.
-import bpy, bmesh, math, json
-from mathutils import Vector
-
-CLS = {}
-def mat(name, hexc):
-    m = bpy.data.materials.get(name) or bpy.data.materials.new(name)
-    m["hex"] = hexc; m.diffuse_color = (*[int(hexc[i:i + 2], 16) / 255 for i in (1, 3, 5)], 1); return m
-PAINT, DARK, CHROME, GLASS, LAMP = 'paint', 'dark', 'chrome', 'glass', 'lamp'
-def put(o, cls, hexc):
-    kit.assign(o, mat(f"{cls}_{hexc}", hexc)); o["cls"] = cls; return o
-
+# The Mule: a lifted full-size farm pickup from the summer of 1996, worked into a storm-chase truck by the people who drive it.
+# Run: meshcraft run_script, args {out: assets/models/mule.json}. The standard this follows is STANDARDS.md; the shared kit is
+# common.py. At the game's own dimensions (src/rig.js: length 4.8, width 2.2, wheels r 0.64 at y +-1.584, body sill 0.98).
+#
+# What makes it the Mule, and not a pickup: stamped sheet metal with a crown to it (nothing on it is flat: the sides barrel,
+# the fenders swell over the tyres, the nose tapers, the hood has a bulge), red paint with a cream stripe that wraps the
+# tailgate, pocket flares, white eight-spoke steel wheels, a brush guard, an amber light bar, and a bed full of work: the
+# turret's pedestal bolted through the floor, a tool chest behind the cab, and the probe canisters racked at the tailgate in a
+# hazard cage with the beacon on its corner. The turret itself is turret.py; the workshop's parts are bolted on by src/rig.js
+# at the places `meta` names.
+import os
+exec(open(os.path.join(os.path.dirname(__file__), 'common.py')).read())
 kit.reset()
-W, BODY, TRIM, INK, CHR, GL = 2.2, '#c23a2c', '#f3ecd8', '#1b2224', '#c9cdca', '#16262a'
-WR, WY, TRACK = 0.64, 1.584, 1.24
+W, H = 2.2, 1.1                                                 # width, half of it
+BODY, STRIPE, CLAD, GREEN = '#c23a2c', CREAM, '#22292b', '#62f58c'
+WR, WY, TRACK, TW = 0.64, 1.584, 1.15, 0.50                     # wheel radius, axle stations, half track, tyre width
+ARCH = WR + 0.16
+FLOOR, RAIL = 1.03, 1.76                                        # bed floor, top of the bed rail
+RING = (0, -1.44, 1.53)                                         # the turret's origin (src/rig.js: bedZ, turretY)
 
-def cut(o, cutter):
-    mod = o.modifiers.new('cut', 'BOOLEAN'); mod.operation = 'DIFFERENCE'; mod.object = cutter; mod.solver = 'EXACT'
-    kit.apply_modifiers(o)
+# ---- the skin: half the body's width at any station and height. Everything on the flanks is fitted to this one surface
+def skin(y, z):
+    w = H
+    if y > 1.7: w *= 1 - 0.08 * ((y - 1.7) / 0.74) ** 2                                        # the nose tapers in plan
+    if y < -2.0: w *= 1 - 0.02 * ((-2.0 - y) / 0.42) ** 2
+    if 0.93 < z < 1.9: w *= 1 + 0.024 * math.sin(math.pi * (z - 0.93) / 0.97)                   # the flank barrels
+    if z > 1.9: w *= 1 - (z - 1.9) * 0.2                                                       # tumblehome above the belt
+    for wy in (WY, -WY):                                                                       # the fenders swell over the arches
+        d = math.hypot(y - wy, z - WR); w += 0.085 * math.exp(-((d - (ARCH + 0.07)) / 0.2) ** 2) * min(1, max(0, (z - 0.5) / 0.3))
+    return w
+def fit(o):
+    """A body shell built to the nominal width: every vertex moved in or out to the skin, in proportion."""
+    for v in o.data.vertices: v.co.x *= skin(v.co.y, v.co.z) / H
+    o.data.update(); return o
+def conform(o):
+    """A detail built flat on the nominal flank (x = +-H): carried out to the skin, keeping its own thickness."""
+    for v in o.data.vertices: v.co.x += math.copysign(skin(v.co.y, v.co.z) - H, v.co.x)
+    o.data.update(); return o
+def arches(o, ys=(WY, -WY)):
+    for y in ys: cut(o, cyl(ARCH, W + 1.2, (0, y, WR), 'X', 40))
+    return o
+XS = [-0.8, -0.5, -0.36, 0, 0.36, 0.5, 0.8]
 
-def arch_cutters():
-    cs = []
-    for y in (WY, -WY):
-        c = kit.cylinder('arch', WR + 0.16, W + 1.0, (0, y, WR), axis='X', verts=40); cs.append(c)
-    return cs
-
-# ---- cab and hood: one sculpted shell, smooth bevelled panels
-cab = kit.prism('cab', [(-0.55, 0.93), (-0.55, 2.36), (-0.42, 2.42), (0.42, 2.44), (0.52, 2.38), (1.08, 1.88), (2.2, 1.79), (2.38, 1.72), (2.44, 1.55), (2.44, 1.04), (2.32, 0.93)], W, axis='X')
-cs = arch_cutters(); cut(cab, cs[0])
-for c in cs: bpy.data.objects.remove(c)
-kit.apply_bevel(cab, 0.07, 3, 35); put(cab, PAINT, BODY)
-# a slight tumblehome: the glasshouse leans in above the belt line
-def lean(v):
-    if v.z > 1.9: v.x *= 1 - (v.z - 1.9) * 0.16
+# ---- cab and hood: one shell. Sliced, fitted to the skin, crowned, then the arch is cut and the edges rolled
+cab = prism([(-0.55, 0.93), (-0.55, 2.36), (-0.42, 2.42), (0.42, 2.44), (0.52, 2.38), (1.08, 1.90), (2.24, 1.83), (2.39, 1.77), (2.44, 1.62), (2.44, 1.04), (2.34, 0.93)], W, 'X')
+slice_grid(cab, XS, [-0.2, 0.2, 0.62, 0.84, 1.0, 1.25, 1.5, 1.7, 1.9, 2.1, 2.28], [1.1, 1.3, 1.5, 1.7, 1.9, 2.1, 2.3])
+def crown(v):
+    k = 1 - (v.x / H) ** 2
+    if v.z > 2.3: v.z += 0.035 * k                                                             # the roof
+    elif v.z > 1.7 and v.y > 1.0:                                                              # the hood: a crown, and a power bulge down the middle
+        f = min(1, (v.y - 1.0) / 0.25) * min(1, max(0, (2.46 - v.y) / 0.3))
+        v.z += (0.03 * k + 0.055 * max(0, min(1, (0.5 - abs(v.x)) / 0.14))) * f
     return v
-kit.deform(cab, lean)
+kit.deform(cab, crown); fit(cab); arches(cab, (WY,)); put(bevel(cab, 0.05, 2), PAINT, BODY)
 
-# ---- bed: walls, tailgate, floor, rail caps, cut for the rear wheels
-walls = []
+# ---- the bed: double-skinned sides fitted to the same surface, a stamped tailgate, a bulkhead, the floor, rail caps
 for sx in (1, -1):
-    walls.append(kit.box('bedwall', (0.1, 1.84, 0.8), (sx * (W / 2 - 0.05), -1.5, 1.33)))
-tail = kit.box('tailgate', (W, 0.1, 0.8), (0, -2.37, 1.33))
-rc = arch_cutters()
-for w_ in walls: cut(w_, rc[1]) # each wall cut on its own: a boolean on the joined, separate walls lost them
-[bpy.data.objects.remove(c) for c in rc]
-for o in walls + [tail]: kit.apply_bevel(o, 0.035, 2, 35); put(o, PAINT, BODY)
-floor = put(kit.box('bedfloor', (W - 0.2, 1.84, 0.06), (0, -1.5, 1.0)), DARK, '#2a2f30')
-for sx in (1, -1): put(kit.box('railcap', (0.16, 1.86, 0.05), (sx * (W / 2 - 0.05), -1.5, 1.755), bevel=0.015), DARK, INK)
-put(kit.box('tailcap', (W, 0.14, 0.05), (0, -2.37, 1.755), bevel=0.015), DARK, INK)
-# a cream pinstripe down the flanks at the belt line, and dark lower cladding
-for sx in (1, -1):
-    put(kit.box('stripe', (0.012, 4.55, 0.07), (sx * (W / 2 + 0.006), -0.05, 1.62)), PAINT, TRIM)
-    put(kit.box('rocker', (0.05, 4.7, 0.16), (sx * (W / 2 - 0.005), -0.02, 1.02), bevel=0.02), DARK, '#22292b')
+    wall = box((0.11, 1.84, 0.80), (sx * (H - 0.055), -1.5, 1.33)); slice_grid(wall, (), [-2.3, -2.1, -1.9, -1.58, -1.26, -1.06, -0.86], [1.2, 1.45, 1.66])
+    conform(wall); arches(wall, (-WY,)); put(bevel(wall, 0.03, 2), PAINT, BODY)
+    cap = box((0.17, 1.86, 0.045), (sx * (H - 0.06), -1.5, RAIL)); slice_grid(cap, (), [-2.3, -1.9, -1.58, -1.26, -0.86]); put(bevel(conform(cap), 0.012, 1), TRIM, INK)
+    for y in (-0.85, -2.15): put(box((0.07, 0.11, 0.012), (sx * (H - 0.06), y, RAIL + 0.026)), TRIM, '#0c1011')    # stake pockets
+gate = box((2.14, 0.10, 0.80), (0, -2.37, 1.33))
+cut(gate, box((1.64, 0.05, 0.34), (0, -2.43, 1.24), bevel=0.02))                                 # the stamping
+put(bevel(gate, 0.025, 2), PAINT, BODY)
+put(box((2.14, 0.14, 0.045), (0, -2.37, RAIL), bevel=0.012), TRIM, INK)
+put(box((2.0, 0.06, 0.74), (0, -0.60, 1.36), bevel=0.02), PAINT, BODY)                           # bulkhead
+put(box((2.0, 1.80, 0.06), (0, -1.50, FLOOR - 0.03)), TRIM, LINER)                               # floor: bed liner
+for x in frange(-0.8, 0.8, 9): put(box((0.06, 1.74, 0.014), (x, -1.5, FLOOR + 0.006)), TRIM, '#353b3c')   # its ribs
+for sx in (1, -1): put(box((0.3, 1.0, 0.36), (sx * 0.83, -WY, FLOOR + 0.18), bevel=0.05), TRIM, LINER)   # the wheel tubs inside
+put(box((0.30, 0.03, 0.05), (0, -2.432, 1.53), bevel=0.012), TRIM, '#0c1011')                    # the tailgate handle in its recess
+put(box((0.22, 0.03, 0.03), (0, -2.44, 1.535), bevel=0.01), STEEL, CHROME)
 
-# ---- fender flares: dark arcs round each arch
-def flare(y, sx):
-    bm = bmesh.new(); R0, R1, n = WR + 0.14, WR + 0.26, 20; th = 0.12
-    ring = []
+# ---- the stripe (it wraps the tailgate), the door cuts, the cladding along the sill
+for sx in (1, -1):
+    st = box((0.012, 4.72, 0.075), (sx * (H + 0.004), -0.03, 1.62)); slice_grid(st, (), [-2.3, -2.1, -1.9, -1.7, -1.5, -1.3, -1.1, -0.9, -0.7, -0.2, 0.2, 0.62, 0.84, 1.0, 1.25, 1.5, 1.7, 1.9, 2.1, 2.28]); put(conform(st), PAINT, STRIPE)
+    rk = box((0.05, 1.48, 0.17), (sx * (H - 0.002), 0.0, 1.02), bevel=0.02); put(conform(rk), TRIM, CLAD)
+    for y in (1.04, 0.02, -0.52): s = box((0.012, 0.014, 0.80), (sx * (H + 0.003), y, 1.43)); slice_grid(s, (), (), [1.1, 1.3, 1.5, 1.7]); put(conform(s), TRIM, '#0e1213')
+    for y in (0.14, -0.40):
+        put(conform(box((0.014, 0.19, 0.07), (sx * (H + 0.004), y, 1.74), bevel=0.004)), TRIM, '#0e1213')          # the handle's pocket
+        put(conform(box((0.03, 0.15, 0.03), (sx * (H + 0.018), y, 1.745), bevel=0.01)), STEEL, CHROME)
+    put(conform(box((0.012, 0.16, 0.16), (sx * (H + 0.003), -1.0, 1.42), bevel=0.004)), TRIM, '#0e1213')           # fuel filler
+put(box((2.02, 0.012, 0.075), (0, -2.424, 1.62)), PAINT, STRIPE)
+
+# ---- pocket flares: black, bolted, wide enough to cover the tyre
+def flare(wy, sx):
+    bm = bmesh.new(); n = 16; rings = []
     for i in range(n + 1):
-        a = math.pi * (0.02 + 0.96 * i / n)
-        ring.append([bm.verts.new((sx * (W / 2 + dx), y + math.cos(a) * r, WR + math.sin(a) * r)) for r in (R0, R1) for dx in (-0.02, th)])
-    for i in range(n):
-        A, B = ring[i], ring[i + 1]
-        bm.faces.new((A[0], A[1], B[1], B[0])); bm.faces.new((A[2], B[2], B[3], A[3]))
-        bm.faces.new((A[1], A[3], B[3], B[1])); bm.faces.new((A[0], B[0], B[2], A[2]))
-    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
-    me = bpy.data.meshes.new('flare'); bm.to_mesh(me); o = bpy.data.objects.new('flare', me); bpy.context.collection.objects.link(o)
-    return put(o, DARK, '#202628')
-for y in (WY, -WY):
-    for sx in (1, -1): flare(y, sx)
+        a = math.radians(-12 + 204 * i / n); c, s = math.cos(a), math.sin(a); R = []
+        for r, dx in ((ARCH - 0.012, -0.03), (ARCH - 0.012, 0.15), (ARCH + 0.05, 0.15), (ARCH + 0.13, 0.03), (ARCH + 0.13, -0.03)):
+            y, z = wy + c * r, WR + s * r; R.append(bm.verts.new((sx * (skin(wy + c * (ARCH + 0.07), WR + s * (ARCH + 0.07)) + dx), y, z)))
+        rings.append(R)
+    for A, B in zip(rings, rings[1:]):
+        for k in range(5): bm.faces.new((A[k], A[(k + 1) % 5], B[(k + 1) % 5], B[k]))
+    bm.faces.new(rings[0]); bm.faces.new(rings[-1])
+    put(new_obj('flare', bm), TRIM, CLAD)
+    pts = []
+    for i in range(7):
+        a = math.radians(8 + 164 * i / 6); c, s = math.cos(a), math.sin(a); pts.append((sx * (skin(wy + c * (ARCH + 0.07), WR + s * (ARCH + 0.07)) + 0.09), wy + c * (ARCH + 0.092), WR + s * (ARCH + 0.092)))
+    bolts(pts, (sx * 0.8, 0, 0.6), r=0.016, h=0.02, hexc=STEELC)
+for wy in (WY, -WY):
+    for sx in (1, -1): flare(wy, sx)
 
-# ---- glass: windscreen, side windows (front and rear door), rear window
-def pane(name, pts):
-    bm = bmesh.new(); vs = [bm.verts.new(p) for p in pts]; bm.faces.new(vs)
-    me = bpy.data.meshes.new(name); bm.to_mesh(me); o = bpy.data.objects.new(name, me); bpy.context.collection.objects.link(o)
-    sol = o.modifiers.new('s', 'SOLIDIFY'); sol.thickness = 0.02; kit.apply_modifiers(o); return put(o, GLASS, GL)
-def side_x(z): return W / 2 * (1 - max(0, z - 1.9) * 0.16) + 0.012
+# ---- glass, each pane in a rubber surround
+def pane(pts, n, grow=0.035):
+    put(quad(pts, 0.02), GLASS, GLASSC)
+    c = sum((Vector(p) for p in pts), Vector()) / len(pts); n = Vector(n).normalized()
+    put(quad([Vector(p) + (Vector(p) - c).normalized() * grow - n * 0.006 for p in pts], 0.016), TRIM, '#0e1213')
+def sx_(z, sx, y=0.3): return sx * (skin(y, z) + 0.014)
 for sx in (1, -1):
-    pane('wf', [(sx * side_x(1.98), 0.08, 1.98), (sx * side_x(1.98), 0.92, 1.98), (sx * side_x(2.32), 0.48, 2.32), (sx * side_x(2.34), 0.08, 2.34)])
-    pane('wr', [(sx * side_x(1.98), -0.46, 1.98), (sx * side_x(1.98), -0.04, 1.98), (sx * side_x(2.34), -0.04, 2.34), (sx * side_x(2.32), -0.44, 2.32)])
-    put(kit.box('bpillar', (0.02, 0.1, 0.42), (sx * side_x(2.15), 0.02, 2.15)), DARK, INK)
-    for y in (1.04, 0.02, -0.53): put(kit.box('seam', (0.012, 0.012, 0.82), (sx * (W / 2 + 0.004), y, 1.42)), DARK, '#111515')
-    for y in (0.12, -0.42): put(kit.box('handle', (0.03, 0.16, 0.04), (sx * (W / 2 + 0.02), y, 1.72), bevel=0.01), CHROME, CHR)
-    put(kit.box('mirror', (0.12, 0.08, 0.2), (sx * (W / 2 + 0.12), 1.0, 1.98), bevel=0.02), DARK, INK)
-    put(kit.box('mirrorarm', (0.14, 0.03, 0.03), (sx * (W / 2 + 0.05), 1.0, 1.92)), DARK, INK)
-    put(kit.box('step', (0.22, 1.7, 0.05), (sx * (W / 2 + 0.1), 0.25, 0.84), bevel=0.015), DARK, '#2b3335')
-pane('wind', [(-0.86, 0.56, 2.36), (0.86, 0.56, 2.36), (0.92, 1.06, 1.92), (-0.92, 1.06, 1.92)])
-pane('back', [(-0.78, -0.565, 1.96), (0.78, -0.565, 1.96), (0.74, -0.565, 2.3), (-0.74, -0.565, 2.3)])
+    pane([(sx_(1.97, sx), 0.08, 1.97), (sx_(1.97, sx), 0.94, 1.97), (sx_(2.32, sx), 0.50, 2.32), (sx_(2.34, sx), 0.08, 2.34)], (sx, 0, 0.2))
+    pane([(sx_(1.97, sx), -0.45, 1.97), (sx_(1.97, sx), -0.05, 1.97), (sx_(2.34, sx), -0.05, 2.34), (sx_(2.32, sx), -0.43, 2.32)], (sx, 0, 0.2))
+    # a towing mirror on two arms
+    put(box((0.10, 0.07, 0.24), (sx * 1.30, 1.02, 2.02), bevel=0.02), TRIM, INK); put(box((0.085, 0.012, 0.20), (sx * 1.30, 0.982, 2.02)), STEEL, CHROME)
+    for z in (1.95, 2.09): put(tube([(sx * 1.07, 1.02, z), (sx * 1.26, 1.02, z)], 0.012, 5), TRIM, INK)
+    # a nerf bar under the doors: chrome tube, two stanchions, black tread pads
+    put(tube([(sx * 0.98, -0.52, 0.80), (sx * 1.27, -0.42, 0.78), (sx * 1.27, 0.86, 0.78), (sx * 0.98, 0.96, 0.80)], 0.04, 8, bend=0.1), STEEL, CHROME)
+    for y in (0.5, -0.05): put(box((0.10, 0.34, 0.016), (sx * 1.27, y, 0.822), bevel=0.005), TRIM, INK)
+pane([(-0.84, 0.575, 2.37), (0.84, 0.575, 2.37), (0.92, 1.065, 1.935), (-0.92, 1.065, 1.935)], (0, 0.66, 0.75))
+pane([(-0.76, -0.568, 1.97), (0.76, -0.568, 1.97), (0.72, -0.568, 2.30), (-0.72, -0.568, 2.30)], (0, -1, 0))
+for sx in (1, -1): put(tube([(sx * 0.12, 1.085, 1.925), (sx * 0.62, 1.03, 1.975)], 0.011, 4), TRIM, INK)    # wipers, parked
+put(tube([(0.93, 1.25, 1.90), (0.93, 1.25, 2.02)], 0.022, 6), TRIM, INK)                           # the aerial: a spring base on the cowl, a whip
+put(tube([(0.93, 1.25, 2.02), (0.93, 1.22, 3.15)], 0.009, 4), STEEL, GUN)                             # (its tip stays below the gunner's eye line)
 
-# ---- the face: grille, headlamps, bumpers, skid plate; the tail: lamps, bumper, plate
-put(kit.box('grille', (1.36, 0.06, 0.42), (0, 2.44, 1.33), bevel=0.02), DARK, '#121617')
-for z in (1.2, 1.3, 1.4, 1.5): put(kit.box('bar', (1.3, 0.04, 0.03), (0, 2.475, z)), CHROME, CHR)
+# ---- the face: a chrome-framed grille, sealed-beam lamps where the game puts their glow, markers, a bumper, a brush guard
+NY = 2.44
+put(box((1.10, 0.05, 0.44), (0, NY + 0.005, 1.31), bevel=0.02), STEEL, CHROME)
+put(box((1.02, 0.05, 0.36), (0, NY + 0.014, 1.31), bevel=0.012), TRIM, '#0e1213')
+for z in (1.19, 1.27, 1.35, 1.43): put(box((1.0, 0.03, 0.022), (0, NY + 0.035, z)), STEEL, CHROME)
+put(box((0.03, 0.035, 0.36), (0, NY + 0.038, 1.31)), STEEL, CHROME)
 for sx in (1, -1):
-    put(kit.box('headbezel', (0.36, 0.06, 0.26), (sx * 0.84, 2.44, 1.38), bevel=0.02), CHROME, CHR)
-    put(kit.box('headlamp', (0.3, 0.04, 0.2), (sx * 0.84, 2.475, 1.38), bevel=0.015), LAMP, '#fff6d6')
-    put(kit.box('indic', (0.16, 0.04, 0.08), (sx * 0.84, 2.47, 1.2)), LAMP, '#ffb14a')
-    put(kit.box('taillamp', (0.12, 0.05, 0.42), (sx * 0.95, -2.43, 1.42), bevel=0.015), LAMP, '#ff3f8e')
-put(kit.box('fbumper', (2.2, 0.26, 0.22), (0, 2.56, 0.98), bevel=0.05), CHROME, CHR)
-put(kit.box('skid', (1.4, 0.5, 0.06), (0, 2.25, 0.8)), DARK, INK)
-put(kit.box('rbumper', (2.18, 0.22, 0.2), (0, -2.5, 0.98), bevel=0.05), CHROME, CHR)
-put(kit.box('plate', (0.44, 0.02, 0.2), (0, -2.43, 1.2), bevel=0.008), PAINT, TRIM)
-put(kit.box('frame', (1.5, 4.6, 0.24), (0, 0, 0.78)), DARK, INK)
-for y in (WY, -WY): put(kit.cylinder('axle', 0.09, TRACK * 2 - 0.4, (0, y, WR), axis='X', verts=10), DARK, '#2b3335')
-put(kit.cylinder('exhaust', 0.06, 0.4, (0.55, -2.55, 0.86), axis='Y', verts=12), CHROME, CHR)
-
-# ---- the wheel (axis along x, centred): a rounded tyre with tread blocks, a dished six-spoke rim
-wparts = []
-ty = kit.cylinder('tyre', WR, 0.54, (0, 0, 0), axis='X', verts=40, bevel=0.11, segs=4); shade_t = put(ty, DARK, '#15191a'); wparts.append(ty)
-for i in range(48): # an all-terrain tread: staggered blocks, shallow, not paddles
-    a = i / 48 * math.tau
-    for off in (-0.12, 0.12):
-        b = kit.box('lug', (0.17, 0.075, 0.03), (off + (0.025 if i % 2 else -0.025), math.cos(a) * (WR - 0.004), math.sin(a) * (WR - 0.004)))
-        b.rotation_euler = (a + math.pi / 2, 0, 0); bpy.context.view_layer.update(); kit.apply_modifiers(b)
-        b.data.transform(b.matrix_basis); b.matrix_basis.identity(); put(b, DARK, '#1e2426'); wparts.append(b)
-rim = put(kit.cylinder('rim', 0.4, 0.5, (0, 0, 0), axis='X', verts=32, bevel=0.03), CHROME, '#b8bcb8'); wparts.append(rim)
+    put(box((0.36, 0.05, 0.25), (sx * 0.745, NY - 0.005, 1.27), bevel=0.02), STEEL, CHROME)
+    put(box((0.30, 0.04, 0.19), (sx * 0.745, NY + 0.012, 1.27), bevel=0.014), LAMP, HEAD)
+    put(box((0.07, 0.10, 0.19), (sx * 0.955, NY - 0.045, 1.27), bevel=0.014), LAMP, MARKER)        # the marker wraps the corner
+    put(box((0.20, 0.03, 0.07), (sx * 0.745, NY + 0.008, 1.09), bevel=0.01), LAMP, MARKER)
+    put(tube([(sx * 0.5, 2.55, 0.86), (sx * 0.5, 2.70, 0.80), (sx * 0.5, 2.74, 0.90)], 0.022, 6, bend=0.04), PAINT, '#c9412e')   # tow hooks
+bump = box((2.12, 0.24, 0.23), (0, 2.56, 0.985)); slice_grid(bump, frange(-0.9, 0.9, 7))
+kit.deform(bump, lambda v: Vector((v.x, v.y - 0.10 * (v.x / 1.06) ** 2, v.z))); put(bevel(bump, 0.05, 2), STEEL, CHROME)   # it sweeps back at the ends
+put(box((1.2, 0.02, 0.09), (0, 2.682, 0.985), bevel=0.006), TRIM, INK)                             # its rubber strip
+put(box((1.5, 0.5, 0.03), (0, 2.30, 0.80), rot=(0.22, 0, 0)), STEEL, GUN)                          # skid plate
+G1, GR = 2.76, 0.036                                                                               # the brush guard
 for sx in (1, -1):
-    wparts.append(put(kit.cylinder('dish', 0.32, 0.04, (sx * 0.27, 0, 0), axis='X', verts=24), DARK, '#2b3335'))
-    wparts.append(put(kit.cylinder('hub', 0.11, 0.08, (sx * 0.29, 0, 0), axis='X', verts=16, bevel=0.01), CHROME, CHR))
-    for k in range(6):
-        a = k / 6 * math.tau; s = kit.box('spoke', (0.05, 0.06, 0.3), (sx * 0.285, 0, 0))
-        s.data.transform(__import__('mathutils').Matrix.Translation((0, 0, 0.17))); s.data.transform(__import__('mathutils').Matrix.Rotation(a, 4, 'X'))
-        wparts.append(put(s, CHROME, CHR))
+    put(tube([(sx * 0.46, 2.50, 0.82), (sx * 0.46, G1, 0.84), (sx * 0.46, G1 + 0.02, 1.60)], GR, 8, bend=0.08), TRIM, INK)
+    put(tube([(sx * 0.46, G1 + 0.01, 1.47), (sx * 0.96, G1 - 0.08, 1.47), (sx * 0.96, G1 - 0.08, 1.07), (sx * 0.46, G1 + 0.01, 1.07)], GR * 0.8, 8, bend=0.09), TRIM, INK)
+put(tube([(-0.46, G1 + 0.02, 1.60), (0.46, G1 + 0.02, 1.60)], GR, 8), TRIM, INK)
+put(tube([(-0.46, G1 + 0.01, 1.07), (0.46, G1 + 0.01, 1.07)], GR * 0.8, 8), TRIM, INK)
 
-# ---- export: per class, three axes, smooth shading split at hard edges
-def geom(objs, smooth=35):
-    P, N, C = [], [], []
-    dg = bpy.context.evaluated_depsgraph_get()
-    for o in objs:
-        for p in o.data.polygons: p.use_smooth = True
-        try: o.data.set_sharp_from_angle(angle=math.radians(smooth))
-        except Exception: pass
-        me = o.evaluated_get(dg).to_mesh(); me.calc_loop_triangles()
-        try: me.calc_normals_split()
-        except Exception: pass
-        hexc = o.active_material["hex"]; col = [int(hexc[i:i + 2], 16) / 255 for i in (1, 3, 5)]
-        mw = o.matrix_world; rot = mw.to_3x3()
-        for t in me.loop_triangles:
-            for li, vi in zip(t.loops, t.vertices):
-                v = mw @ me.vertices[vi].co; n = (rot @ me.loops[li].normal).normalized()
-                P += [round(-v.x, 4), round(v.z, 4), round(v.y, 4)]; N += [round(-n.x, 3), round(n.z, 3), round(n.y, 3)]; C += [round(c, 3) for c in col]
-        o.evaluated_get(dg).to_mesh_clear()
-    return {"p": P, "n": N, "c": C}
+# ---- the roof: an amber light bar, the kind a tow truck carries, seen from every side
+BY, BZ = 0.288, 2.59
+put(box((1.70, 0.27, 0.035), (0, BY, BZ - 0.085), bevel=0.012), TRIM, INK)
+for sx in (1, -1):
+    put(box((0.68, 0.23, 0.14), (sx * 0.45, BY, BZ), bevel=0.035), LAMP, AMBER)
+    for x in (0.28, 0.62): put(box((0.2, 0.236, 0.07), (sx * x, BY, BZ), bevel=0.012), LAMP, '#ffe08a')   # the rotators behind the lens
+    put(box((0.06, 0.25, 0.16), (sx * 0.82, BY, BZ), bevel=0.02), STEEL, CHROME)
+    put(box((0.10, 0.16, 0.09), (sx * 0.70, BY, BZ - 0.13), bevel=0.02), TRIM, INK)                # feet
+put(box((0.20, 0.25, 0.15), (0, BY, BZ), bevel=0.02), TRIM, INK)
 
-out = {}
-wset = set(o.name for o in wparts)
-for cls in (PAINT, DARK, CHROME, GLASS, LAMP):
-    objs = [o for o in bpy.context.scene.objects if o.type == 'MESH' and o.get("cls") == cls and o.name not in wset]
-    out[cls] = geom(objs)
-out["wheel_tyre"] = geom([o for o in wparts if o.get("cls") == DARK])
-out["wheel_rim"] = geom([o for o in wparts if o.get("cls") == CHROME])
-tris = {k: len(v["p"]) // 9 for k, v in out.items()}
-json.dump(out, open(args["out"], "w"), separators=(",", ":"))
-print("TRIS", tris, sum(tris.values()))
+# ---- the tail: lamps in chrome bezels, a step bumper with its pad and plate, a hitch, mud flaps
+for sx in (1, -1):
+    put(box((0.17, 0.04, 0.50), (sx * 0.955, -2.425, 1.40), bevel=0.012), STEEL, CHROME)
+    put(box((0.125, 0.05, 0.32), (sx * 0.955, -2.435, 1.47), bevel=0.012), LAMP, TAIL)
+    put(box((0.125, 0.05, 0.10), (sx * 0.955, -2.435, 1.225), bevel=0.012), LAMP, '#f4efe2')
+    put(box((0.46, 0.03, 0.46), (sx * 1.15, -WY - 0.86, 0.60), bevel=0.01), TRIM, INK)             # mud flap
+    put(box((0.42, 0.036, 0.05), (sx * 1.15, -WY - 0.865, 0.41)), STEEL, STEELC)                   # its weight
+rb = box((2.16, 0.24, 0.20), (0, -2.52, 0.98)); slice_grid(rb, frange(-0.9, 0.9, 5))
+kit.deform(rb, lambda v: Vector((v.x, v.y + 0.05 * (v.x / 1.08) ** 2, v.z))); put(bevel(rb, 0.045, 2), STEEL, CHROME)
+put(box((0.9, 0.2, 0.018), (0, -2.53, 1.086), bevel=0.005), TRIM, INK)                             # step pad
+put(box((0.44, 0.016, 0.20), (0, -2.646, 0.98), bevel=0.006), PAINT, CREAM)                        # plate
+put(box((0.34, 0.006, 0.06), (0, -2.656, 0.98)), TRIM, INK)
+put(box((0.12, 0.2, 0.1), (0, -2.50, 0.82), bevel=0.012), TRIM, FRAME); put(cyl(0.045, 0.05, (0, -2.60, 0.905), 'Z', 8), STEEL, CHROME)   # receiver, ball
+
+# ---- under it: rails, cross-members, axles with their diffs, leaf springs, shocks, the shaft, the exhaust, a tank
+for sx in (1, -1):
+    put(box((0.09, 4.5, 0.15), (sx * 0.43, 0, 0.80)), TRIM, FRAME)
+    put(prism([(-WY - 0.62, 0.80), (-WY - 0.3, 0.70), (-WY, 0.675), (-WY + 0.3, 0.70), (-WY + 0.62, 0.80), (-WY + 0.62, 0.83), (-WY, 0.71), (-WY - 0.62, 0.83)], 0.07, 'X', (sx * 0.56, 0, 0)), TRIM, '#2b3335')   # leaf pack
+    for wy in (WY, -WY): put(tube([(sx * 0.60, wy + 0.16, 0.60), (sx * 0.46, wy + 0.22, 0.90)], 0.035, 6), PAINT, CREAM)   # shocks
+for y in (2.1, 0.9, -0.3, -1.3, -2.2): put(box((0.86, 0.09, 0.10), (0, y, 0.80)), TRIM, FRAME)
+for wy, off in ((WY, 0.22), (-WY, 0.0)):
+    put(cyl(0.065, TRACK * 2 - 0.3, (0, wy, WR), 'X', 10), TRIM, '#2b3335')
+    put(lathe([(-0.2, 0.07), (-0.12, 0.17), (0, 0.19), (0.12, 0.17), (0.2, 0.07)], 12, 'X', (off, wy, WR), closed=False), TRIM, '#2b3335')
+    put(cyl(0.14, 0.05, (off, wy - 0.17, WR), 'Y', 10), STEEL, GUN)                                # diff cover
+put(tube([(0, -WY + 0.18, WR), (0.05, 0.25, 0.80)], 0.04, 8), TRIM, '#2b3335')                     # prop shaft
+put(box((0.36, 0.7, 0.3), (0.04, 0.6, 0.82), bevel=0.05), TRIM, '#2b3335')                         # gearbox
+put(tube([(-0.72, 1.3, 0.78), (-0.72, 0.2, 0.74), (-0.72, -1.9, 0.74), (-0.72, -2.2, 0.80), (-0.72, -2.46, 0.80)], 0.04, 8, bend=0.1), STEEL, GUN)
+put(cyl(0.12, 0.66, (-0.72, -0.5, 0.74), 'Y', 12, bevel=0.03), STEEL, STEELC)                      # silencer
+put(box((0.42, 0.9, 0.24), (0.72, -0.45, 0.84), bevel=0.04), TRIM, FRAME)                          # tank
+put(box((1.7, 1.2, 0.5), (0, 1.75, 1.2)), TRIM, '#0e1213')                                         # the dark behind the grille and in the arches
+for wy in (WY, -WY): put(box((1.86, 1.4, 0.72), (0, wy, 1.18)), TRIM, '#0e1213')
+
+# ---- in the bed: the turret's pedestal, bolted through the floor
+px, py, _ = RING
+put(box((0.92, 0.92, 0.03), (px, py, FLOOR + 0.015), bevel=0.008), STEEL, GUN)
+bolts([(px + sx * 0.4, py + sy * 0.4, FLOOR + 0.03) for sx in (1, -1) for sy in (1, -1)] + [(px + sx * 0.4, py, FLOOR + 0.03) for sx in (1, -1)] + [(px, py + sy * 0.4, FLOOR + 0.03) for sy in (1, -1)], (0, 0, 1), r=0.024, h=0.02, hexc=STEELC)
+put(cyl(0.27, 0.46, (px, py, FLOOR + 0.25), 'Z', 16), TRIM, FRAME)
+for k in range(6):
+    a = k / 6 * T + 0.52; g = prism([(0.25, FLOOR + 0.03), (0.44, FLOOR + 0.03), (0.44, FLOOR + 0.07), (0.29, FLOOR + 0.42), (0.25, FLOOR + 0.42)], 0.025, 'Y'); turn(g, (0, 0, a)); move(g, (px, py, 0)); put(g, TRIM, FRAME)
+put(cyl(0.42, 0.10, (px, py, RING[2]), 'Z', 24, bevel=0.01), STEEL, GUN)                           # the fixed race: its top is 0.05 above the ring
+bolts(ring((px, py, RING[2] - 0.05), 0.36, 12, 'Z'), (0, 0, -1), r=0.02, hexc=STEELC)
+
+# ---- a tool chest across the rails behind the cab: bright tread plate, two lids, their latches
+put(box((2.06, 0.36, 0.40), (0, -0.80, RAIL + 0.03), bevel=0.02), STEEL, GALV)
+put(box((2.08, 0.38, 0.03), (0, -0.80, RAIL + 0.235), bevel=0.01), STEEL, '#bcc4c1')
+put(box((0.03, 0.385, 0.04), (0, -0.80, RAIL + 0.24)), TRIM, INK)
+for sx in (1, -1): put(box((0.10, 0.02, 0.06), (sx * 0.5, -0.985, RAIL + 0.16), bevel=0.006), TRIM, INK)
+
+# ---- the probe canisters, racked at the tailgate in a hazard cage: a shelf on legs, three canisters banded and strapped down,
+# black bands on the yellow tube, the beacon's post on one corner and an anemometer on the other
+CY, SH = -2.12, 1.43
+put(box((1.72, 0.40, 0.04), (0, CY, SH), bevel=0.01), STEEL, GUN)
+for sx in (1, -1):
+    for sy in (1, -1): put(box((0.05, 0.05, SH - FLOOR), (sx * 0.80, CY + sy * 0.16, (SH + FLOOR) / 2)), TRIM, FRAME)
+for x in (-0.44, 0, 0.44):
+    put(cyl(0.155, 0.70, (x, CY, SH + 0.37), 'Z', 14), PAINT, GREEN)
+    put(cyl(0.10, 0.701, (x, CY - 0.062, SH + 0.37), 'Z', 8), PAINT, '#9ff7b8')                    # the sight glass down its back
+    for z in (SH + 0.06, SH + 0.69): put(cyl(0.165, 0.08, (x, CY, z), 'Z', 14), TRIM, INK)
+    for z in (SH + 0.26, SH + 0.50): put(cyl(0.160, 0.022, (x, CY, z), 'Z', 14), STEEL, STEELC)
+    put(tube([(x - 0.07, CY, SH + 0.73), (x - 0.07, CY, SH + 0.79), (x + 0.07, CY, SH + 0.79), (x + 0.07, CY, SH + 0.73)], 0.012, 5, bend=0.025), STEEL, STEELC)
+CT = SH + 0.84                                                                                     # the cage's top rail
+cage = [(-0.80, CY - 0.19, SH), (-0.80, CY - 0.19, CT), (0.80, CY - 0.19, CT), (0.80, CY - 0.19, SH)]
+put(tube(cage, 0.03, 8, bend=0.08), PAINT, HAZ)
+put(tube([(x, CY + 0.19, z) for x, _, z in cage], 0.03, 8, bend=0.08), PAINT, HAZ)
+for sx in (1, -1):
+    put(tube([(sx * 0.80, CY - 0.19, CT - 0.04), (sx * 0.80, CY + 0.19, CT - 0.04)], 0.026, 8), PAINT, HAZ)
+    put(tube([(sx * 0.80, CY - 0.19, SH + 0.42), (sx * 0.80, CY + 0.19, SH + 0.42)], 0.022, 6), PAINT, HAZ)
+    for sy in (1, -1):
+        for z in (SH + 0.18, SH + 0.42, SH + 0.66): put(cyl(0.033, 0.08, (sx * 0.80, CY + sy * 0.19, z), 'Z', 8), TRIM, INK)   # the black of the hazard banding
+for x in (-0.5, -0.17, 0.17, 0.5): put(cyl(0.033, 0.11, (x, CY - 0.19, CT), 'X', 8), TRIM, INK)
+for z in (SH + 0.38,):                                                                             # one ratchet strap across the three
+    put(box((1.62, 0.012, 0.05), (0, CY - 0.168, z)), TRIM, '#d9631e'); put(box((1.62, 0.012, 0.05), (0, CY + 0.168, z)), TRIM, '#d9631e')
+    put(box((0.07, 0.03, 0.09), (0.22, CY - 0.18, z), bevel=0.008), STEEL, STEELC)
+BEACON = (-0.80, CY - 0.19, CT + 0.24)                                                             # the beacon (src/rig.js draws the lamp and its glow here)
+put(tube([(-0.80, CY - 0.19, CT - 0.02), (-0.80, CY - 0.19, CT + 0.09)], 0.03, 8), PAINT, HAZ); put(cyl(0.17, 0.03, (-0.80, CY - 0.19, CT + 0.10), 'Z', 12), TRIM, INK)
+AN = (0.80, CY - 0.19)                                                                             # the anemometer
+put(tube([(AN[0], AN[1], CT - 0.02), (AN[0], AN[1], CT + 0.46)], 0.014, 6), STEEL, STEELC)
+for k in range(3):
+    a = k / 3 * T + 0.4; c = (AN[0] + math.cos(a) * 0.13, AN[1] + math.sin(a) * 0.13, CT + 0.44)
+    put(tube([(AN[0], AN[1], CT + 0.44), c], 0.007, 4), STEEL, STEELC); put(kit.sphere('cup', 0.042, c, segs=8, rings=5), PAINT, CREAM)
+put(box((0.012, 0.2, 0.07), (AN[0], AN[1] - 0.02, CT + 0.30)), PAINT, '#c9412e')                   # and a vane under it
+
+# ---- the wheel: an all-terrain tyre on a white eight-spoke steel wheel (outer face +x)
+tyre(WR, TW, 0.385, lugs=16)
+put(lathe([(-0.20, 0.34), (-0.20, 0.39), (-0.17, 0.39), (-0.15, 0.36), (0.15, 0.36), (0.18, 0.39), (0.215, 0.39), (0.215, 0.35)], 28, closed=False), PAINT, CREAM, 'wheel')
+face = cyl(0.352, 0.035, (0.125, 0, 0), 'X', 32)
+for k in range(8):
+    a0 = k / 8 * T; da0, da1, r0, r1 = 0.20, 0.27, 0.17, 0.30
+    win = prism([(math.cos(a0 - da0) * r0, math.sin(a0 - da0) * r0), (math.cos(a0 + da0) * r0, math.sin(a0 + da0) * r0), (math.cos(a0 + da1) * r1, math.sin(a0 + da1) * r1), (math.cos(a0) * (r1 + 0.012), math.sin(a0) * (r1 + 0.012)), (math.cos(a0 - da1) * r1, math.sin(a0 - da1) * r1)], 0.2, 'X', (0.125, 0, 0))
+    cut(face, win)
+put(face, PAINT, CREAM, 'wheel')
+put(cyl(0.30, 0.16, (0.02, 0, 0), 'X', 20), TRIM, '#2b3335', 'wheel')                              # the drum behind the spokes
+put(cyl(0.34, 0.02, (-0.14, 0, 0), 'X', 20), TRIM, '#1b2021', 'wheel')
+put(lathe([(0.14, 0.115), (0.185, 0.105), (0.215, 0.07), (0.23, 0)], 14, closed=False), STEEL, CHROME, 'wheel')   # hub cap
+bolts(ring((0.142, 0, 0), 0.145, 8, 'X'), (1, 0, 0), r=0.017, h=0.022, hexc=CHROME, part='wheel')
+
+# ---- out: occlusion is cast with a stand-in tyre in each arch, so the arches are dark; the wheel is cast against itself
+standins = [cyl(WR, TW, (sx * TRACK, wy, WR), 'X', 20) for sx in (1, -1) for wy in (WY, -WY)]
+meta = {"id": "mule", "track": TRACK,
+        "plating": [1.155, 1.26, 0.40, [[0.22, 1.25]]],            # the workshop's flank plates: x, height of their middle, their height at full, [station, length]
+        "guard": [2.135, -0.60, 1.50, 0.33],                       # the rear-window guard: height of its middle, station, width, height
+        "tips": [0.78, -2.54],                                     # the turbo's exhaust tips: height, station
+        "beacon": [-BEACON[0], BEACON[2], BEACON[1]]}
+export(args["out"], meta, {'body': {'ao': ['body'], 'extra': standins}, 'wheel': {'ao': ['wheel'], 'reach': 0.5}})

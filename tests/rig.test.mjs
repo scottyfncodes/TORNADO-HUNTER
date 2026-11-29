@@ -5,6 +5,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from '../vendor/three.module.min.js';
 import { rig } from './driving.lib.mjs';
+import { Rig } from '../src/rig.js';
 
 const yaw = (m) => { const f = new THREE.Vector3(0, 0, 1).applyQuaternion(m.quaternion); return Math.atan2(f.x, f.z); };
 for (const h of [0, 0.8, -1.4, 2.6]) {
@@ -18,4 +19,60 @@ for (const h of [0, 0.8, -1.4, 2.6]) {
 test('steering turns the drawn truck', () => {
   const { r, w } = rig(); const y0 = yaw(r.model); for (let i = 0; i < 60; i++) r.update(1 / 60, { steer: 1, throttle: 1 }, w, 0, 0);
   assert.ok(Math.abs(yaw(r.model) - y0) > 0.3, `the model turned ${(yaw(r.model) - y0).toFixed(2)} rad in a second of full lock`);
+});
+
+// 2.31: the modelled vehicles (art-direction/models/STANDARDS.md). Every model file is read the way the game reads it, held
+// to its budget, and built into a rig at workshop level 0 and 5: the turret, the muzzle the game fires from and the axles are
+// where 2.30 had them, so handling, aim and the camera cannot have moved.
+import fs from 'node:fs';
+import { MODELS, readModel } from '../src/rig.js';
+import { RIGS } from '../src/config.js';
+
+const file = (id) => JSON.parse(fs.readFileSync(new URL(`../assets/models/${id}.json`, import.meta.url)));
+const tris = (j, keys) => keys.reduce((n, k) => n + (j.parts[k] ? j.parts[k].i.length / 3 : 0), 0);
+const scene = { add() {}, remove() {} }, flat = { heightAt: () => 0, normalAt: (x, z, o) => o.set(0, 1, 0), surfaceAt: () => 2 };
+const build = (id, lvl = 0) => { const r = new Rig(scene, RIGS.find((d) => d.id === id), null, { hull: 1, boost: 1, recharge: 1, glow: null, ups: { winch: lvl, cable: lvl, plating: lvl, turbo: lvl } }); r.place(0, 0, 0, flat); r.model.updateMatrixWorld(true); return r; };
+const count = (r) => { let n = 0; r.model.traverse((o) => { if (o.isMesh) n += o.geometry.attributes.position.count / 3; }); return n; };
+const BODY = ['paint', 'trim', 'steel', 'glass', 'lamp'], WHEEL = ['wheel_trim', 'wheel_steel', 'wheel_paint'];
+
+test('every model file is format 2, whole, and inside its budget', () => {
+  for (const id of ['mule', 'bulldog', 'turret']) {
+    const j = file(id); assert.equal(j.v, 2, `${id}: format ${j.v}`); assert.equal(j.meta.id, id);
+    for (const [k, d] of Object.entries(j.parts)) {
+      const n = d.c.length; assert.ok(n > 0 && d.p.length === n * 3 && d.n.length === n * 3 && d.a.length === n && d.i.length % 3 === 0, `${id}.${k}: its arrays do not agree`);
+      assert.ok(d.i.every((v) => v >= 0 && v < n) && d.c.every((c) => c >= 0 && c < j.pal.length) && d.a.every((a) => a >= 0 && a <= 100), `${id}.${k}: an index, a colour or an occlusion value is out of range`);
+    }
+    const g = readModel(j); for (const k of Object.keys(j.parts)) assert.equal(g[k].attributes.position.count, j.parts[k].i.length, `${id}.${k} expanded`);
+  }
+  for (const id of ['mule', 'bulldog']) {
+    const j = file(id); for (const k of [...BODY, 'wheel_trim', 'wheel_steel']) assert.ok(j.parts[k], `${id} has no ${k}`);
+    assert.ok(tris(j, BODY) <= 15000, `${id}: the body is ${tris(j, BODY)} triangles (15,000 at most)`); assert.ok(tris(j, WHEEL) <= 3000, `${id}: a wheel is ${tris(j, WHEEL)} triangles (3,000 at most)`);
+    assert.ok(j.meta.track > 0.9 && j.meta.plating.length === 4 && j.meta.guard.length === 4 && j.meta.tips.length === 2, `${id}: meta does not say where things bolt on`);
+    const t = file('turret'); assert.ok(tris(t, ['turret_paint', 'turret_trim', 'turret_steel', 'cable_steel', `gun_${id}_paint`, `gun_${id}_trim`, `gun_${id}_steel`]) <= 6000, `the turret with the ${id}'s gun is over 6,000 triangles`);
+    assert.ok(t.parts[`gun_${id}_steel`], `the turret has no gun for the ${id}`);
+  }
+  assert.throws(() => readModel({ p: [], n: [], c: [] }), /format 2/, 'a format 1 file is refused (the rig is then block-built)');
+});
+
+test('a modelled rig keeps the turret, the muzzle and the axles where they were', () => {
+  for (const id of ['mule', 'bulldog']) {
+    for (const k of Object.keys(MODELS)) delete MODELS[k];
+    // where 2.30 had them (the Mule as modelled then, the Bulldog as block-built): the ring, and the muzzle 0.85 above it, at the rig's 1.2 scale
+    const bt = new THREE.Vector3(...{ mule: [0, 0.98 + 0.55, -4.8 * 0.3], bulldog: [0, 1.12 + 1.35, -5.4 * 0.36] }[id]), bm = bt.clone().add(new THREE.Vector3(0, 0.85, 0)).multiplyScalar(1.2), bw = build(id).model.userData.wheels.map((w) => w.position.clone());
+    for (const m of [id, 'turret']) MODELS[m] = readModel(file(m));
+    for (const lvl of [0, 5]) {
+      const r = build(id, lvl), w = r.model.userData.wheels;
+      assert.ok(r.muzzle(new THREE.Vector3()).distanceTo(bm) < 1e-6, `${id}: the muzzle moved`); assert.ok(r.model.userData.turret.position.distanceTo(bt) < 1e-6, `${id}: the turret moved`);
+      assert.equal(w.length, 4); w.forEach((q, i) => { assert.ok(Math.abs(q.position.y - bw[i].y) < 1e-6 && Math.abs(q.position.z - bw[i].z) < 1e-6, `${id}: an axle moved`); assert.ok(Math.abs(Math.abs(q.position.x) - MODELS[id].meta.track) < 1e-6 && Math.sign(q.position.x) === Math.sign(bw[i].x), `${id}: a wheel is not on its track`); });
+      assert.ok(w.filter((q) => q.userData.side < 0).length === 2 && w.filter((q) => q.userData.front).length === 2, `${id}: one pair of wheels is turned about, one pair steers`);
+      assert.ok(count(r) < 42000, `${id} at level ${lvl}: ${count(r)} triangles drawn`);
+    }
+    // Winch winds more cable on the drum; Plating and Turbo bolt more on (the upgrades still show)
+    assert.ok(count(build(id, 5)) > count(build(id, 0)) + 100, `${id}: level 5 draws nothing more than level 0`);
+    const r0 = build(id, 0), r5 = build(id, 5), drum = (r) => { const g = r.model.userData.turret.children[2].geometry, n = MODELS.turret.cable_steel.attributes.position.count, p = g.attributes.position, d = MODELS.turret.meta.drum; let m = 0; for (let i = p.count - n; i < p.count; i++) m = Math.max(m, Math.hypot(p.getY(i) - d[1], p.getZ(i) - d[2])); return m; };
+    assert.ok(drum(r5) > drum(r0) + 0.05 && drum(r5) <= MODELS.turret.meta.wrapMax + 1e-6, `${id}: the drum holds ${drum(r0).toFixed(3)} at level 0 and ${drum(r5).toFixed(3)} at level 5`);
+    // a spin of the wheels rolls both sides the same way
+    r0.wheelSpin = 0.5; r0.sync(flat, 0); const top = r0.model.userData.wheels.map((q) => new THREE.Vector3(0, 1, 0).applyQuaternion(q.quaternion).z); assert.ok(top.every((z) => z > 0.4), `${id}: the wheels do not all roll forward (${top.map((z) => z.toFixed(2))})`);
+  }
+  for (const k of Object.keys(MODELS)) delete MODELS[k];
 });

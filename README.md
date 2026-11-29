@@ -39,13 +39,14 @@ Then open `http://localhost:8000`. Any static host works.
 Tests (Node 22, no dependencies; the browser test uses Playwright with Chromium):
 
 ```
-node --test tests/*.test.mjs   # the tether, the handling, saves (a real v1 save), grades, the Daily Storm and the score
+node --test tests/*.test.mjs   # the tether, the handling, the model files, saves (a real v1 save), grades, the Daily Storm and the score
 node tests/e2e.mjs             # the finale on every storm; seat reasons; skipping cinematics; turret fairness; the Daily Storm; a v1 save loaded cold
 node tests/firstminute.mjs     # the first 60 s of every storm, every beat timed, every callout checked (AUDIT=1 for the timeline)
 node tests/layout.mjs          # 44 px targets, 12 px text, no overlaps at 667x375, 844x390, 390x844 (SHOTS=dir to save them)
 node tests/audio.mjs           # the music: rendered offline for a whole fight and measured, then followed through a played one (OUT=dir saves WAVs)
 node tests/perf.mjs            # the low-detail tier holds its frame rate through both set pieces
 node tests/driving.probe.mjs   # what the handling numbers mean: corners, drifts, the cost of a tree
+node tests/modelshots.mjs      # the vehicles, looked at: a walk-round of each rig and the chase camera at phone size (OUT=dir; it checks nothing, the pictures are the result)
 node tests/fullfight.mjs       # whole fights by the test aimer at three skills: what the grade sees (GRADE is calibrated from it)
 ```
 
@@ -69,7 +70,9 @@ node tests/fullfight.mjs       # whole fights by the test aimer at three skills:
 | `src/music.js` | The band: plays the score on the audio clock |
 | `src/tornado.js` | The funnel, its bands and debris (shaders) |
 | `src/world.js` | Terrain, the baked ground texture, towns, farms and props |
-| `src/rig.js` | The vehicle and its arcade handling |
+| `src/rig.js` | The vehicle and its arcade handling; it loads the modelled vehicles and bolts the workshop's parts on to them |
+| `art-direction/models/` | The modelled vehicles: `STANDARDS.md` (the modelling and material standard), `common.py` (the shared kit), and a Blender script each for the Mule, the Bulldog and the turret |
+| `assets/models/` | What those scripts export (`mule.json`, `bulldog.json`, `turret.json`), and the terrain |
 | `src/convoy.js` | The crew's vehicles: Winch's harpoon truck, Doc's science bus, Sparks' rocket truck, and the seats on them |
 | `src/main.js` | Boot, camera, state machine, frame loop |
 | `ui/styles.css` | The interface |
