@@ -37,17 +37,20 @@ export function wheelParts(wr, wide, low) {
 }
 
 // 2.30, 2.31: modelled vehicles. A body built in Blender (art-direction/models/<id>.py; the standard is STANDARDS.md beside
-// them) replaces the block-built one, and one turret (turret.py) is carried by every modelled rig. A model is written per material
+// them) replaces the block-built one, and one turret (turret.py) is carried by every rig. A model is written per material
 // class (paint, trim, steel, glass, lamp), indexed and in integers, with the occlusion baked at every corner; it also says
 // where things bolt on to it (meta: the wheels' track, the workshop's plating, the beacon). Handling, the camera, the muzzle
 // the game fires from and every upgrade are as they were. A rig whose file is missing is block-built.
 export const MODELS = {};
 const AO_FLOOR = 0.34; // a corner that sees no sky keeps this much of its colour (linear)
 function toGeo(d, pal) {
-  const n = d.i.length, P = new Float32Array(n * 3), N = new Float32Array(n * 3), C = new Float32Array(n * 3);
-  for (let k = 0; k < n; k++) { const v = d.i[k], c = pal[d.c[v]], a = AO_FLOOR + (1 - AO_FLOOR) * d.a[v] / 100;
-    P[k * 3] = d.p[v * 3] / 1000; P[k * 3 + 1] = d.p[v * 3 + 1] / 1000; P[k * 3 + 2] = d.p[v * 3 + 2] / 1000;
-    N[k * 3] = d.n[v * 3] / 100; N[k * 3 + 1] = d.n[v * 3 + 1] / 100; N[k * 3 + 2] = d.n[v * 3 + 2] / 100;
+  // the file has no normals: corners share a vertex only where they shared one, so the area-weighted mean over each vertex is the smoothing the model was given
+  const p = d.p, I = d.i, n = I.length, vn = new Float32Array(p.length), P = new Float32Array(n * 3), N = new Float32Array(n * 3), C = new Float32Array(n * 3);
+  for (let t = 0; t < n; t += 3) { const a = I[t] * 3, b = I[t + 1] * 3, c = I[t + 2] * 3, ux = p[b] - p[a], uy = p[b + 1] - p[a + 1], uz = p[b + 2] - p[a + 2], vx = p[c] - p[a], vy = p[c + 1] - p[a + 1], vz = p[c + 2] - p[a + 2], nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
+    for (const k of [a, b, c]) { vn[k] += nx; vn[k + 1] += ny; vn[k + 2] += nz; } }
+  for (let k = 0; k < n; k++) { const v = I[k], c = pal[d.c[v]], a = AO_FLOOR + (1 - AO_FLOOR) * d.a[v] / 100, l = Math.hypot(vn[v * 3], vn[v * 3 + 1], vn[v * 3 + 2]) || (vn[v * 3 + 1] = 1); // (a vertex met only by slivers with no area: it points up)
+    P[k * 3] = p[v * 3] / 1000; P[k * 3 + 1] = p[v * 3 + 1] / 1000; P[k * 3 + 2] = p[v * 3 + 2] / 1000;
+    N[k * 3] = vn[v * 3] / l; N[k * 3 + 1] = vn[v * 3 + 1] / l; N[k * 3 + 2] = vn[v * 3 + 2] / l;
     C[k * 3] = c.r * a; C[k * 3 + 1] = c.g * a; C[k * 3 + 2] = c.b * a; }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.BufferAttribute(N, 3)); g.setAttribute('color', new THREE.BufferAttribute(C, 3));
   return g;
@@ -59,11 +62,11 @@ export function readModel(j) {
   for (const [k, v] of Object.entries(j.parts)) m[k] = toGeo(v, pal);
   return m;
 }
-const MODEL_REV = '2.31'; // in the address, so a browser holding last week's file (assets are cached for a day) asks for this one: change it whenever a model is re-exported
-export async function loadModels(ids = ['mule', 'bulldog', 'turret']) {
+const MODEL_REV = '2.32'; // in the address, so a browser holding last week's file (assets are cached for a day) asks for this one: change it whenever a model is re-exported
+export async function loadModels(ids = ['mule', 'bulldog', 'whippet', 'turret', 'harpooner', 'sciencebus', 'camper']) { // the three rigs, their turret, and the convoy (src/convoy.js)
   await Promise.all(ids.map(async (id) => { try { MODELS[id] = readModel(await (await fetch(new URL(`../assets/models/${id}.json?v=${MODEL_REV}`, import.meta.url))).json()); } catch (e) { console.warn(`model ${id}: block-built`, e); } }));
 }
-const parts = (m, keys) => keys.map((k) => m[k]).filter(Boolean).map((g) => g.clone()); // copies: merge() consumes what it is given
+export const parts = (m, keys) => keys.map((k) => m[k]).filter(Boolean).map((g) => g.clone()); // copies: merge() consumes what it is given
 
 function buildModel(def, envMap, glowTex, low, ups = {}) {
   const g = new THREE.Group(), L = def.len, W = def.wid, id = def.id, P = [], K = [], M = [], Gl = [], lit = [], B = def.body, BE = lite(def.body), T = def.trim, TE = lite(def.trim, 0.18);
@@ -73,7 +76,7 @@ function buildModel(def, envMap, glowTex, low, ups = {}) {
   if (!MD) K.push(bev(W * 0.8, 0.26, L * 0.96, INK, 0, base - 0.22, 0, 0.04)); // frame rails
   const plate = (y, z) => { P.push(bev(0.44, 0.2, 0.025, CREAM, 0, y, z, 0.01, '#fffaf0')); K.push(bev(0.34, 0.06, 0.006, INK, 0, y, z - 0.014, 0.002)); };
   const flaps = (zr, x) => { for (const sx of [1, -1]) K.push(bev(0.36, 0.42, 0.035, INK, sx * x, base - 0.18, zr, 0.012)); };
-  if (MD) { if (id === 'bulldog') { cabTop = base + 1.66; barZ = -L * 0.02; bedZ = -L * 0.36; turretY = base + 1.35; } } // the modelled body (its cradle, light bar, lamps, glass and all) is added below; the turret, the lights' glow and the muzzle are where they were
+  if (MD) { if (id === 'bulldog') { cabTop = base + 1.66; barZ = -L * 0.02; bedZ = -L * 0.36; turretY = base + 1.35; } else if (id === 'whippet') { cabTop = base + 1.56; barZ = -L * 0.1; bedZ = -L * 0.26; turretY = base + 0.42; } } // the modelled body (its cradle, light bar, lamps, glass and all) is added below; the turret, the lights' glow and the muzzle are where they were
   else if (id === 'mule') {
     P.push(bev(W, 0.62, L, B, 0, base + 0.25, 0, 0.07, BE), bev(W + 0.03, 0.15, L * 0.985, T, 0, base + 0.3, 0, 0.03, TE), bev(W + 0.03, 0.07, L * 0.985, '#8a3415', 0, base + 0.1, 0, 0.02));
     P.push(bev(W * 0.95, 0.12, L * 0.3, B, 0, base + 0.6, L * 0.33, 0.04, BE), bev(W * 0.42, 0.06, L * 0.24, B, 0, base + 0.68, L * 0.33, 0.025, BE)); // hood and its power bulge
@@ -164,7 +167,8 @@ function buildModel(def, envMap, glowTex, low, ups = {}) {
   // on a slewing ring, its winch between the A-frames, and this rig's own gun on the trunnion. More cable is wound on the drum
   // with each Winch level (2.23): the wraps are their own part, and grow about the drum's axle
   const turret = new THREE.Group(); turret.position.set(0, turretY, bedZ);
-  if (TM && MD) { // (a block-built rig keeps the block-built turret until it is modelled: it has no seat for this one, and was not built round its sweep)
+  if (TM && MD) {
+    if (A.turret) { turret.position.y += A.turret.lift; turret.scale.setScalar(A.turret.scale); } // a small rig carries it smaller, and higher (the Whippet: on a tower over its cage). The muzzle the game fires from does not move // (a block-built rig keeps the block-built turret until it is modelled: it has no seat for this one, and was not built round its sweep)
     const lvl = Math.min(5, ups.winch | 0), tm = TM.meta, cable = parts(TM, ['cable_steel']);
     for (const c of cable) { const p = c.attributes.position, k = (tm.wrap + (tm.wrapMax - tm.wrap) * lvl / 5) / tm.wrap; for (let i = 0; i < p.count; i++) { p.setY(i, tm.drum[1] + (p.getY(i) - tm.drum[1]) * k); p.setZ(i, tm.drum[2] + (p.getZ(i) - tm.drum[2]) * k); } }
     for (const [keys, m, extra] of [[['turret_paint', `gun_${id}_paint`], paint, []], [['turret_trim', `gun_${id}_trim`], matt, []], [['turret_steel', `gun_${id}_steel`], steel, cable]]) { const q = [...parts(TM, keys), ...extra]; if (q.length) turret.add(new THREE.Mesh(merge(q), m)); }

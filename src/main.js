@@ -280,7 +280,7 @@ async function boot() {
   fetch('assets/brand/palette.json').then((r) => r.json()).then((p) => { const st = document.documentElement.style; for (const [k, v] of Object.entries({ bg: p.background, surface: p.surface, primary: p.primary, accent: p.accent, text: p.text, signal: p.signal, wheat: p.wheat })) if (v) st.setProperty('--' + k, v); }).catch(() => {});
   const fill = $('load-fill'), prog = (v) => { fill.style.transform = `scaleX(${v})`; };
   G.sky = new Sky(scene, camera, !!G.low); G.sky.low = !!G.low; G.world = new World(scene, G.sky); G.fx = new Fx(scene, camera, G.world, G.sky.uniforms, !!G.low);
-  await Promise.all([G.sky.load(), loadModels()]); prog(0.2); // (2.30, 2.31: the modelled vehicles and their turret, src/rig.js)
+  await Promise.all([G.sky.load(), loadModels()]); prog(0.2); // (2.30 to 2.32: the modelled vehicles, their turret and the convoy, src/rig.js)
   await G.world.load((v) => prog(0.2 + v * 0.6));
   await G.fx.load(); prog(0.95);
   G.crops = G.low ? null : new Crops(scene, G.world, G.sky.uniforms, false); // the near field stands up (src/crops.js); not on the low tier, which keeps its frame rate

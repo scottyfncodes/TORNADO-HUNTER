@@ -79,9 +79,7 @@ C(put(kit.torus('sight', 0.035, 0.007, (-0.07, -0.34, TZ + 0.285), 'Y', major=10
 C(put(tube([(-0.07, 0.30, TZ + 0.19), (-0.07, 0.30, TZ + 0.285)], 0.008, 5), STEEL, GUN, P))
 # the harpoon in the muzzle: a shaft, a four-bladed barbed head in signal pink, the slip ring its line runs on
 C(put(cyl(0.03, 0.72, (0, 1.54, TZ), 'Y', 8), STEEL, STEELC, P))
-HEAD_PTS = [(0, 2.16), (0.105, 1.87), (0.19, 1.70), (0.07, 1.80), (0.032, 1.80), (0.032, 1.74), (-0.032, 1.74), (-0.032, 1.80), (-0.07, 1.80), (-0.19, 1.70), (-0.105, 1.87)]
-for a in (0, math.pi / 2):
-    C(put(turn(prism(HEAD_PTS, 0.034, 'Z', (0, 0, TZ), bevel=0.008), (0, a, 0), (0, 0, TZ)), PAINT, SIGNAL, P))
+for o in broadhead(1.74, 1.0, TZ, P): C(o)
 C(put(kit.torus('slip', 0.042, 0.012, (0, 1.40, TZ), 'Y', major=10, minor=5), STEEL, GUN, P))
 FAIR = (0, 0.40, TZ - 0.34)                                                                             # the fairlead: a roller in a fork under the saddle's nose
 C(put(cyl(0.035, 0.09, FAIR, 'X', 10), STEEL, STEELC, P))
@@ -90,7 +88,7 @@ C(put(tube([(0, 1.40, TZ - 0.05), (0, 1.25, TZ - 0.17), (0, 0.85, TZ - 0.33), (0
 STRUT_TOP = (0.14, 0.50, TZ - 0.15)                                                                     # where the elevating strut takes hold of the saddle
 C(put(box((0.06, 0.08, 0.06), (0.125, 0.50, TZ - 0.15), bevel=0.008), PAINT, HOUSING_D, P))
 
-# ---- the rig's gun on the near-side trunnion (one per modelled rig; the game draws the one that rig mounts)
+# ---- the rig's gun on the near-side trunnion (one per rig; the game draws the one that rig mounts)
 def arm(part):  # the bracket off the trunnion end
     C(put(box((0.10, 0.10, 0.07), (0.345, 0, TZ), bevel=0.01), STEEL, GUN, part))
 GX = 0.40
@@ -111,6 +109,13 @@ C(put(cyl(0.068, 0.26, (GX, -0.02, TZ + 0.02), 'Y', 12, bevel=0.01), STEEL, GUN,
 C(put(cyl(0.04, 0.16, (GX, -0.06, TZ + 0.12), 'Y', 10, bevel=0.006), TRIM, INK, 'gun_bulldog'))
 C(put(box((0.13, 0.30, 0.20), (GX + 0.16, -0.04, TZ - 0.10), bevel=0.014), PAINT, '#5c6b47', 'gun_bulldog'))
 C(put(tube([(GX + 0.16, -0.04, TZ + 0.0), (GX + 0.16, -0.04, TZ + 0.09), (GX + 0.06, -0.04, TZ + 0.10)], 0.034, 4, bend=0.05), STEEL, STEELC, 'gun_bulldog'))
+arm('gun_whippet')  # a long-barrelled autocannon, longer than the launcher beside it: receiver, a chromed recoil sleeve, the barrel, a slotted brake, a box magazine
+C(put(box((0.09, 0.50, 0.13), (GX, -0.05, TZ + 0.02), bevel=0.012), STEEL, GUN, 'gun_whippet'))
+C(put(cyl(0.044, 0.30, (GX, 0.35, TZ + 0.02), 'Y', 10), STEEL, CHROME, 'gun_whippet'))
+C(put(cyl(0.026, 1.02, (GX, 1.01, TZ + 0.02), 'Y', 8), STEEL, '#4a5456', 'gun_whippet'))
+C(put(box((0.075, 0.13, 0.065), (GX, 1.56, TZ + 0.02), bevel=0.008), STEEL, GUN, 'gun_whippet'))
+C(put(box((0.075, 0.17, 0.15), (GX, -0.06, TZ + 0.16), bevel=0.01), PAINT, '#5c6b47', 'gun_whippet'))
+
 # ---- tip the cradle to its elevation, then fit what joins the two halves: the strut, and the line down to the drum
 R = Matrix.Translation((0, 0, TZ)) @ Matrix.Rotation(ELEV, 4, 'X') @ Matrix.Translation((0, 0, -TZ))
 for o in cradle: o.data.transform(R); o.data.update()
@@ -121,5 +126,5 @@ fair = R @ Vector(FAIR)
 put(tube([fair + Vector((0, 0.0, -0.036)), Vector((0, DRUM[1] + 0.10, DRUM[2] + WRAP - 0.03))], 0.011, 5), STEEL, CABLE, P)
 
 G = {P: {'ao': [P, 'cable']}, 'cable': {'ao': [P, 'cable']}}
-for g in ('gun_mule', 'gun_bulldog'): G[g] = {'ao': [P, g]}
+for g in ('gun_mule', 'gun_bulldog', 'gun_whippet'): G[g] = {'ao': [P, g]}
 export(args["out"], {"id": "turret", "drum": [-DRUM[0], DRUM[2], DRUM[1]], "wrap": WRAP, "wrapMax": 0.255, "elev": round(ELEV, 4)}, G)

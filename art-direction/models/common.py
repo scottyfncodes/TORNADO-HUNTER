@@ -134,14 +134,15 @@ def ring(c, r, n, axis='X', phase=0.0):
     return out
 
 # ---- the wheel: a tyre with a real section and a block tread, built on the axle (axis x, outer face toward +x)
-def tyre(R, W, rim_r, lugs=20, lug_h=0.028, part='wheel', chunky=False):
+def tyre(R, W, rim_r, lugs=20, lug_h=0.028, part='wheel', chunky=False, lite=False):
     """Carcass: bead, bulged sidewall, shoulder, crown. Tread: staggered centre blocks and shoulder blocks that wrap onto the
-    sidewall, so the silhouette is knobbly without being a paddle wheel. chunky: fewer, deeper, wider-spaced (mud terrain)."""
-    h = W / 2; c = R - lug_h
+    sidewall, so the silhouette is knobbly without being a paddle wheel. chunky: fewer, deeper, wider-spaced (mud terrain).
+    lite: for a vehicle seen from 20 m and never closer (the convoy): a coarser carcass, no sidewall band. Returns the objects."""
+    h = W / 2; c = R - lug_h; segs = 16 if lite else 28
     prof = [(-h * 0.80, rim_r - 0.012), (-h * 0.92, rim_r + 0.03), (-h * 1.0, rim_r + (c - rim_r) * 0.45), (-h * 0.97, c - 0.06), (-h * 0.82, c - 0.008), (0, c),
             (h * 0.82, c - 0.008), (h * 0.97, c - 0.06), (h * 1.0, rim_r + (c - rim_r) * 0.45), (h * 0.92, rim_r + 0.03), (h * 0.80, rim_r - 0.012)]
-    parts = [put(lathe(prof, 28, closed=False, name='carcass'), TRIM, RUBBER, part)]
-    for sx in (1, -1):  # a raised band on the sidewall, where the lettering would be
+    parts = [put(lathe(prof[1:-1] if lite else prof, segs, closed=False, name='carcass'), TRIM, RUBBER, part)]
+    for sx in (() if lite else (1, -1)):  # a raised band on the sidewall, where the lettering would be
         parts.append(put(lathe([(sx * h * 1.0, rim_r + (c - rim_r) * 0.30), (sx * (h + 0.008), rim_r + (c - rim_r) * 0.36), (sx * (h + 0.008), rim_r + (c - rim_r) * 0.60), (sx * h * 1.0, rim_r + (c - rim_r) * 0.66)], 28, closed=False, name='band'), TRIM, TREAD, part))
     gap = 0.42 if chunky else 0.3; arc = T / lugs * R * (1 - gap)
     for i in range(lugs):
@@ -151,6 +152,23 @@ def tyre(R, W, rim_r, lugs=20, lug_h=0.028, part='wheel', chunky=False):
             b = box((h * 0.62, arc, lug_h * 2), (sx * h * 0.36, 0, R - lug_h), rot=(0, 0, sx * (0.22 if chunky else 0.12)), name='lug'); turn(b, (a + off, 0, 0)); parts.append(put(b, TRIM, TREAD, part))
             s = box((h * 0.36, arc * 0.8, lug_h * 2.4), (sx * h * 0.86, 0, R - lug_h * 1.9), rot=(0, -sx * 0.62, 0), name='shoulder'); turn(s, (a + off + T / lugs * 0.5, 0, 0)); parts.append(put(s, TRIM, TREAD, part))
     return parts
+
+def stamp(objs, loc, flip=False, part='body', rot=None):
+    """Copies of a built part (a wheel, say) set down somewhere else: turned about z if `flip` (the other side of the vehicle),
+    or by Euler `rot` (a spare lying on a rack)."""
+    from mathutils import Euler
+    out = []; M = Matrix.Translation(loc) @ (Euler(rot, 'XYZ').to_matrix().to_4x4() if rot else Matrix.Rotation(math.pi, 4, 'Z') if flip else Matrix())
+    for o in objs:
+        c = o.copy(); c.data = o.data.copy(); bpy.context.scene.collection.objects.link(c); c.data.transform(M); c["part"] = part; out.append(c)
+    return out
+def scrap(objs):
+    for o in objs: bpy.data.objects.remove(o)
+
+# ---- the harpoon's head: four barbed blades in signal pink. One shape on every launcher, at whatever size
+def broadhead(y0, s=1.0, z=0.0, part='body'):
+    """Its socket at (0, y0, z), pointing along +y; `s` times the size of the turret's. Returns the two blades."""
+    pts = [(0, 0.42), (0.105, 0.13), (0.19, -0.04), (0.07, 0.06), (0.032, 0.06), (0.032, 0), (-0.032, 0), (-0.032, 0.06), (-0.07, 0.06), (-0.19, -0.04), (-0.105, 0.13)]
+    return [put(turn(prism([(x * s, y0 + y * s) for x, y in pts], 0.034 * s, 'Z', (0, 0, z), bevel=0.008 * s), (0, a, 0), (0, 0, z)), PAINT, SIGNAL, part) for a in (0, math.pi / 2)]
 
 # ---- baked occlusion: how much of the sky each corner can see, cast against the model itself
 _DIRS = []
@@ -185,7 +203,9 @@ def occlusion(objs, occluders, reach=0.9):
     return out
 
 # ---- export: assets/models/<id>.json, format 2
-# {"v": 2, "meta": {...}, "pal": ["#rrggbb", ...], "parts": {"<part>_<class>": {"p": mm, "n": x100, "c": palette index, "a": occlusion x100, "i": triangles}}}
+# {"v": 2, "meta": {...}, "pal": ["#rrggbb", ...], "parts": {"<part>_<class>": {"p": mm, "c": palette index, "a": occlusion x100, "i": triangles}}}
+# Normals are not written: two corners share a vertex in the file only where they shared a normal here, so the game gets the
+# same smoothing back by averaging over each vertex (src/rig.js readModel), and the file is a third smaller for it.
 # Indexed and in integers: a third of format 1's bytes per triangle. The game expands it (src/rig.js readModel).
 def export(path, meta, groups, smooth=35):
     """groups: {part: {'ao': occluder part names or None for no bake}}. Every object tagged with put() is written under
@@ -203,20 +223,21 @@ def export(path, meta, groups, smooth=35):
         occ = [o for o in objs if o["part"] in g.get('ao', [part])] + list(g.get('extra', []))
         ao = occlusion([o for o in mine if o["cls"] not in (GLASS, LAMP)], occ, g.get('reach', 0.9)) if g.get('ao', True) is not None else {}
         for o in mine:
-            key = o["cls"] if part == 'body' else f'{part}_{o["cls"]}'; D = parts.setdefault(key, {"p": [], "n": [], "c": [], "a": [], "i": [], "_k": {}})
+            key = o["cls"] if part == 'body' else f'{part}_{o["cls"]}'; D = parts.setdefault(key, {"p": [], "c": [], "a": [], "i": [], "_k": {}})
             if o["hex"] not in pal: pal.append(o["hex"])
             ci = pal.index(o["hex"]); me = o.evaluated_get(dg).to_mesh(); me.calc_loop_triangles(); mw = o.matrix_world; rot = mw.to_3x3()
             for t in me.loop_triangles:
                 for li, vi in zip(t.loops, t.vertices):
-                    v = mw @ me.vertices[vi].co; n = (rot @ me.loops[li].normal).normalized(); a = round(ao.get((o.name, li), 1.0) * 100)
+                    v = mw @ me.vertices[vi].co; n = (rot @ me.loops[li].normal).normalized(); a = round(ao.get((o.name, li), 1.0) * 20) * 5   # (occlusion in steps of 5: nobody can see finer, and the file packs a sixth smaller)
                     k = (round(-v.x * 1000), round(v.z * 1000), round(v.y * 1000), round(-n.x * 100), round(n.z * 100), round(n.y * 100), ci, a)
                     idx = D["_k"].get(k)
                     if idx is None:
-                        idx = D["_k"][k] = len(D["c"]); D["p"] += k[0:3]; D["n"] += k[3:6]; D["c"].append(ci); D["a"].append(a)
+                        idx = D["_k"][k] = len(D["c"]); D["p"] += k[0:3]; D["c"].append(ci); D["a"].append(a)
                     D["i"].append(idx)
             heavy.append((len(me.loop_triangles), key, o.name)); o.evaluated_get(dg).to_mesh_clear()
     for k, D in parts.items(): del D["_k"]; tris[k] = len(D["i"]) // 3
     if args.get("report"): print("HEAVIEST", sorted(heavy, reverse=True)[:int(args["report"])])
     json.dump({"v": 2, "meta": meta, "pal": pal, "parts": parts}, open(path, "w"), separators=(",", ":"))
     print("TRIS", json.dumps(tris), "TOTAL", sum(tris.values()), "KB", os.path.getsize(path) // 1024)
+    for o in list(bpy.context.scene.objects): bpy.data.objects.remove(o)   # (the run reports what is left in the scene: nothing is)
     return tris

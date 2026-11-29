@@ -33,21 +33,25 @@ const tris = (j, keys) => keys.reduce((n, k) => n + (j.parts[k] ? j.parts[k].i.l
 const scene = { add() {}, remove() {} }, flat = { heightAt: () => 0, normalAt: (x, z, o) => o.set(0, 1, 0), surfaceAt: () => 2 };
 const build = (id, lvl = 0) => { const r = new Rig(scene, RIGS.find((d) => d.id === id), null, { hull: 1, boost: 1, recharge: 1, glow: null, ups: { winch: lvl, cable: lvl, plating: lvl, turbo: lvl } }); r.place(0, 0, 0, flat); r.model.updateMatrixWorld(true); return r; };
 const count = (r) => { let n = 0; r.model.traverse((o) => { if (o.isMesh) n += o.geometry.attributes.position.count / 3; }); return n; };
-const BODY = ['paint', 'trim', 'steel', 'glass', 'lamp'], WHEEL = ['wheel_trim', 'wheel_steel', 'wheel_paint'];
+const BODY = ['paint', 'trim', 'steel', 'glass', 'lamp'], WHEEL = ['wheel_trim', 'wheel_steel', 'wheel_paint'], CONVOY = ['harpooner', 'sciencebus', 'camper'];
 
 test('every model file is format 2, whole, and inside its budget', () => {
-  for (const id of ['mule', 'bulldog', 'turret']) {
+  for (const id of ['mule', 'bulldog', 'whippet', 'turret', ...CONVOY]) {
     const j = file(id); assert.equal(j.v, 2, `${id}: format ${j.v}`); assert.equal(j.meta.id, id);
     for (const [k, d] of Object.entries(j.parts)) {
-      const n = d.c.length; assert.ok(n > 0 && d.p.length === n * 3 && d.n.length === n * 3 && d.a.length === n && d.i.length % 3 === 0, `${id}.${k}: its arrays do not agree`);
+      const n = d.c.length; assert.ok(n > 0 && d.p.length === n * 3 && !d.n && d.a.length === n && d.i.length % 3 === 0, `${id}.${k}: its arrays do not agree`);
       assert.ok(d.i.every((v) => v >= 0 && v < n) && d.c.every((c) => c >= 0 && c < j.pal.length) && d.a.every((a) => a >= 0 && a <= 100), `${id}.${k}: an index, a colour or an occlusion value is out of range`);
     }
-    const g = readModel(j); for (const k of Object.keys(j.parts)) assert.equal(g[k].attributes.position.count, j.parts[k].i.length, `${id}.${k} expanded`);
+    const g = readModel(j); for (const k of Object.keys(j.parts)) { assert.equal(g[k].attributes.position.count, j.parts[k].i.length, `${id}.${k} expanded`); const N = g[k].attributes.normal.array; let bad = 0; for (let i = 0; i < N.length; i += 3) if (Math.abs(Math.hypot(N[i], N[i + 1], N[i + 2]) - 1) > 1e-3) bad++; assert.ok(bad <= N.length / 3 * 0.002, `${id}.${k}: ${bad} corners have no normal (the file carries none: they are worked out from the faces)`); }
   }
-  for (const id of ['mule', 'bulldog']) {
+  for (const id of CONVOY) { // a convoy vehicle is one part, wheels and all, and is never close: 10,000 triangles at most
+    const j = file(id); for (const k of ['paint', 'trim', 'steel', 'lamp']) assert.ok(j.parts[k], `${id} has no ${k}`); assert.ok(Object.keys(j.parts).every((k) => BODY.includes(k)), `${id}: a part the convoy does not draw (${Object.keys(j.parts)})`);
+    assert.ok(tris(j, BODY) <= 10000, `${id}: ${tris(j, BODY)} triangles (10,000 at most)`);
+  }
+  for (const id of ['mule', 'bulldog', 'whippet']) {
     const j = file(id); for (const k of [...BODY, 'wheel_trim', 'wheel_steel']) assert.ok(j.parts[k], `${id} has no ${k}`);
     assert.ok(tris(j, BODY) <= 15000, `${id}: the body is ${tris(j, BODY)} triangles (15,000 at most)`); assert.ok(tris(j, WHEEL) <= 3000, `${id}: a wheel is ${tris(j, WHEEL)} triangles (3,000 at most)`);
-    assert.ok(j.meta.track > 0.9 && j.meta.plating.length === 4 && j.meta.guard.length === 4 && j.meta.tips.length === 2, `${id}: meta does not say where things bolt on`);
+    assert.ok(j.meta.track > 0.9 && j.meta.plating.length === 4 && (id === 'whippet' || j.meta.guard.length === 4) && j.meta.tips.length === 2, `${id}: meta does not say where things bolt on`);
     const t = file('turret'); assert.ok(tris(t, ['turret_paint', 'turret_trim', 'turret_steel', 'cable_steel', `gun_${id}_paint`, `gun_${id}_trim`, `gun_${id}_steel`]) <= 6000, `the turret with the ${id}'s gun is over 6,000 triangles`);
     assert.ok(t.parts[`gun_${id}_steel`], `the turret has no gun for the ${id}`);
   }
@@ -55,14 +59,15 @@ test('every model file is format 2, whole, and inside its budget', () => {
 });
 
 test('a modelled rig keeps the turret, the muzzle and the axles where they were', () => {
-  for (const id of ['mule', 'bulldog']) {
+  for (const id of ['mule', 'bulldog', 'whippet']) {
     for (const k of Object.keys(MODELS)) delete MODELS[k];
-    // where 2.30 had them (the Mule as modelled then, the Bulldog as block-built): the ring, and the muzzle 0.85 above it, at the rig's 1.2 scale
-    const bt = new THREE.Vector3(...{ mule: [0, 0.98 + 0.55, -4.8 * 0.3], bulldog: [0, 1.12 + 1.35, -5.4 * 0.36] }[id]), bm = bt.clone().add(new THREE.Vector3(0, 0.85, 0)).multiplyScalar(1.2), bw = build(id).model.userData.wheels.map((w) => w.position.clone());
+    // where 2.30 had them (the Mule as modelled then, the Bulldog and the Whippet as block-built): the ring, and the muzzle 0.85 above it, at the rig's 1.2 scale
+    const bt = new THREE.Vector3(...{ mule: [0, 0.98 + 0.55, -4.8 * 0.3], bulldog: [0, 1.12 + 1.35, -5.4 * 0.36], whippet: [0, 0.98 + 0.42, -4.2 * 0.26] }[id]), bm = bt.clone().add(new THREE.Vector3(0, 0.85, 0)).multiplyScalar(1.2), bw = build(id).model.userData.wheels.map((w) => w.position.clone());
     for (const m of [id, 'turret']) MODELS[m] = readModel(file(m));
     for (const lvl of [0, 5]) {
       const r = build(id, lvl), w = r.model.userData.wheels;
-      assert.ok(r.muzzle(new THREE.Vector3()).distanceTo(bm) < 1e-6, `${id}: the muzzle moved`); assert.ok(r.model.userData.turret.position.distanceTo(bt) < 1e-6, `${id}: the turret moved`);
+      const lift = (MODELS[id].meta.turret || {}).lift || 0, tp = r.model.userData.turret.position; // (the Whippet carries its turret on a tower: drawn higher and smaller, about the same axis)
+      assert.ok(r.muzzle(new THREE.Vector3()).distanceTo(bm) < 1e-6, `${id}: the muzzle moved`); assert.ok(Math.abs(tp.x - bt.x) < 1e-6 && Math.abs(tp.z - bt.z) < 1e-6 && Math.abs(tp.y - bt.y - lift) < 1e-6, `${id}: the turret moved`);
       assert.equal(w.length, 4); w.forEach((q, i) => { assert.ok(Math.abs(q.position.y - bw[i].y) < 1e-6 && Math.abs(q.position.z - bw[i].z) < 1e-6, `${id}: an axle moved`); assert.ok(Math.abs(Math.abs(q.position.x) - MODELS[id].meta.track) < 1e-6 && Math.sign(q.position.x) === Math.sign(bw[i].x), `${id}: a wheel is not on its track`); });
       assert.ok(w.filter((q) => q.userData.side < 0).length === 2 && w.filter((q) => q.userData.front).length === 2, `${id}: one pair of wheels is turned about, one pair steers`);
       assert.ok(count(r) < 42000, `${id} at level ${lvl}: ${count(r)} triangles drawn`);
@@ -74,5 +79,23 @@ test('a modelled rig keeps the turret, the muzzle and the axles where they were'
     // a spin of the wheels rolls both sides the same way
     r0.wheelSpin = 0.5; r0.sync(flat, 0); const top = r0.model.userData.wheels.map((q) => new THREE.Vector3(0, 1, 0).applyQuaternion(q.quaternion).z); assert.ok(top.every((z) => z > 0.4), `${id}: the wheels do not all roll forward (${top.map((z) => z.toFixed(2))})`);
   }
+  for (const k of Object.keys(MODELS)) delete MODELS[k];
+});
+
+// 2.32: the convoy, modelled. Where you sit on each vehicle and where its weapon leaves from are the game's, not the model's:
+// they are what they were. A modelled vehicle is five meshes at most; one whose file is missing is block-built.
+import { Convoy } from '../src/convoy.js';
+test('the convoy is modelled, and its seats and muzzles are where they were', () => {
+  for (const k of Object.keys(MODELS)) delete MODELS[k];
+  const meshes = (c) => c.units.map((u) => { let n = 0, t = 0; u.g.traverse((o) => { if (o.isMesh && o.geometry.attributes.color) { n++; t += o.geometry.attributes.position.count / 3; } }); return [n, t]; });
+  const world = { heightAt: () => 0, near() {}, launch() {} }, blocks = new Convoy(scene, world, null, null, false), bm = meshes(blocks);
+  for (const id of CONVOY) MODELS[id] = readModel(file(id));
+  const c = new Convoy(scene, world, null, null, false), mm = meshes(c), seats = { harpoon: [0, 3.5, -1.2], dorothy: [0, 4.4, 1.7], rocket: [0, 4.75, -1.2] };
+  assert.deepEqual(c.units.map((u) => u.role), ['harpoon', 'dorothy', 'rocket']);
+  c.units.forEach((u, i) => {
+    assert.deepEqual(u.eye, seats[u.role], `${u.role}: the seat moved`); u.x = 30; u.z = -12; u.heading = 0.7; const b = blocks.units[i]; b.x = 30; b.z = -12; b.heading = 0.7;
+    assert.ok(c.muzzle(u, new THREE.Vector3()).distanceTo(blocks.muzzle(b, new THREE.Vector3())) < 1e-9, `${u.role}: the muzzle moved`);
+    assert.ok(mm[i][0] <= 5 && mm[i][1] <= 10000 && mm[i][1] > bm[i][1], `${u.role}: ${mm[i][0]} meshes, ${mm[i][1]} triangles (block-built: ${bm[i][0]} meshes, ${bm[i][1]} triangles)`);
+  });
   for (const k of Object.keys(MODELS)) delete MODELS[k];
 });
