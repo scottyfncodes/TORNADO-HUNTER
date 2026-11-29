@@ -131,7 +131,7 @@ function bank(res) {
 }
 
 // ---- camera: behind the rig, turned toward the storm so both stay in frame ----
-const camState = { init: false, dir: new THREE.Vector3(0, 0, 1), pos: new THREE.Vector3(), look: new THREE.Vector3(), dist: FEEL.camDistance, height: FEEL.camHeight };
+const camState = { init: false, dir: new THREE.Vector3(0, 0, 1), pos: new THREE.Vector3(), look: new THREE.Vector3(), dist: FEEL.camDistance, height: FEEL.camHeight, air: 0 };
 const _d = new THREE.Vector3(), _p = new THREE.Vector3(), _l = new THREE.Vector3();
 function missionCamera(dt, m) {
   const r = m.rig, s = m.storm, hx = Math.sin(r.heading), hz = Math.cos(r.heading), sp = r.speedFrac;
@@ -147,7 +147,8 @@ function missionCamera(dt, m) {
   camState.dir.lerp(_d, Math.min(1, dt * (won ? 0.6 : 4))).normalize();
   // speed pulls the camera in low and stretches the lens; boost stretches it further
   const boost = r.boostT > 0 ? 1 : 0;
-  const wantD = FEEL.camDistance - sp * 2.2 + (hooked ? 9 : 0) + (won ? 12 : 0) + (port ? 7 : 0), wantH = FEEL.camHeight - sp * 1.3 + (hooked ? 3 : 0) + (port ? 3 : 0);
+  camState.air += ((r.jump && r.air > 0 ? 1 : 0) - camState.air) * Math.min(1, dt * (r.air > 0 ? 5 : 3)); // 2.29: off a ramp the camera lifts and the footage tilts
+  const wantD = FEEL.camDistance - sp * 2.2 + (hooked ? 9 : 0) + (won ? 12 : 0) + (port ? 7 : 0), wantH = FEEL.camHeight - sp * 1.3 + (hooked ? 3 : 0) + (port ? 3 : 0) + camState.air * 3.5;
   camState.dist += (wantD - camState.dist) * Math.min(1, dt * 2.5); camState.height += (wantH - camState.height) * Math.min(1, dt * 2.5);
   _p.set(r.x - camState.dir.x * camState.dist, r.y + camState.height, r.z - camState.dir.z * camState.dist);
   const gy = G.world.heightAt(_p.x, _p.z) + 1.6; if (_p.y < gy) _p.y = gy;
@@ -158,7 +159,7 @@ function missionCamera(dt, m) {
   camera.position.copy(camState.pos);
   // road rumble at speed plus whatever just exploded (off in calm mode)
   const sh = G.fx.shakeAmt * 0.035 + (G.fx.calm ? 0 : Math.max(0, sp - 0.7) * 0.05 + boost * 0.05); if (sh > 0) { camera.position.x += (Math.random() - 0.5) * sh; camera.position.y += (Math.random() - 0.5) * sh; camera.position.z += (Math.random() - 0.5) * sh; }
-  camera.lookAt(camState.look); camera.updateMatrixWorld();
+  camera.lookAt(camState.look); if (camState.air > 0.01 && !G.fx.calm) camera.rotateZ(camState.air * 0.09 * (r.lean < 0 ? -1 : 1)); camera.updateMatrixWorld();
   G.fovKick = Math.max(0, G.fovKick - dt * 16); const fov = Math.min(112, G.baseFov + G.fovKick + Math.min(1.1, sp) * FEEL.camFovSpeed + boost * 7);
   if (Math.abs(fov - camera.fov) > 0.05) { camera.fov += (fov - camera.fov) * Math.min(1, dt * 7); camera.updateProjectionMatrix(); }
 }

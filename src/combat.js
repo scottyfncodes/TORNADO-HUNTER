@@ -266,7 +266,7 @@ export class Mission {
   rocketHit(pt) {
     const G = this.G; G.fx.explode(pt.x, pt.y, pt.z, 28); G.audio.boom(1); G.fx.shake(FEEL.shakeRocket * 1.6); this.storm.hit = 1;
     if (this.result || this.phase !== 'kill') return;
-    this.stats.direct++; this.ripBand();
+    this.stats.direct++; G.hud.burst('kill', 'DIRECT HIT!', this.storm.bandsLeft <= 1 ? 'IT IS COMING APART' : ''); this.ripBand();
   }
   actionState() {
     const ph = this.phase, d = this.dist;

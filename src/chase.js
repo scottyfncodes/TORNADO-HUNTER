@@ -131,8 +131,8 @@ export class Chase {
     }
     if (this.airMax > 0) { // it has just landed
       const sp = Math.hypot(r.vx, r.vz), slip = sp > 4 ? Math.abs(wrap(Math.atan2(r.vx, r.vz) - r.heading)) * 180 / Math.PI : 0, big = this.airMax > FEEL.airBurst;
-      if (big && slip <= FEEL.cleanLanding) { this.cleans++; r.addBoost(FEEL.cleanBoost); m.earn(4); m.call('CLEAN LANDING', 'good', 0.8, 1); G.fx.ringAt(r.x, r.y + 0.4, r.z, 14, '#f3ecd8', 0.4); }
-      else if (big) { r.vx *= FEEL.rough; r.vz *= FEEL.rough; r.speed *= FEEL.rough; r.stun = Math.max(r.stun, 0.25); m.call('ROUGH LANDING', 'warn', 0.8, 1); }
+      if (big && slip <= FEEL.cleanLanding) { this.cleans++; r.addBoost(FEEL.cleanBoost); m.earn(4); G.hud.burst('landing', 'CLEAN!', '+BOOST  +4 DATA'); G.fx.ringAt(r.x, r.y + 0.4, r.z, 16, '#cdb27a', 0.5); }
+      else if (big) { r.vx *= FEEL.rough; r.vz *= FEEL.rough; r.speed *= FEEL.rough; r.stun = Math.max(r.stun, 0.25); m.call('ROUGH LANDING', 'warn', 0.8, 1); G.fx.ringAt(r.x, r.y + 0.4, r.z, 10, '#cdb27a', 0.35); }
       if (big) { G.fx.shake(7); G.fx.puff(r.x, r.y + 0.5, r.z, 18, '#cdb27a', 1.0, 2); }
       this.airMax = 0; this.burstAir = false; r.jump = false;
     }
