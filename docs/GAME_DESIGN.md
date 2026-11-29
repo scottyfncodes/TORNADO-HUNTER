@@ -679,6 +679,18 @@ src/main.js      boot, the three cameras (chase, gun, cinematic) and the swing b
 
 **Budgets and the bench (2.34).** `BUDGET` in `src/config.js`: 250 draw calls and 450k triangles in a typical frame (320 and 600k at a peak), and 15k triangles of cattle in view. They are provisional, set from the audit's measurements, not from phones. `tests/perf.mjs` holds the full tier to them in the five `?bench` scenes, with the governor held at full detail so the scene is what is measured. Measured on the same frozen frames and cameras, 2.33 against 2.34 (full tier, software renderer; counts, not speed): draw calls 249/232/235/272/198 to 206/192/194/225/187 (open, town, farm, storm's edge, gun), triangles a mean of 297k to 267k, cattle in view from 27k–51k triangles to 6k–9k, and the visible dust 34 draws to 1; the pictures differ by under half a percent of pixels. `?bench` (`src/bench.js`) plays the same five scenes for real on any device with the governor working, for 2.5 s to settle and 8 s measured, then shows the median and 5th-percentile frame rate, the worst frame, calls, triangles and where the governor settled, with a Copy button (README: testing a real phone). The `?perf` plate gained the detail and the clarity floor, and on tall screens moved to the bottom-left corner in play: at 375x667 it had sat on the callouts and the gun's buttons.
 
+**First real-device baseline (2.34, recorded 2026-11-29).** `?bench` on an iPhone in Safari, portrait, 402x666 CSS px (the browser's bars showing) at a native 3x; Safari reports the GPU only as "Apple GPU". The game shipped as 2.34, nothing changed for the run.
+
+| Scene | fps median | 5th pct | worst ms | calls | triangles | scale | detail |
+|---|---|---|---|---|---|---|---|
+| Open country | 59 | 59 | 27 | 151 | 229k | 2.00 | 1.00 |
+| Into Hadley | 59 | 56 | 31 | 148 | 244k | 2.00 | 1.00 |
+| Past a farm | 59 | 56 | 32 | 150 | 225k | 2.00 | 1.00 |
+| Agnes's edge | 59 | 56 | 29 | 153 | 229k | 2.00 | 1.00 |
+| On the gun | 59 | 56 | 29 | 120 | 195k | 2.00 | 1.00 |
+
+What it says, and what it does not. The frame rate is at the display's pace (60 Hz; Safari paces animation at 60 by default, even on a 120 Hz screen), so it shows the phone kept up, not how much it had to spare: the counts under budget are unused budget, not measured GPU headroom. The worst frames (27 to 32 ms) are single late frames, one refresh missed; the governor acts on the mean of three quarters of a second, which never went past 24 ms, so it gave nothing up, and at 60 Hz with nothing given up it has nothing to probe back. The scale of 2.00 is not a reduction: the game has never drawn more than 2 pixels per CSS pixel (`quality.max = min(devicePixelRatio, 2)`, there since the first build), so a 3x phone renders 804x1332 of its 1206x1998 (4/9 of its pixels) at full quality. The clarity floor is three quarters of that cap, not of the native ratio: 1.5 on a 3x phone as on a 2x one, half the native linear resolution; the absolute minimum under it, for a phone that cannot hold 33 fps, stays 0.45. The counts agree with the software renderer's at the same size (402x666: 124 to 179 calls, 189k to 227k triangles), so the tests' counts predict the phone's; portrait sees less of the world than landscape, where the tests count a mean of about 200 calls and 264k triangles. The provisional budgets (250 calls, 450k triangles) stay. Still to measure: the same phone in landscape, and sustained play (a full fight and more, for heat).
+
 ## 11. Roadmap
 
 | Phase | Goal |
@@ -686,6 +698,8 @@ src/main.js      boot, the three cameras (chase, gun, cinematic) and the swing b
 | **Now** | People play it on real iPhones and answer the questions below |
 | **Feel pass** | Tune aim sensitivity and assist, wreckage rate, rocket count and the hail from that play; haptics; recorded audio where synthesis falls short |
 | **Carried into the feel pass** (from the 2.32 checks in play) | Doc's bus is a near-black silhouette at Old Midnight's foot, when you drive it there (it was in 2.31 too: the scene's light, not the model). Winch's truck stands a little less clear of wheat fields than the block-built one did (faded yellow on tan). Neither stops play; both are about the light and the colour of the world round them |
+| **Measure next** (from the first iPhone baseline, above) | The same phone in landscape; sustained play, ten minutes or more, for thermal throttling; a slower phone (an older or Android one) to find where the governor starts to work. `?bench` reports where the governor ends each scene, not the least it reached on the way: worth adding, with a longer run. |
+| **`?perf` on small screens** (next implementation pass) | It is clear of the HUD at every size tested (375x667 up, portrait and landscape), but it still covers part of the picture: eight rows in the bottom-left corner in portrait, and a block of sky beside the storm at the top right on a short landscape screen. A compact form for small screens. |
 | **Second technology** | COLD FRONT and CORKSCREW as swaps for the DOROTHY slot |
 | **Set pieces** | Built: the grain elevator (2.9), the power lines (2.10). Next: a bridge, with the river valley |
 | **The wingman** | The crew vehicles fight on their own between their phases: a second gunner, covering fire |

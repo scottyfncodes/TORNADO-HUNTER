@@ -44,7 +44,7 @@ Then open `http://localhost:8000`. Any static host works.
 2. Open `https://tornado-hunter.vercel.app/?bench` and put the phone down. It plays five fixed scenes (open country, a town, a farm, a storm's edge, the gun) for about ten seconds each; nothing is saved.
 3. When the results sheet appears, tap **Copy results** and paste them somewhere (a note, a message). Each line gives the median frame rate, the 5th percentile, the worst frame, the draw calls and triangles, and where the governor settled (scale, detail, picture height). The heading line names the phone's screen and GPU.
 4. Run it twice and keep both; then play one fight with `?perf` and note how it feels against what the readout says (a hitch you feel is the `ms max` cell).
-5. Do it portrait and landscape on each phone. What to look for: a median under 50 fps, a scale under the clarity floor (amber), or detail held below 1.00 in the open-country scene. The budgets the tests hold the game to (250 draw calls and 450k triangles in a typical frame, a clarity floor of 0.75 of the phone's resolution) are provisional until these numbers come in.
+5. Do it portrait and landscape on each phone. What to look for: a median under 50 fps, a scale under the clarity floor (amber), or detail held below 1.00 in the open-country scene. The budgets the tests hold the game to (250 draw calls and 450k triangles in a typical frame, a clarity floor of 0.75 of the phone's resolution) are provisional until these numbers come in. The first baseline, an iPhone in portrait, is in `docs/GAME_DESIGN.md` (10. Technical notes).
 
 Tests (Node 22, no dependencies; the browser test uses Playwright with Chromium):
 
