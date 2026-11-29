@@ -236,8 +236,9 @@ function attractCamera(dt, t) {
 
 // ---- frame ----
 let last = performance.now(), simT = 0;
+const PERF = new URLSearchParams(location.search).has('perf'); let perf = null; // 2.33: ?perf, a readout for measuring a real device (src/perf.js); without it the module is never loaded
 function frame(now) {
-  requestAnimationFrame(frame);
+  requestAnimationFrame(frame); if (perf) perf.begin();
   const raw = Math.min(0.1, (now - last) / 1000); last = now; govern(raw);
   const dtBase = Math.min(0.05, raw), fx = G.fx, m = G.mission;
   input.tick(now / 1000);
@@ -272,6 +273,7 @@ function frame(now) {
   G.world.cull(camera, quality.detail); G.crops && G.crops.update(camera, m && !m.result ? m.rig : null, storm, G.fx.tele); if (m) { const r = m.rig, hx = Math.sin(r.heading), hz = Math.cos(r.heading); G.sky.uniforms.uHead.value.set(r.x + hx * 1.5, r.z + hz * 1.5, hx, hz); G.sky.uniforms.uHeadK.value = G.sky.uniforms.uNight.value * (r.dead ? 0.2 : 1); } else G.sky.uniforms.uHeadK.value = 0; // the headlights at night (2.26)
   G.sky.update(dtBase, simT, stormLevel, storm, prox, m && !m.result ? m.rig : null); G.sky.capture(renderer, dtBase);
   if (G.film) { G.film.calm = fx.calm; G.film.render(scene, camera, simT); } else renderer.render(scene, camera); // 2.29: through the film grade (src/film.js)
+  if (perf) perf.end(now);
 }
 
 async function boot() {
@@ -294,6 +296,7 @@ async function boot() {
   window.addEventListener('pointerdown', () => audio.unlock(), { once: false, passive: true });
   document.addEventListener('visibilitychange', () => { if (document.hidden && G.state === 'playing' && !G.paused && !G.mission.result) G.setPaused(true); else if (!G.paused) audio.suspend(document.hidden); }); // nothing plays to a hidden tab: a fight pauses, a menu goes quiet
   try { await document.fonts.ready; } catch { /* fonts are a nicety */ }
+  if (PERF) perf = await import('./perf.js').then((P) => P.perfOverlay(renderer, quality, G)).catch((e) => { console.warn('perf overlay', e); return null; });
   prog(1); $('loading').hidden = true;
   last = performance.now(); requestAnimationFrame(frame);
   if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});

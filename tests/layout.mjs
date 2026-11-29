@@ -2,6 +2,8 @@
 // At 667x375, 844x390 and 390x844, on a touch screen, every screen and HUD state this build adds or changes:
 //   every button at least 44 px each way, no text under 12 px, nothing off the screen, and the HUD's plates, coach line,
 //   callout and pad never overlap. SHOTS=<folder> saves a screenshot of each (2x JPEG, for people to look at). STATES=a,b picks the states.
+// Then (2.33) the in-play states again with ?perf: the readout is clear of the HUD at every size and has numbers in it; and
+// without ?perf it is not in the page at all and the renderer counts as it always did.
 import { createRequire } from 'node:module';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
@@ -116,18 +118,26 @@ function audit() {
     const [a, A] = boxes[i], [b, B] = boxes[j], x = Math.min(A.right, B.right) - Math.max(A.left, B.left), y = Math.min(A.bottom, B.bottom) - Math.max(A.top, B.top);
     if (x > 1 && y > 1) out.overlap.push(`${a} / ${b} (${Math.round(x)}x${Math.round(y)})`);
   }
+  // ?perf (2.33): the readout is clear of every plate, button and line of the HUD, the sights and the title's own REC
+  const P = document.getElementById('perf');
+  if (P) { const A = P.getBoundingClientRect(); out.perf = { n: [...P.querySelectorAll('b')].map((b) => parseFloat(b.textContent.replace(/[^0-9.]/g, ''))) };
+    for (const id of [...ids, 'btn-od', 'hud-rec', 'hud-right', 'gauge', 'grab', 'reticle']) { const e = document.getElementById(id) || document.querySelector('.' + id); if (!e || !shown(e) || document.getElementById('hud').hidden) continue; const B = e.getBoundingClientRect(), x = Math.min(A.right, B.right) - Math.max(A.left, B.left), y = Math.min(A.bottom, B.bottom) - Math.max(A.top, B.top); if (x > 1 && y > 1) out.overlap.push(`perf / ${id} (${Math.round(x)}x${Math.round(y)})`); }
+    for (const e of document.querySelectorAll('.rec-title, #title:not([hidden]) .title-block, .screen:not([hidden]) button')) { if (!shown(e)) continue; const B = e.getBoundingClientRect(), x = Math.min(A.right, B.right) - Math.max(A.left, B.left), y = Math.min(A.bottom, B.bottom) - Math.max(A.top, B.top); if (x > 1 && y > 1) out.overlap.push(`perf / ${e.id || e.className} (${Math.round(x)}x${Math.round(y)})`); }
+    if (A.left < -0.5 || A.top < -0.5 || A.right > W + 0.5 || A.bottom > H + 0.5) out.off.push(`perf at ${Math.round(A.left)},${Math.round(A.top)}`); }
   // the title: its block never runs into the credit at the bottom
   const tb = document.querySelector('#title:not([hidden]) .title-block'), by = document.querySelector('#title:not([hidden]) .haveanapp-byline span');
   if (tb && by) { const A = tb.getBoundingClientRect(), B = by.getBoundingClientRect(); if (A.bottom > B.top + 1 && A.left < B.right && B.left < A.right) out.overlap.push(`title block / byline (${Math.round(A.bottom - B.top)} px)`); }
   return out;
 }
 
-export async function run(states = Object.keys(STATES), shots = SHOTS) {
+export async function run(states = Object.keys(STATES), shots = SHOTS, query = '') {
   const browser = await chromium.launch();
   for (const [w, h] of SIZES) {
     const page = await browser.newPage({ viewport: { width: w, height: h }, deviceScaleFactor: shots ? 2 : 1, hasTouch: true, isMobile: true });
     const errors = []; page.on('pageerror', (e) => errors.push(String(e)));
-    await page.goto(URL); await page.waitForFunction(() => window.__G && window.__G.ui && document.getElementById('loading').hidden, null, { timeout: 60000 });
+    await page.goto(URL + query); await page.waitForFunction(() => window.__G && window.__G.ui && document.getElementById('loading').hidden, null, { timeout: 60000 });
+    const off = await page.evaluate(() => ({ el: !!document.getElementById('perf'), reset: window.__G.renderer.info.autoReset }));
+    if (query) ok(off.el && !off.reset, `${w}x${h}: ?perf did not put the readout up`); else ok(!off.el && off.reset, `${w}x${h}: the perf readout is in the page without ?perf`);
     for (const name of states) {
       await page.evaluate(`(${STATES[name].toString().replace('FINISH_FN', FINISH)})()`);
       if (['drive', 'gun', 'elevator', 'lines', 'threat', 'closing'].includes(name)) await page.touchscreen.tap(Math.round(w * 0.2), Math.round(h * 0.62)); // a thumb on the glass: the game knows it is on a phone
@@ -137,8 +147,9 @@ export async function run(states = Object.keys(STATES), shots = SHOTS) {
       ok(!A.tiny.length, `${tag}: text under 12 px: ${A.tiny.join(', ')}`);
       ok(!A.off.length, `${tag}: off the screen: ${A.off.join(', ')}`);
       ok(!A.overlap.length, `${tag}: HUD overlaps: ${A.overlap.join(', ')}`);
+      if (query) { await page.waitForTimeout(900); const n = (await page.evaluate(audit)).perf.n; ok(n.length === 6 && n[0] > 0 && n[1] > 0 && n[3] > 0 && n[4] > 0 && n[5] > 0, `${tag}: the perf readout has no numbers (${n})`); }
       console.log(`${tag.padEnd(22)} ${A.small.length + A.tiny.length + A.off.length + A.overlap.length ? 'issues' : 'clean'}`);
-      if (shots) { fs.mkdirSync(shots, { recursive: true }); await page.screenshot({ path: path.join(shots, `${name}-${w}x${h}.jpg`), type: 'jpeg', quality: 80 }); }
+      if (shots) { fs.mkdirSync(shots, { recursive: true }); await page.screenshot({ path: path.join(shots, `${name}${query ? '-perf' : ''}-${w}x${h}.jpg`), type: 'jpeg', quality: 80 }); }
       await page.evaluate(() => { const G = window.__G; G.fx.stopT = 0; G.fast = 1; });
     }
     ok(errors.length === 0, `${w}x${h}: page errors: ${errors.join(' | ')}`);
@@ -148,7 +159,9 @@ export async function run(states = Object.keys(STATES), shots = SHOTS) {
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  try { await new Promise((r) => setTimeout(r, 600)); await run((process.env.STATES || '').split(',').filter(Boolean).length ? process.env.STATES.split(',') : undefined); }
+  try { await new Promise((r) => setTimeout(r, 600)); const only = (process.env.STATES || '').split(',').filter(Boolean);
+    await run(only.length ? only : undefined);
+    const inPlay = ['title', 'pause', 'drive', 'gun', 'threat', 'closing', 'skip'].filter((s) => !only.length || only.includes(s)); if (inPlay.length) { console.log('\nwith ?perf'); await run(inPlay, SHOTS, '?perf'); } }
   finally { server.kill(); }
   console.log(`\n${checks - fails.length}/${checks} checks passed`);
   process.exit(fails.length ? 1 : 0);
