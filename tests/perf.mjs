@@ -5,7 +5,7 @@
 // And (2.32) with the rig and all three convoy vehicles in the frame at once: no more than 15% either, inside a triangle and draw-call budget.
 // Then (2.34) the full tier, which every real device gets: in the five scenes of src/bench.js, at full distant detail, what each
 // frame asks of the GPU (draw calls and triangles, which do not depend on the hardware) is held to src/config.js BUDGET; the cattle
-// in view to theirs; and a fight's worth of dust is one draw. Its frame rate is not checked here: this machine draws in software.
+// in view to theirs; and a fight's worth of dust is one draw. (2.38) The translucent layers over the storm's base, to theirs. Its frame rate is not checked here: this machine draws in software.
 import { createRequire } from 'node:module';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
@@ -62,6 +62,10 @@ try {
     const out = {};
     for (const sc of SCENES) { await setScene(G, sc); const m = G.mission; while (m.time < 1.6) await frame(); const t0 = performance.now(); let last = G.perf.last; while (G.perf.last === last && performance.now() - t0 < 20000) await frame(); last = G.perf.last; while (G.perf.last === last && performance.now() - t0 < 40000) await frame();
       out[sc.id] = { calls: Math.round(G.perf.last.calls), tris: Math.round(G.perf.last.tris), cows: cows(), ...trees() }; }
+    // (2.38) the translucent layers over the storm's base, in the storm scene held still (src/overdraw.js)
+    const OD = await import('/src/overdraw.js'); await setScene(G, SCENES.find((s) => s.id === 'storm')); { const m = G.mission; while (m.time < 3) await frame(); G.paused = true; await frame(); await frame();
+      const reg = OD.stormRegions(G.renderer, G.camera, m.storm), r = OD.measure(G.renderer, G.scene, G.camera, G, { base: reg.base }, { parts: false }); G.paused = false;
+      var layers = r.all.base ? { base: +r.all.base.shaded.toFixed(2), p95: r.all.base.p95, screen: +r.all.screen.shaded.toFixed(2) } : null; }
     // a fight's worth of dust: every puff the pool holds, and still one draw
     for (let i = 0; i < 160; i++) G.fx.puff(G.mission.rig.x + i % 9, G.mission.rig.y + 1, G.mission.rig.z + i / 9, 4); await frame(); await frame();
     let sprites = 0; G.scene.traverse((o) => { if (o.isSprite && o.visible && o.material.map === G.fx.dustTex && o.material.color.getHexString() === 'cdb27a') sprites++; });
@@ -75,7 +79,7 @@ try {
     const ringOk = () => [...w.nearSet].every(hidden) && w.props.filter((p) => w.nearT[p.type] && p.state === 0 && !w.nearSet.has(p)).every((p) => !hidden(p));
     const thrown = [...w.nearSet][0], ring = { before: ringOk(), size: w.nearSet.size };
     if (thrown) { w.launch(thrown, 0, 6, 0); w.update(0.016, null); /* as in play: the flight moves it in the same update */ w.cull(G.camera, 1); ring.left = !w.nearSet.has(thrown) && !hidden(thrown); w.reset(); w.cull(G.camera, 1); ring.after = ringOk(); }
-    G.toHQ(); return { out, dust, ground, ring, BUDGET };
+    G.toHQ(); return { out, dust, ground, ring, layers, BUDGET };
   });
   const B = F.BUDGET, scenes = Object.entries(F.out), mean = (k) => scenes.reduce((a, [, v]) => a + v[k], 0) / scenes.length;
   for (const [id, v] of scenes) console.log(`full tier, ${id.padEnd(6)} ${String(v.calls).padStart(4)} calls, ${String(v.tris).padStart(7)} triangles, cattle ${v.cows}, trees ${v.trees} (${v.ring} near)`);
@@ -85,9 +89,11 @@ try {
   if (!scenes.some(([, v]) => v.ring > 0)) fails.push('no tree was drawn whole near the camera (World.nearTrees)');
   if (!F.ring.size || !F.ring.before || !F.ring.left || !F.ring.after) fails.push(`the near trees and their chunks disagree (${JSON.stringify(F.ring)})`);
   if (mean('calls') > B.calls.typical) fails.push(`a mean of ${Math.round(mean('calls'))} draw calls (${B.calls.typical} at most)`); if (mean('tris') > B.tris.typical) fails.push(`a mean of ${Math.round(mean('tris'))} triangles (${B.tris.typical} at most)`);
+  if (!F.layers) fails.push('the storm\'s base was not in view to count its translucent layers');
+  else if (F.layers.base > B.layers.stormBase || F.layers.p95 > B.layers.stormBaseP95) fails.push(`${F.layers.base} translucent layers over the storm's base, p95 ${F.layers.p95} (${B.layers.stormBase} and ${B.layers.stormBaseP95} at most)`);
   if (F.dust.sprites || F.dust.instances < 100) fails.push(`dust is not one draw (${F.dust.instances} instances, ${F.dust.sprites} sprites)`);
   if (F.ground.size !== 512 || !F.ground.shared || F.ground.glError || glWarn.length) fails.push(`the ground's detail did not reach the GPU (${JSON.stringify(F.ground)}; ${glWarn.join(' | ')})`);
-  console.log(fails.length ? 'FAIL: ' + fails.join('; ') : `the full tier is inside its budget: a mean of ${Math.round(mean('calls'))} draw calls and ${Math.round(mean('tris') / 1000)}k triangles (provisional: ${B.calls.typical} and ${B.tris.typical / 1000}k), and the ground's detail is on the GPU; a fight's dust is one draw (${F.dust.instances} puffs)`);
+  console.log(fails.length ? 'FAIL: ' + fails.join('; ') : `the full tier is inside its budget: a mean of ${Math.round(mean('calls'))} draw calls and ${Math.round(mean('tris') / 1000)}k triangles (provisional: ${B.calls.typical} and ${B.tris.typical / 1000}k), and the ground's detail is on the GPU; a fight's dust is one draw (${F.dust.instances} puffs); ${F.layers.base} translucent layers over the storm's base, p95 ${F.layers.p95} (at most ${B.layers.stormBase} and ${B.layers.stormBaseP95})`);
   failed = failed || fails.length > 0;
   await browser.close();
 } finally { server.kill(); }
