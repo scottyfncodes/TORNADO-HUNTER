@@ -83,7 +83,7 @@ export function frameStats(ms) {
 // frame i shows in the interval that ends at frame i + 1 (its own rAF timestamp is taken before it runs), so a slow interval is
 // laid to the frame before it. For each event: how many slow intervals followed it, against how often it happens at all; a
 // cause shows as a share of slow frames far above its share of all frames. cpu: the game's own work on the frame, so a slow
-// interval with little CPU behind it was waiting on the GPU (or the compositor)
+// interval with little CPU behind it points to the GPU or the compositor: evidence to follow up, not proof of either
 export function attribute(frames) {
   const st = frameStats(frames.map((f) => f.ms)), lim = st.p50 * 1.2, out = { slow: 0, cpuAll: 0, cpuSlow: 0, events: {} }; let n = 0;
   for (let i = 1; i < frames.length; i++) {
