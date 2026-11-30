@@ -298,6 +298,7 @@ async function boot() {
   if (PERF || BENCH) perf = G.perf = await import('./perf.js').then((P) => P.perfOverlay(renderer, quality, G)).catch((e) => { console.warn('perf overlay', e); return null; });
   prog(1); $('loading').hidden = true;
   last = performance.now(); requestAnimationFrame(frame);
+  setTimeout(() => G.world.finishGround(), 250); // 2.35: the ground's close detail, made while the title is up (src/world.js)
   if (BENCH && perf) import('./bench.js').then((B) => B.runBench(G, quality)).catch((e) => console.warn('bench', e)); // 2.34: ?bench, the fixed scenes for measuring a device
   if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 }

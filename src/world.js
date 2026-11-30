@@ -3,6 +3,7 @@ import * as THREE from '../vendor/three.module.min.js';
 import { WORLD, FEEL } from './config.js';
 import { box, cyl, cone, blob, octa, open, dome, prism, merge, rng, cowGeo } from './geo.js';
 import { HERO } from './props.js';
+import { detailPattern, pack, CROP_GROUND } from './ground.js';
 
 const HALF = WORLD.size / 2, N = 129, CELL = WORLD.size / (N - 1);
 const HW0 = { x: -HALF, z: -1180 }, HW1 = { x: HALF, z: 1020 };
@@ -16,6 +17,7 @@ export const TOWNS = {
 
 const hash2 = (x, y) => { let h = (x * 374761393 + y * 668265263) | 0; h = (h ^ (h >>> 13)) * 1274126177 | 0; return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
 const gridDist = (v) => { const m = (((v - WORLD.roadOffset) % WORLD.roadSpacing) + WORLD.roadSpacing) % WORLD.roadSpacing; return Math.min(m, WORLD.roadSpacing - m); };
+const smooth = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 const hwDist = (x, z) => Math.abs((x - HW0.x) * HWD.z - (z - HW0.z) * HWD.x);
 
 async function loadImageData(url) {
@@ -110,32 +112,62 @@ export class World {
     const map = new THREE.CanvasTexture(canvas); map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 4; map.flipY = false;
     const u = this.env.uniforms;
     const shared = { uNoise: u.uNoise, uTint: u.uTint, uFog: u.uFog, uFogNear: u.uFogNear, uFogFar: u.uFogFar, uFlash: u.uFlash, uTor: u.uTor, uTorDir: u.uTorDir, uGoldHaze: u.uGoldHaze, uGoldK: u.uGoldK, uHead: u.uHead, uHeadK: u.uHeadK };
+    // 2.35: the ground up close (src/ground.js): four detail patterns in one texture, mixed by the material mask, read at two
+    // scales and angles so the repeat does not show, and faded out by 160 m. Four reads a pixel: the map, the mask, the detail
+    // twice. The patterns take a fifth of a second to make, so until the title is up the texture is a 1x1 mid-grey (no change to
+    // the ground). A texture's size is fixed once it is on the GPU, so the patterns then go in a new one that replaces it; the
+    // ground and the roads share the uniform, so swapping its value swaps both (tests/perf.mjs checks it lands)
+    const tex = (data, n) => { const t = new THREE.DataTexture(data, n, n); t.wrapS = t.wrapT = THREE.RepeatWrapping; if (n > 1) { t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.anisotropy = 4; } t.magFilter = THREE.LinearFilter; t.needsUpdate = true; return t; };
+    const detail = tex(new Uint8Array([128, 128, 128, 128]), 1), uDetail = { value: detail };
+    // (src/main.js calls this once the title is up: one pattern at a time, a few frames apart, so no frame is held long)
+    this.finishGround = () => { if (this.detailData) return; const out = this.detailData = new Uint8Array(512 * 512 * 4); let i = 0;
+      const next = () => { pack(out, i, detailPattern(i, 512)); if (++i < 4) return setTimeout(next, 30); const old = uDetail.value; uDetail.value = this.detail = tex(out, 512); old.dispose(); }; next(); };
+    const mat = new THREE.DataTexture(this.matMask, 512, 512); mat.generateMipmaps = true; mat.minFilter = THREE.LinearMipmapLinearFilter; mat.magFilter = THREE.LinearFilter; mat.needsUpdate = true;
+    this.detail = detail;
     this.ground = new THREE.Mesh(g, new THREE.ShaderMaterial({
-      uniforms: { uMap: { value: map }, ...shared },
+      uniforms: { uMap: { value: map }, uMat: { value: mat }, uDetail, ...shared },
       vertexShader: `varying vec2 vUv; varying vec3 vW; void main(){ vUv=uv; vec4 w=modelMatrix*vec4(position,1.0); vW=w.xyz; gl_Position=projectionMatrix*viewMatrix*w; }`,
-      fragmentShader: `${HEAD} uniform sampler2D uMap; varying vec2 vUv;
-        void main(){ vec3 c=texture2D(uMap,vUv).rgb; float d=texture2D(uNoise,vW.xz*0.045).r; float d2=texture2D(uNoise,vW.xz*0.006).r; float d3=texture2D(uNoise,vW.xz*0.31).r;
-          c*=0.8+0.2*d+0.12*d2+0.16*d3; ${LIT} }`,
+      fragmentShader: `${HEAD} uniform sampler2D uMap, uMat, uDetail; varying vec2 vUv;
+        void main(){ vec3 c=texture2D(uMap,vUv).rgb;
+          vec4 m=texture2D(uMat,(vW.xz+${HALF.toFixed(1)})/${WORLD.size.toFixed(1)}); m/=max(dot(m,vec4(1.0)),1e-3);
+          vec4 t=mix(texture2D(uDetail,vW.xz*0.19),texture2D(uDetail,mat2(0.8,0.6,-0.6,0.8)*vW.xz*0.47),0.42);
+          float fade=1.0-smoothstep(25.0,160.0,distance(vW,cameraPosition)), det=dot(m,t)-0.5;
+          c*=1.0+det*1.5*fade; c+=det*fade*m.x*vec3(0.05,0.035,0.0); // the straw catches a little warmth
+          ${LIT} }`,
     }));
-    if (this.env.low) { // weak GPU: one texture read a pixel instead of four
-      this.ground.material.fragmentShader = `${HEAD} uniform sampler2D uMap; varying vec2 vUv; void main(){ vec3 c=texture2D(uMap,vUv).rgb*1.04; ${LIT} }`;
+    if (this.env.low) { // weak GPU: one texture read a pixel (the mottling is in the map since 2.35)
+      this.ground.material.fragmentShader = `${HEAD} uniform sampler2D uMap; varying vec2 vUv; void main(){ vec3 c=texture2D(uMap,vUv).rgb; ${LIT} }`;
     }
     // roads as their own draped strips: the ground texture is 1.5 m a texel, a road edge has to be sharper than that
-    const rp = [], rc = [], ri = [], col = (h) => { const k = new THREE.Color(h); return [k.r, k.g, k.b]; };
-    const strip = (x0, z0, x1, z1, half, mid, edge, lift) => {
+    // 2.35: each strip vertex also says where across the road it is (-1 to 1) and what kind of road: 0 gravel, 1 the highway,
+    // 2 a town street, 3 paint. The shader makes the crown, the wheel tracks, the loose gravel and the edge lines from them
+    const rp = [], rc = [], ri = [], rs = [], col = (h) => { const k = new THREE.Color(h); return [k.r, k.g, k.b]; };
+    const strip = (x0, z0, x1, z1, half, mid, edge, lift, kind = 0) => {
       const len = Math.hypot(x1 - x0, z1 - z0), n = Math.ceil(len / (this.env.low ? 48 : 20)), dx = (x1 - x0) / len, dz = (z1 - z0) / len, px = -dz, pz = dx, cm = col(mid), ce = col(edge), base = rp.length / 3;
-      for (let i = 0; i <= n; i++) { const t = i / n * len, cx = x0 + dx * t, cz = z0 + dz * t; for (const [o, cc] of [[-half, ce], [-half * 0.72, cm], [half * 0.72, cm], [half, ce]]) { const x = cx + px * o, z = cz + pz * o; rp.push(x, this.heightAt(x, z) + lift, z); rc.push(cc[0], cc[1], cc[2]); } }
+      for (let i = 0; i <= n; i++) { const t = i / n * len, cx = x0 + dx * t, cz = z0 + dz * t; for (const [o, cc] of [[-half, ce], [-half * 0.72, cm], [half * 0.72, cm], [half, ce]]) { const x = cx + px * o, z = cz + pz * o; rp.push(x, this.heightAt(x, z) + lift, z); rc.push(cc[0], cc[1], cc[2]); rs.push(o / half, kind); } }
       for (let i = 0; i < n; i++) for (let k = 0; k < 3; k++) { const a = base + i * 4 + k; ri.push(a, a + 4, a + 1, a + 1, a + 4, a + 5); }
     };
     for (let v = WORLD.roadOffset - WORLD.roadSpacing * 3; v < HALF; v += WORLD.roadSpacing) { strip(v, -HALF, v, HALF, WORLD.roadHalf, '#d2c29a', '#a8946a', 0.16); strip(-HALF, v, HALF, v, WORLD.roadHalf, '#d2c29a', '#a8946a', 0.17); }
-    strip(HW0.x, HW0.z, HW1.x, HW1.z, WORLD.highwayHalf, '#474d4e', '#3a3f40', 0.22);
-    for (const t of Object.values(TOWNS)) strip(t.x - 125, t.z, t.x + 125, t.z, 8, '#50575a', '#454b4d', 0.24);
-    for (let sd = 10; sd < HWL - 10; sd += 22) { const x = HW0.x + HWD.x * sd, z = HW0.z + HWD.z * sd; strip(x, z, x + HWD.x * 10, z + HWD.z * 10, 0.4, '#e8b93a', '#e8b93a', 0.3); }
-    const rgeo = new THREE.BufferGeometry(); rgeo.setAttribute('position', new THREE.Float32BufferAttribute(rp, 3)); rgeo.setAttribute('color', new THREE.Float32BufferAttribute(rc, 3)); rgeo.setIndex(ri);
+    strip(HW0.x, HW0.z, HW1.x, HW1.z, WORLD.highwayHalf, '#474d4e', '#3a3f40', 0.22, 1);
+    for (const t of Object.values(TOWNS)) strip(t.x - 125, t.z, t.x + 125, t.z, 8, '#50575a', '#454b4d', 0.24, 2);
+    for (let sd = 10; sd < HWL - 10; sd += 22) { const x = HW0.x + HWD.x * sd, z = HW0.z + HWD.z * sd; strip(x, z, x + HWD.x * 10, z + HWD.z * 10, 0.4, '#e8b93a', '#e8b93a', 0.3, 3); }
+    const rgeo = new THREE.BufferGeometry(); rgeo.setAttribute('position', new THREE.Float32BufferAttribute(rp, 3)); rgeo.setAttribute('color', new THREE.Float32BufferAttribute(rc, 3)); rgeo.setAttribute('aS', new THREE.Float32BufferAttribute(rs, 2)); rgeo.setIndex(ri);
     this.roads = new THREE.Mesh(rgeo, new THREE.ShaderMaterial({
-      uniforms: shared, vertexColors: true, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
-      vertexShader: `varying vec3 vC; varying vec3 vW; void main(){ vC=color; vec4 w=modelMatrix*vec4(position,1.0); vW=w.xyz; gl_Position=projectionMatrix*viewMatrix*w; }`,
-      fragmentShader: this.env.low ? `${HEAD} varying vec3 vC; void main(){ vec3 c=vC; ${LIT} }` : `${HEAD} varying vec3 vC; void main(){ vec3 c=vC*(0.86+0.28*texture2D(uNoise,vW.xz*0.33).r); ${LIT} }`,
+      uniforms: { ...shared, uDetail }, vertexColors: true, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
+      vertexShader: `attribute vec2 aS; varying vec3 vC; varying vec3 vW; varying vec2 vS; void main(){ vC=color; vS=aS; vec4 w=modelMatrix*vec4(position,1.0); vW=w.xyz; gl_Position=projectionMatrix*viewMatrix*w; }`,
+      fragmentShader: this.env.low ? `${HEAD} varying vec3 vC; void main(){ vec3 c=vC; ${LIT} }` : `${HEAD} uniform sampler2D uDetail; varying vec3 vC; varying vec2 vS;
+        void main(){ vec3 c=vC*(0.86+0.28*texture2D(uNoise,vW.xz*0.33).r);
+          float s=abs(vS.x), kind=floor(vS.y+0.5), near=1.0-smoothstep(25.0,170.0,distance(vW,cameraPosition)), gv=texture2D(uDetail,vW.xz*0.43).a-0.5;
+          float wander=0.035*sin((vW.x+vW.z)*0.043)+0.02*sin((vW.x-vW.z)*0.11);
+          if(kind<0.5){ // gravel: a crown, two packed wheel tracks, loose stone between and at the edges
+            float tr=smoothstep(0.13,0.2,abs(s+wander))*(1.0-smoothstep(0.42,0.5,abs(s+wander)));
+            c*=(1.0+0.07*(1.0-s*s))*mix(1.07,0.8,tr); c*=1.0+gv*mix(1.25,0.3,tr)*near;
+          } else if(kind<2.5){ // asphalt: darker where the tyres run, chips of stone in it, and on the highway its edge lines
+            float u=s/(kind<1.5?0.86:1.0), path=(1.0-smoothstep(0.05,0.11,min(abs(u-0.28),abs(u-0.72))))*step(u,1.0); // two tyre paths in each lane
+            c*=mix(1.0,0.9,path)*(1.0+gv*0.28*near);
+            if(kind<1.5) c=mix(c,vec3(0.62,0.6,0.55)*(0.9+0.2*gv),(smoothstep(0.855,0.87,s)-smoothstep(0.895,0.91,s))*0.85);
+          }
+          ${LIT} }`,
     }));
     this.roads.frustumCulled = false; this.group.add(this.roads);
     this.ground.frustumCulled = false; this.group.add(this.ground);
@@ -210,8 +242,18 @@ export class World {
   bake(m, coast) {
     const S = 1024, base = document.createElement('canvas'); base.width = base.height = S;
     const bx = base.getContext('2d'), img = bx.createImageData(S, S), d = img.data;
-    const CROPS = [[214, 174, 70, 1.0, 12], [228, 190, 92, 0.9, 10], [205, 163, 62, 1.1, 14], [196, 176, 118, 1.3, 8], [112, 150, 66, 0, 0], [146, 176, 74, 0.8, 14], [126, 88, 56, 1.2, 16], [236, 200, 104, 1.0, 9], [128, 160, 72, 0, 0], [221, 182, 80, 1.0, 12]];
+    const CROPS = [[214, 174, 70, 1.0, 12], [228, 190, 92, 0.9, 10], [205, 163, 62, 1.1, 14], [196, 176, 118, 1.3, 8], [108, 134, 70, 0, 0], [138, 156, 82, 0.8, 14], [126, 88, 56, 1.2, 16], [236, 200, 104, 1.0, 9], [120, 142, 76, 0, 0], [221, 182, 80, 1.0, 12]]; // (2.35: the three greens pulled from lime toward the graded palette: sage, olive)
+    // 2.35: what each field stands on (src/ground.js) and how tall its crop grows: a mask of four ground materials and a height, each at 6 m
+    const MAT = this.matMask = new Uint8Array(512 * 512 * 4), CH = this.cropHeight = new Uint8Array(512 * 512), towns = Object.values(TOWNS);
     const M = 257, at = (im, ix, iz, c = 0) => im.data[(iz * M + ix) * 4 + c];
+    // 2.35: the two broad layers of mottling the ground shader used to read every pixel (22 m and 170 m across) are baked in here
+    // instead, which frees those reads for the detail up close; the same function as the shader's, applied to sRGB values as the
+    // shader applied it to linear ones (a factor f in linear light is f^(1/2.2) here)
+    const nc = this.env.uniforms.uNoise.value.image, N0 = nc.width, nd = nc.getContext('2d').getImageData(0, 0, N0, N0).data;
+    const noise = (u, v) => { u = ((u % N0) + N0) % N0; v = ((v % N0) + N0) % N0; const x0 = u | 0, y0 = v | 0, x1 = (x0 + 1) % N0, y1 = (y0 + 1) % N0, tx = u - x0, ty = v - y0;
+      return ((nd[(y0 * N0 + x0) * 4] * (1 - tx) + nd[(y0 * N0 + x1) * 4] * tx) * (1 - ty) + (nd[(y1 * N0 + x0) * 4] * (1 - tx) + nd[(y1 * N0 + x1) * 4] * tx) * ty) / 255; };
+    const MG = 513, mot = new Float32Array(MG * MG); // worked out on a 6 m grid and interpolated: the layers are 22 m and 170 m across
+    for (let j = 0; j < MG; j++) for (let i = 0; i < MG; i++) { const wx = i / (MG - 1) * WORLD.size - HALF, wz = j / (MG - 1) * WORLD.size - HALF; mot[j * MG + i] = Math.pow(0.88 + 0.2 * noise(wx * 0.045 * N0, wz * 0.045 * N0) + 0.12 * noise(wx * 0.006 * N0, wz * 0.006 * N0), 1 / 2.2); }
     const H = this.heights, q = 256, CM = this.cropMap = new Uint8ClampedArray(512 * 512 * 4); // the crop map (2.20): each field's colour, and how much stands in it (src/crops.js)
     for (let py = 0; py < S; py++) {
       const wz = (py + 0.5) / S * WORLD.size - HALF, iz = Math.min(M - 1, (py / S * (M - 1)) | 0), hz = Math.min(N - 2, Math.max(1, (py / S * (N - 1)) | 0));
@@ -220,7 +262,7 @@ export class World {
         const cx = Math.floor((wx + HALF) / q), cz = Math.floor((wz + HALF) / q);
         let h = hash2(cx, cz), sub = 0;
         if (h < 0.5) { const along = hash2(cx + 91, cz + 17) < 0.5, f = along ? ((wx + HALF) / q) % 1 : ((wz + HALF) / q) % 1; sub = f < 0.5 ? 1 : 2; h = hash2(cx * 3 + sub, cz * 7 + sub * 5); }
-        const crop = CROPS[(h * CROPS.length) | 0], dir = hash2(cx + 5 + sub, cz + 9) < 0.5;
+        const ci = (h * CROPS.length) | 0, crop = CROPS[ci], dir = hash2(cx + 5 + sub, cz + 9) < 0.5;
         const row = crop[4] * Math.sin((dir ? wx : wz) * crop[3]);
         let r = crop[0] + row, g = crop[1] + row, b = crop[2] + row * 0.6;
         const ex = ((wx + HALF) % q), ez = ((wz + HALF) % q); if (ex < 4 || ez < 4) { r *= 0.72; g *= 0.78; b *= 0.72; } // field tracks
@@ -231,11 +273,23 @@ export class World {
         const cliff = at(m.cliff, ix, iz) / 255; r += (120 - r) * cliff; g += (118 - g) * cliff; b += (112 - b) * cliff;
         const beach = at(m.beach, ix, iz) / 255 * 0.5; r += (214 - r) * beach; g += (196 - g) * beach; b += (150 - b) * beach;
         const water = at(m.water, ix, iz) / 255; r += (70 - r) * water; g += (104 - g) * water; b += (110 - b) * water;
-        if (!(px & 1) && !(py & 1)) { const o = ((py >> 1) * 512 + (px >> 1)) * 4; CM[o] = r; CM[o + 1] = g; CM[o + 2] = b; CM[o + 3] = (ex < 4 || ez < 4) ? 0 : 255 * Math.max(0, (1 - water * 3) * (1 - beach * 3) * (1 - cliff * 2) * (1 - forest * 1.5) * (1 - dirt * 0.5)); } // water, sand and rock: none; trees and bare earth only thin it
+        if (!(px & 1) && !(py & 1)) { const o = ((py >> 1) * 512 + (px >> 1)) * 4, track = ex < 4 || ez < 4, [gw, ch] = CROP_GROUND[ci];
+          CM[o] = r; CM[o + 1] = g; CM[o + 2] = b; CM[o + 3] = track || !ch ? 0 : 255 * Math.max(0, (1 - water * 3) * (1 - beach * 3) * (1 - cliff * 2) * (1 - forest * 1.5) * (1 - dirt * 0.5)); // water, sand and rock: none; trees and bare earth only thin it; a ploughed field is bare (2.35)
+          CH[o >> 2] = Math.min(255, ch * (0.85 + 0.3 * hash2(cx + 31 + sub, cz + 57)) * 200); // the crop's height in this field (src/crops.js): 200 is a metre
+          // the ground under it: the field's own, then what the masks say is there instead, then tracks, roads, yards and towns
+          let w0 = track ? 0 : gw[0], w1 = track ? 0.3 : gw[1], w2 = track ? 0.7 : gw[2], w3 = track ? 0 : gw[3]; // stubble, grass, soil, gravel
+          const toward = (a, b, cc, dd, t) => { if (t <= 0) return; t = Math.min(1, t); w0 += (a - w0) * t; w1 += (b - w1) * t; w2 += (cc - w2) * t; w3 += (dd - w3) * t; };
+          toward(0, 1, 0, 0, forest * 2); toward(0, 0, 1, 0, dirt + beach * 2 + water); toward(0, 0, 0, 1, cliff);
+          toward(0, 0, 0, 1, Math.max(1 - smooth(6, 12, gridDist(wx)), 1 - smooth(6, 12, gridDist(wz)), 1 - smooth(10, 15, hwDist(wx, wz))));
+          for (const f of this.farms) { const ax = (wx - f.x) / 44, az = (wz - f.z) / 36; if (ax * ax + az * az < 1) toward(0, 0.1, 0.5, 0.4, 1); }
+          for (const t of towns) if (Math.abs(wx - t.x) < 125 && Math.abs(wz - t.z) < 75) { if (wx > t.x + 20 && wx < t.x + 70 && wz < t.z - 46) toward(0, 1, 0, 0, 1); else toward(0, 0.1, 0.2, 0.7, 1); }
+          MAT[o] = w0 * 255; MAT[o + 1] = w1 * 255; MAT[o + 2] = w2 * 255; MAT[o + 3] = w3 * 255; }
         // light: hillshade from the height grid, micro-relief from the normal map, altitude from the heightmap
         const hi = hz * N + hx, shade = 1 + ((H[hi - 1] - H[hi + 1]) * 0.75 + (H[hi - N] - H[hi + N]) * 0.25) * 0.06;
         const micro = 0.94 + at(m.normal, ix, iz, 2) / 255 * 0.08, alt = 0.93 + at(m.height16, ix, iz) / 255 * 0.12, slope = 1 - at(m.slope, ix, iz) / 255 * 0.3;
-        const l = Math.max(0.6, Math.min(1.35, shade)) * micro * alt * slope, o = (py * S + px) * 4;
+        const gx = (px + 0.5) / S * (MG - 1), gz = (py + 0.5) / S * (MG - 1), gi = Math.min(MG - 2, gx | 0), gj = Math.min(MG - 2, gz | 0), ux = gx - gi, uz = gz - gj, q0 = gj * MG + gi;
+        const mottle = (mot[q0] * (1 - ux) + mot[q0 + 1] * ux) * (1 - uz) + (mot[q0 + MG] * (1 - ux) + mot[q0 + MG + 1] * ux) * uz;
+        const l = Math.max(0.6, Math.min(1.35, shade)) * micro * alt * slope * mottle, o = (py * S + px) * 4;
         d[o] = r * l; d[o + 1] = g * l; d[o + 2] = b * l; d[o + 3] = 255;
       }
     }
@@ -254,9 +308,35 @@ export class World {
     c.setLineDash([]);
     for (const pl of coast.polylines || []) { c.strokeStyle = '#d6c496'; c.lineWidth = 4; c.beginPath(); pl.forEach((p, i) => (i ? c.lineTo(X(p[0] * WORLD.scale), X(p[1] * WORLD.scale)) : c.moveTo(X(p[0] * WORLD.scale), X(p[1] * WORLD.scale)))); c.stroke(); }
     const mapC = document.createElement('canvas'); mapC.width = mapC.height = 384; mapC.getContext('2d').drawImage(cv, 0, 0, 384, 384); this.mapCanvas = mapC;
+    this.bakeContact(c, k, X);
     return cv;
   }
+  // 2.35: everything that stands on the ground darkens it where it meets it: buildings along their footprint, trees under the
+  // crown, bales, cars, signs and fence lines in a soft ring. Baked into the ground texture, so it costs nothing to draw. (Not
+  // cattle: they are smaller than a texel.) A prop the storm takes leaves its mark behind, as a building would.
+  bakeContact(c, k, X) {
+    const fp = {}; // each kit's footprint: half its width and depth, from its model
+    const foot = (type) => fp[type] || (fp[type] = (() => { const g = this.kitGeo(type); g.computeBoundingBox(); const b = g.boundingBox; return [Math.max(0.4, (b.max.x - b.min.x) / 2), Math.max(0.4, (b.max.z - b.min.z) / 2), (b.max.x + b.min.x) / 2, (b.max.z + b.min.z) / 2]; })());
+    // [darkness at the foot, how far it reaches out (m), a round footprint's radius where the model's box is the wrong shape]
+    const STYLE = { barn: [0.42, 4.5], silo: [0.4, 2.6], house: [0.4, 3.8], tower: [0.3, 3.2], elevator: [0.45, 5], shop: [0.4, 3.6], church: [0.4, 4], windmill: [0.32, 1.6, 1.2],
+      oak: [0.34, 1.8], pine: [0.3, 1.4], bush: [0.3, 1.2], bale: [0.36, 1.3], car: [0.36, 1.3], sign: [0.25, 0.9, 0.6], fence: [0.2, 0.8], pole: [0.25, 0.9, 0.5] }; // (not the roadside rails and line poles: thousands of them, each under a texel)
+    const BOXY = new Set(['barn', 'house', 'shop', 'church', 'elevator', 'car', 'fence', 'rail']);
+    c.save();
+    for (const p of this.placements) {
+      const st = STYLE[p.type]; if (!st) continue;
+      const [a0, spread, round] = st, [hx0, hz0, ox, oz] = foot(p.type), hx = (round || hx0) * p.scale, hz = (round || hz0) * p.scale;
+      c.setTransform(1, 0, 0, 1, X(p.x), X(p.z)); c.rotate(-p.rot); c.translate(ox * p.scale * k, oz * p.scale * k);
+      // rings from the edge outward, each fainter: dark at the foot, nothing a few metres off
+      const box = BOXY.has(p.type);
+      // eight rings, each as faint as the others: the nearer the foot the more of them overlap, so it is darkest at the wall and
+      // fades evenly to nothing `spread` metres out
+      for (let i = 0, n = spread > 2 ? 8 : 4, a = 1 - (1 - a0) ** (1 / n); i < n; i++) { const g = spread * (1 - i / (n - 1)); c.fillStyle = `rgba(32,28,22,${a.toFixed(4)})`;
+        if (box) c.fillRect(-(hx + g) * k, -(hz + g) * k, 2 * (hx + g) * k, 2 * (hz + g) * k); else { c.beginPath(); c.ellipse(0, 0, (hx + g) * k, (hz + g) * k, 0, 0, 6.283); c.fill(); } }
+    }
+    c.restore();
+  }
 
+  kitGeo(type) { const g = this.geoCache || (this.geoCache = {}); return g[type] || (g[type] = KIT[type].g()); } // a kit's plain model, made once
   buildProps() {
     const CH = 512, groups = new Map(), geos = {};
     for (const p of this.placements) { const k = p.type + '|' + Math.floor(p.x / CH) + '|' + Math.floor(p.z / CH); if (!groups.has(k)) groups.set(k, []); groups.get(k).push(p); }
@@ -266,7 +346,7 @@ export class World {
       float camD = length(vViewPosition); if (camD < 11.0 && fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) > camD / 11.0 - 0.12) discard;`); };
     this.chunks = []; this.props = []; this.grid = new Map(); this.gcell = 96;
     for (const [key, list] of groups) {
-      const [type, cx, cz] = key.split('|'), kit = KIT[type], plain = geos[type] || (geos[type] = kit.g()), far = kit.far ? (geos['far:' + type] || (geos['far:' + type] = kit.far())) : null, hero = !this.env.low && HERO[type] ? (geos['hero:' + type] || (geos['hero:' + type] = HERO[type]())) : null, mesh = new THREE.InstancedMesh(hero || plain, mat, list.length); // the hero props (src/props.js, 2.27) near the camera, the plain kit further out and on the low tier
+      const [type, cx, cz] = key.split('|'), kit = KIT[type], plain = this.kitGeo(type), far = kit.far ? (geos['far:' + type] || (geos['far:' + type] = kit.far())) : null, hero = !this.env.low && HERO[type] ? (geos['hero:' + type] || (geos['hero:' + type] = HERO[type]())) : null, mesh = new THREE.InstancedMesh(hero || plain, mat, list.length); // the hero props (src/props.js, 2.27) near the camera, the plain kit further out and on the low tier
       mesh.userData.fly = 0; this.group.add(mesh); this.chunks.push({ type, mesh, x: (+cx + 0.5) * CH, z: (+cz + 0.5) * CH, range: kit.veg ? kit.range || 1250 : kit.cull || 0, hero, plain, far });
       list.forEach((p, i) => {
         const y = this.heightAt(p.x, p.z), rec = { type, kit, mesh, i, x: p.x, y, z: p.z, rot: p.rot, scale: p.scale, bx: p.x, by: y, bz: p.z, state: 0, r: (kit.r || 0) * p.scale };

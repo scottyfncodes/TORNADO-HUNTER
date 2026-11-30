@@ -30,3 +30,11 @@ test('the plate reads as numbers with units, and flags a slow or hitching window
   assert.equal(rows({ fps: 45, ms: 22, worst: 60, calls: 1, tris: 1 }, { scale: 1.2, detail: 1, px: 1, floor: 1.5 }, false)[3][2], 'warn', 'under the clarity floor');
   assert.equal(rows({ fps: 45, ms: 22, worst: 60, calls: 1, tris: 1 }, { scale: 1, detail: 1, px: 1, floor: 0.75 }, false)[0][2], 'warn');
 });
+
+test('on a small screen the plate says the same eight numbers under shorter names (2.35)', () => {
+  const s = { fps: 59.6, ms: 16.78, worst: 21.2, calls: 206.4, tris: 254463 }, g = { scale: 2, detail: 1, px: 780, floor: 1.5 };
+  const wide = rows(s, g, false), small = rows(s, g, false, true);
+  assert.deepEqual(small.map((r) => r[1]), ['fps', 'ms', 'max', 'res', 'det', 'px', 'calls', 'tris']);
+  assert.deepEqual(small.map((r) => [r[0], r[2]]), wide.map((r) => [r[0], r[2]]), 'the values and flags do not change');
+  assert.equal(rows(s, g, true, true)[3][1], 'low', 'the software tier still says so');
+});
