@@ -38,6 +38,11 @@ export function summarise(dts, calls, tris) {
 export async function runBench(G, quality) {
   const ui = panel(), out = [], axes0 = G.input.axes, gl = G.renderer.getContext(), ext = gl.getExtension('WEBGL_debug_renderer_info');
   const gpu = ext ? String(gl.getParameter(ext.UNMASKED_RENDERER_WEBGL)) : 'unknown';
+  // (2.36) the one-off work after boot (the ground's detail, made once the title is up) finishes before the first scene, so the
+  // first scene measures the game and not the load: in 2.35 it overlapped "open", whose detail dipped to 0.65 on an iPhone
+  ui.status('Bench: getting ready'); const t0 = performance.now();
+  while (G.world.detail && G.world.detail.image.width < 512 && performance.now() - t0 < 15000) await frame();
+  for (let i = 0; i < 30; i++) await frame();
   for (const [i, sc] of SCENES.entries()) {
     ui.status(`Bench ${i + 1} of ${SCENES.length}: ${sc.name}`);
     // the least the governor reached at any point in the scene (settling included), as well as where it ended: a scene can dip

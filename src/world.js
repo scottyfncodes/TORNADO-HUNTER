@@ -4,6 +4,7 @@ import { WORLD, FEEL } from './config.js';
 import { box, cyl, cone, blob, octa, open, dome, prism, merge, rng, cowGeo } from './geo.js';
 import { HERO } from './props.js';
 import { detailPattern, pack, CROP_GROUND } from './ground.js';
+import { TREES } from './trees.js';
 
 const HALF = WORLD.size / 2, N = 129, CELL = WORLD.size / (N - 1);
 const HW0 = { x: -HALF, z: -1180 }, HW1 = { x: HALF, z: 1020 };
@@ -51,9 +52,10 @@ const KIT = {
   cow: { r: 1.4, soft: 1, drag: 0.9, g: () => cowGeo(), far: () => merge([box(1.2, 1.1, 2.4, C.hide, 0, 1.4, 0), box(1.22, 0.6, 0.9, '#22292a', 0, 1.55, 0.45), box(0.72, 0.72, 0.85, C.hide, 0, 1.85, 1.5), box(1.0, 0.95, 2.0, '#cfcabd', 0, 0.47, 0)]), cull: 700 }, // 2.34: four boxes past FAR_NEAR (48 triangles to 156), none past `cull`
   sign: { r: 1.2, soft: 1, drag: 0.96, g: () => merge([box(0.2, 2.6, 0.2, C.tin, 0, 1.3, 0), box(1.8, 1.2, 0.12, C.mustard, 0, 2.6, 0)]) },
   car: { r: 2.3, soft: 1, drag: 0.7, g: () => merge([box(1.9, 0.8, 4.2, C.teal, 0, 0.8, 0), box(1.7, 0.7, 2.1, C.cream, 0, 1.5, -0.2)]) },
-  oak: { r: 1.0, tree: 1, veg: 1, g: () => merge([open(cyl(0.35, 0.5, 3.2, C.trunk, 0, 1.6, 0, 4)), blob(2.6, C.leaf, 0, 4.6, 0, 0.85), octa(1.8, C.leaf2, 1.2, 5.6, 0.6)]) },
-  pine: { r: 0.8, tree: 1, veg: 1, g: () => merge([open(cyl(0.25, 0.35, 2, C.trunk, 0, 1, 0, 4)), cone(2.2, 4, C.pine, 0, 3.6, 0, 5), cone(1.5, 3.2, C.pine, 0, 5.8, 0, 5)]) },
-  bush: { r: 1.0, soft: 1, drag: 0.985, veg: 1, g: () => merge([octa(1.3, C.leaf2, 0, 0.8, 0, 0.75)]) },
+  // the trees (2.36, src/trees.js): the near model is the hero prop (src/props.js), this the middle distance, `far` beyond farAt
+  oak: { r: 1.0, tree: 1, veg: 1, g: TREES.oak.mid, far: TREES.oak.far, farAt: 1150, tall: 1, warp: 1 },
+  pine: { r: 0.8, tree: 1, veg: 1, g: TREES.pine.mid, far: TREES.pine.far, farAt: 1150, tall: 0, warp: 0.6 },
+  bush: { r: 1.0, soft: 1, drag: 0.985, veg: 1, g: TREES.bush.mid, far: TREES.bush.far, farAt: 900, tall: 0, warp: 0.5 },
   // roadside (2.20): scenery only (deco: never collided with, never eaten), drawn near the camera like the vegetation.
   // A span of power line is one instance: its pole, crossarm and insulators, and three wires sagging to the next pole 40 m on (+z)
   span: { deco: 1, veg: 1, range: 900, g: () => { const P = [cyl(0.17, 0.24, 9.5, '#6b5640', 0, 4.75, 0, 6), box(2.8, 0.18, 0.18, '#5a4836', 0, 9.0, 0), box(1.4, 0.12, 0.12, '#5a4836', 0, 8.3, 0, 0, 0, 0.6)];
@@ -80,6 +82,8 @@ export const HEAD = `uniform sampler2D uNoise; uniform vec3 uTint,uFog,uTor,uGol
 
 const FLY_MAX = 64;
 const LOD_NEAR = 620; // m from a 512 m chunk's middle: chunks nearer than this draw the hero props (src/props.js), the rest the plain kit
+const TREE_NEAR = 190; // m (2.36): trees nearer than this are drawn whole, one by one (World.nearTrees)
+const NEAR_MAX = 256, HIDE = new THREE.Matrix4().makeScale(0, 0, 0);
 const FAR_NEAR = 560; // m (2.34): chunks further than this draw a kit's far model where it has one (the cattle: the nearest of them is 200 m off)
 const dummy = new THREE.Object3D(), tmp = new THREE.Vector3();
 
@@ -344,10 +348,37 @@ export class World {
     // things right in front of the lens dissolve instead of filling the screen
     mat.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace('#include <dithering_fragment>', `#include <dithering_fragment>
       float camD = length(vViewPosition); if (camD < 11.0 && fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) > camD / 11.0 - 0.12) discard;`); };
+    // 2.36: the trees' own material: the same light and the same dissolve in front of the lens, and in the vertex shader each
+    // tree made its own (src/trees.js): turned, stretched, its crown's lumps pushed about and its green shifted, from a hash of
+    // where it stands; about a third of the oaks grow up as cottonwoods (taller, narrower, yellower). And the wind: every tree
+    // leans and sways toward the storm, harder the nearer it is, the tops furthest
+    const u = this.env.uniforms; this.treeU = { uStorm: { value: new THREE.Vector4(0, 0, 1, 0) } };
+    const treeMat = (kit) => { const m = new THREE.MeshLambertMaterial({ vertexColors: true }); m.customProgramCacheKey = () => 'tree';
+      m.onBeforeCompile = (sh) => { mat.onBeforeCompile(sh); Object.assign(sh.uniforms, { uTime: u.uTime, uStorm: this.treeU.uStorm, uTall: { value: kit.tall }, uWarp: { value: kit.warp } });
+        sh.vertexShader = 'uniform float uTime, uTall, uWarp; uniform vec4 uStorm;\n' + sh.vertexShader
+          .replace('#include <begin_vertex>', `#include <begin_vertex>
+            transformed.y *= 1.0 + tall * 0.28 + (h2 - 0.5) * 0.18; transformed.xz *= (1.0 + tall * 0.16 * leaf) * (0.88 + 0.24 * h3); // (a cottonwood: taller, its crown broader and rougher)
+            transformed += leaf * uWarp * (1.0 + tall * 0.6) * vec3(sin(position.y * 0.9 + h2 * 6.283) * 0.4, sin(position.x * 0.8 + position.z * 0.7 + h3 * 6.283) * 0.3, cos(position.y * 0.8 + position.x * 0.5 + h1 * 6.283) * 0.4);`)
+          .replace('#include <color_vertex>', `#include <color_vertex>
+            vec3 ip = instanceMatrix[3].xyz; float h1 = fract(sin(dot(ip.xz, vec2(12.9898, 78.233))) * 43758.5453), h2 = fract(h1 * 91.7 + 0.31), h3 = fract(h1 * 37.3 + 0.77);
+            float leaf = step(0.0, color.g - color.r), tall = uTall * step(0.64, h1); // (a leaf is green over red, however shaded; bark is red over green: tests/trees.test.mjs)
+            vColor.rgb *= mix(vec3(1.0), (0.86 + 0.24 * h3) * mix(vec3(1.06, 1.0, 0.86), vec3(0.94, 1.0, 1.06), h2) * mix(vec3(1.0), vec3(1.12, 1.1, 0.8), tall), leaf);`)
+          .replace('#include <project_vertex>', `vec4 mvPosition = vec4(transformed, 1.0);
+            #ifdef USE_INSTANCING
+              mvPosition = instanceMatrix * mvPosition;
+            #endif
+            float hg = clamp(transformed.y / 7.0, 0.0, 1.4); hg *= hg;
+            vec2 toS = uStorm.xy - mvPosition.xz; float dS = length(toS); vec2 dirS = toS / max(dS, 1.0);
+            float pull = uStorm.w * (1.0 - smoothstep(uStorm.z * 1.2, uStorm.z * 9.0, dS)), tw = uTime * (1.4 + 2.6 * pull) + h1 * 6.283;
+            mvPosition.xz += (dirS * pull * 0.9 + vec2(sin(tw), cos(tw * 0.83)) * (0.05 + 0.3 * pull)) * hg * 1.4;
+            mvPosition = modelViewMatrix * mvPosition; gl_Position = projectionMatrix * mvPosition;`);
+      }; return m; };
+    const treeMats = {}; this.nearT = {}; this.nearSet = new Set(); this.nearAt = null;
     this.chunks = []; this.props = []; this.grid = new Map(); this.gcell = 96;
     for (const [key, list] of groups) {
-      const [type, cx, cz] = key.split('|'), kit = KIT[type], plain = this.kitGeo(type), far = kit.far ? (geos['far:' + type] || (geos['far:' + type] = kit.far())) : null, hero = !this.env.low && HERO[type] ? (geos['hero:' + type] || (geos['hero:' + type] = HERO[type]())) : null, mesh = new THREE.InstancedMesh(hero || plain, mat, list.length); // the hero props (src/props.js, 2.27) near the camera, the plain kit further out and on the low tier
-      mesh.userData.fly = 0; this.group.add(mesh); this.chunks.push({ type, mesh, x: (+cx + 0.5) * CH, z: (+cz + 0.5) * CH, range: kit.veg ? kit.range || 1250 : kit.cull || 0, hero, plain, far });
+      const [type, cx, cz] = key.split('|'), kit = KIT[type], plain = this.kitGeo(type), far = kit.far ? (geos['far:' + type] || (geos['far:' + type] = kit.far())) : null, hero = !this.env.low && HERO[type] ? (geos['hero:' + type] || (geos['hero:' + type] = HERO[type]())) : null, tree = kit.warp !== undefined, mesh = new THREE.InstancedMesh(tree ? plain : hero || plain, tree ? (treeMats[type] || (treeMats[type] = treeMat(kit))) : mat, list.length); // the hero props (src/props.js, 2.27) near the camera, the plain kit further out and on the low tier
+      mesh.userData.fly = 0; this.group.add(mesh); this.chunks.push({ type, mesh, x: (+cx + 0.5) * CH, z: (+cz + 0.5) * CH, range: kit.veg ? kit.range || 1250 : kit.cull || 0, hero: tree ? null : hero, plain, far, farAt: kit.farAt || FAR_NEAR });
+      if (tree && hero && !this.nearT[type]) { const nm = new THREE.InstancedMesh(hero, treeMats[type], NEAR_MAX); nm.count = 0; nm.userData.fly = 0; this.group.add(nm); this.nearT[type] = nm; }
       list.forEach((p, i) => {
         const y = this.heightAt(p.x, p.z), rec = { type, kit, mesh, i, x: p.x, y, z: p.z, rot: p.rot, scale: p.scale, bx: p.x, by: y, bz: p.z, state: 0, r: (kit.r || 0) * p.scale };
         this.place(rec); if (kit.deco) return;
@@ -364,10 +395,29 @@ export class World {
   // storm or by your truck) is drawn whole and at its nearest model, wherever it is
   cull(camera, detail = 1) {
     const cx = camera.position.x, cz = camera.position.z, k = 0.55 + 0.45 * detail, hero = LOD_NEAR * k, far = FAR_NEAR * k;
+    this.nearTrees(cx, cz, TREE_NEAR * k);
     for (const c of this.chunks) { const d = Math.hypot(c.x - cx, c.z - cz), busy = c.mesh.userData.fly > 0;
       if (c.range) c.mesh.visible = busy || d < c.range * detail + (detail < 1 ? 280 : 360);
-      if (c.hero) c.mesh.geometry = busy || d < hero ? c.hero : c.plain; // (2.27) the detail where it is seen
-      else if (c.far) c.mesh.geometry = busy || d < far ? c.plain : c.far; }
+      if (c.hero) c.mesh.geometry = busy || d < hero ? c.hero : c.far && d > c.farAt * k ? c.far : c.plain; // (2.27) the detail where it is seen; (2.36) trees have a third, far out
+      else if (c.far) c.mesh.geometry = busy || d < (c.farAt || FAR_NEAR) * k ? c.plain : c.far; }
+  }
+  // 2.36: the trees near you, one by one. Trees within `R` are drawn whole (src/trees.js's near model) by one instanced mesh per
+  // kind, and hidden in their chunk, which draws the rest at the middle or far model: the detail goes to the few dozen trees
+  // you can see it on, not to every tree in a 512 m chunk. A tree that leaves the ground (the storm, your truck) leaves the
+  // ring at once and its chunk copy, which the flight moves, takes over; one that falls out of range goes back to its chunk
+  nearTrees(cx, cz, R) {
+    if (!this.nearSet) return; let dirty = false;
+    for (const p of this.nearSet) if (p.state !== 0) { this.nearSet.delete(p); dirty = true; }
+    if (!this.nearAt || Math.hypot(cx - this.nearAt.x, cz - this.nearAt.z) > 6 || this.nearAt.R !== R) {
+      this.nearAt = { x: cx, z: cz, R }; const want = new Set(), R2 = R * R, n = {};
+      this.near(cx, cz, R, (p) => { if (p.state === 0 && this.nearT[p.type] && (p.x - cx) ** 2 + (p.z - cz) ** 2 < R2 && (n[p.type] = (n[p.type] || 0) + 1) <= NEAR_MAX) want.add(p); });
+      for (const p of this.nearSet) if (!want.has(p)) { this.nearSet.delete(p); this.place(p); dirty = true; }
+      for (const p of want) if (!this.nearSet.has(p)) { this.nearSet.add(p); p.mesh.setMatrixAt(p.i, HIDE); p.mesh.instanceMatrix.needsUpdate = true; dirty = true; }
+    }
+    if (!dirty) return;
+    const at = {}; for (const t in this.nearT) at[t] = 0;
+    for (const p of this.nearSet) { const nm = this.nearT[p.type]; dummy.position.set(p.x, p.y, p.z); dummy.rotation.set(0, p.rot, 0); dummy.scale.setScalar(p.scale); dummy.updateMatrix(); nm.setMatrixAt(at[p.type]++, dummy.matrix); }
+    for (const t in this.nearT) { const nm = this.nearT[t]; nm.count = at[t]; nm.instanceMatrix.needsUpdate = true; nm.visible = nm.count > 0; if (nm.count) { nm.computeBoundingSphere(); nm.boundingSphere.radius += 12; } }
   }
   place(p, rx = 0, rz = 0, s = p.scale) { dummy.position.set(p.x, p.y, p.z); dummy.rotation.set(rx, p.rot, rz); dummy.scale.setScalar(s); dummy.updateMatrix(); p.mesh.setMatrixAt(p.i, dummy.matrix); p.mesh.instanceMatrix.needsUpdate = true; }
   reset() { for (const p of this.props) if (p.state !== 0) { p.state = 0; p.x = p.bx; p.y = p.by; p.z = p.bz; this.place(p); p.mesh.frustumCulled = true; } for (const c of this.chunks) c.mesh.userData.fly = 0; this.flying.length = 0; this.events.length = 0; }
@@ -410,6 +460,7 @@ export class World {
 
   update(dt, storm) {
     if (storm && storm.eats) this.feed(storm);
+    if (this.treeU) { if (storm && storm.alive) this.treeU.uStorm.value.set(storm.x, storm.z, storm.def.r0 * 2 + 18, storm.fade); else this.treeU.uStorm.value.w = 0; } // the wind in the trees (2.36)
     const F = this.flying;
     for (let i = F.length - 1; i >= 0; i--) {
       const p = F[i]; p.tx += dt * p.spin; p.tz += dt * p.spin * 0.7;
