@@ -2,10 +2,11 @@
 // edges catch the light, occlusion baked under the eaves and at the foot, and the parts that say what a thing is (a gambrel
 // roof and X-braced doors on a barn, bands and a ladder up a silo, a porch, windows and shutters on a house, eighteen blades
 // on a windmill, a braced water tower with its catwalk). Same footprint, height and collision radius as the kit in world.js,
-// which the low tier keeps drawing: these are a few hundred triangles each, and the trees, which there are hundreds of,
-// stay under a hundred and fifty.
+// which the low tier keeps drawing: these are a few hundred triangles each. The trees are modelled in src/trees.js (2.36),
+// and drawn whole only near the camera, one by one (src/world.js nearTrees).
 import * as THREE from '../vendor/three.module.min.js';
 import { box, cyl, cone, blob, octa, open, dome, prism, merge, bev, ao } from './geo.js';
+import { TREES } from './trees.js';
 
 const C = { red: '#a3352b', redE: '#c4574a', roof: '#33393b', roofE: '#4a5254', cream: '#e9dfc4', creamE: '#fff6dc', white: '#f1eee2', whiteE: '#ffffff',
   tin: '#aab3b4', tinE: '#d3dadb', tinD: '#8b9495', wood: '#7a5a3a', dark: '#2a2f30', glass: '#26343a', leaf: '#5f8f3c', leaf2: '#7aa846', leaf3: '#4a7531',
@@ -191,16 +192,6 @@ export const HERO = {
     for (const x of [-1.4, 0, 1.4]) P.push(cyl(0.08, 0.1, 0.36, '#cfd6d4', x, 9.5, 0, 6));
     return ao(merge(P), 1, 0, 2, 0.7);
   },
-  // trees: a trunk with a fork in it, a canopy of lobes in three greens, darker underneath; a pine of four tiers
-  oak() {
-    const P = [open(cyl(0.3, 0.5, 3.4, C.trunk, 0, 1.7, 0, 6)), open(cyl(0.12, 0.2, 2.0, C.trunk, 0.55, 3.6, 0.2, 5, 0.35, -0.55)), open(cyl(0.1, 0.18, 1.8, C.trunk, -0.5, 3.5, -0.3, 5, -0.4, 0.5))];
-    P.push(blob(2.3, C.leaf, 0, 4.9, 0, 0.82), blob(1.7, C.leaf3, 1.3, 4.4, 0.7, 0.8), blob(1.6, C.leaf2, -1.2, 5.3, -0.5, 0.85), blob(1.5, C.leaf2, 0.4, 6.2, -0.6, 0.8), octa(1.3, C.leaf3, -0.6, 4.3, 1.2, 0.8));
-    return ao(merge(P), 1, 2.6, 6.4, 0.58);
-  },
-  pine() {
-    const P = [open(cyl(0.22, 0.36, 2.2, C.trunk, 0, 1.1, 0, 5))];
-    for (const [r, h, y, c] of [[2.4, 2.6, 2.6, C.pine2], [2.0, 2.4, 3.9, C.pine], [1.55, 2.2, 5.1, C.pine2], [1.05, 2.0, 6.3, C.pine]]) P.push(cone(r, h, c, 0, y, 0, 7));
-    return ao(merge(P), 1, 1.4, 6.8, 0.6);
-  },
-  bush() { return ao(merge([octa(1.2, C.leaf2, 0, 0.75, 0, 0.75), octa(0.85, C.leaf3, 0.6, 0.6, 0.4, 0.7), octa(0.8, C.leaf, -0.55, 0.85, -0.3, 0.7)]), 1, 0, 1.4, 0.62); },
+  // trees (2.36): modelled in src/trees.js, three levels of detail each
+  oak: TREES.oak.hero, pine: TREES.pine.hero, bush: TREES.bush.hero,
 };

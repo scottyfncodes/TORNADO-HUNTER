@@ -45,7 +45,7 @@ try {
 
   // the full tier: the GPU's name masked, so the game takes this machine for real hardware
   const full = await browser.newPage({ viewport: { width: 844, height: 390 }, deviceScaleFactor: 1 }), glWarn = [];
-  full.on('console', (m) => { if (/GL_INVALID|INVALID_OPERATION|INVALID_VALUE|WebGL: /.test(m.text())) glWarn.push(m.text()); });
+  full.on('console', (m) => { if (/GL_INVALID|INVALID_OPERATION|INVALID_VALUE|WebGL: |Shader Error/.test(m.text())) glWarn.push(m.text().slice(0, 300)); });
   await full.addInitScript(() => { for (const C of [WebGLRenderingContext, WebGL2RenderingContext]) { const g = C.prototype.getParameter; C.prototype.getParameter = function (p) { const v = g.call(this, p); return typeof v === 'string' && /swiftshader|llvmpipe|software/i.test(v) ? 'x' : v; }; } });
   await full.goto(URL + '?perf'); await full.waitForFunction(() => window.__G && window.__G.ui && document.getElementById('loading').hidden && window.__G.perf, null, { timeout: 90000 });
   const F = await full.evaluate(async () => {
@@ -53,9 +53,15 @@ try {
     Object.assign(G.quality, { scale: 0.5, min: 0.5, max: 0.5, detail: 1, hold: true }); // counts do not depend on resolution; detail held at full, the worst case
     const cows = () => { const c = G.camera, fr = new THREE.Frustum().setFromProjectionMatrix(new THREE.Matrix4().multiplyMatrices(c.projectionMatrix, c.matrixWorldInverse)), s = new THREE.Sphere(); let n = 0;
       for (const k of G.world.chunks) if (k.type === 'cow' && k.mesh.visible) { s.copy(k.mesh.boundingSphere).applyMatrix4(k.mesh.matrixWorld); if (fr.intersectsSphere(s)) { const g = k.mesh.geometry; n += (g.index ? g.index.count : g.attributes.position.count) / 3 * k.mesh.count; } } return Math.round(n); };
+    // the trees in view (2.36): every chunk of trees and the near ring, as drawn
+    const trees = () => { const c = G.camera, fr = new THREE.Frustum().setFromProjectionMatrix(new THREE.Matrix4().multiplyMatrices(c.projectionMatrix, c.matrixWorldInverse)), s = new THREE.Sphere(); let n = 0, ring = 0;
+      const tri = (m) => m.geometry.attributes.position.count / 3 * m.count, seen = (m) => { s.copy(m.boundingSphere).applyMatrix4(m.matrixWorld); return m.visible && m.count && fr.intersectsSphere(s); };
+      for (const k of G.world.chunks) if (['oak', 'pine', 'bush'].includes(k.type) && seen(k.mesh)) n += tri(k.mesh);
+      for (const t in G.world.nearT || {}) { const m = G.world.nearT[t]; if (seen(m)) { n += tri(m); ring += m.count; } }
+      return { trees: Math.round(n), ring }; };
     const out = {};
     for (const sc of SCENES) { await setScene(G, sc); const m = G.mission; while (m.time < 1.6) await frame(); const t0 = performance.now(); let last = G.perf.last; while (G.perf.last === last && performance.now() - t0 < 20000) await frame(); last = G.perf.last; while (G.perf.last === last && performance.now() - t0 < 40000) await frame();
-      out[sc.id] = { calls: Math.round(G.perf.last.calls), tris: Math.round(G.perf.last.tris), cows: cows() }; }
+      out[sc.id] = { calls: Math.round(G.perf.last.calls), tris: Math.round(G.perf.last.tris), cows: cows(), ...trees() }; }
     // a fight's worth of dust: every puff the pool holds, and still one draw
     for (let i = 0; i < 160; i++) G.fx.puff(G.mission.rig.x + i % 9, G.mission.rig.y + 1, G.mission.rig.z + i / 9, 4); await frame(); await frame();
     let sprites = 0; G.scene.traverse((o) => { if (o.isSprite && o.visible && o.material.map === G.fx.dustTex && o.material.color.getHexString() === 'cdb27a') sprites++; });
@@ -63,12 +69,21 @@ try {
     // the ground's close detail (2.35) is made after the title and swapped in: it must be the real 512 texture, and on the GPU
     const t0 = performance.now(); while (G.world.detail.image.width < 512 && performance.now() - t0 < 20000) await frame(); await frame(); await frame();
     const gl = G.renderer.getContext(), ground = { size: G.world.detail.image.width, shared: G.world.ground.material.uniforms.uDetail === G.world.roads.material.uniforms.uDetail && G.world.roads.material.uniforms.uDetail.value === G.world.detail, glError: gl.getError() };
-    G.toHQ(); return { out, dust, ground, BUDGET };
+    // the near ring (2.36) never draws a tree twice: a tree in it is hidden in its chunk, one thrown leaves it at once (its
+    // chunk copy flies), and after a reset every standing tree is drawn by exactly one of the two
+    const w = G.world, m4 = new THREE.Matrix4(), hidden = (p) => { p.mesh.getMatrixAt(p.i, m4); return m4.elements[0] === 0 && m4.elements[5] === 0; };
+    const ringOk = () => [...w.nearSet].every(hidden) && w.props.filter((p) => w.nearT[p.type] && p.state === 0 && !w.nearSet.has(p)).every((p) => !hidden(p));
+    const thrown = [...w.nearSet][0], ring = { before: ringOk(), size: w.nearSet.size };
+    if (thrown) { w.launch(thrown, 0, 6, 0); w.update(0.016, null); /* as in play: the flight moves it in the same update */ w.cull(G.camera, 1); ring.left = !w.nearSet.has(thrown) && !hidden(thrown); w.reset(); w.cull(G.camera, 1); ring.after = ringOk(); }
+    G.toHQ(); return { out, dust, ground, ring, BUDGET };
   });
   const B = F.BUDGET, scenes = Object.entries(F.out), mean = (k) => scenes.reduce((a, [, v]) => a + v[k], 0) / scenes.length;
-  for (const [id, v] of scenes) console.log(`full tier, ${id.padEnd(6)} ${String(v.calls).padStart(4)} calls, ${String(v.tris).padStart(7)} triangles, cattle ${v.cows}`);
+  for (const [id, v] of scenes) console.log(`full tier, ${id.padEnd(6)} ${String(v.calls).padStart(4)} calls, ${String(v.tris).padStart(7)} triangles, cattle ${v.cows}, trees ${v.trees} (${v.ring} near)`);
   const fails = [];
   for (const [id, v] of scenes) { if (v.calls > B.calls.peak) fails.push(`${id}: ${v.calls} draw calls (${B.calls.peak} at most)`); if (v.tris > B.tris.peak) fails.push(`${id}: ${v.tris} triangles (${B.tris.peak} at most)`); if (v.cows > B.cowTris) fails.push(`${id}: ${v.cows} triangles of cattle (${B.cowTris} at most)`); }
+  for (const [id, v] of scenes) if (v.trees > B.treeTris) fails.push(`${id}: ${v.trees} triangles of trees (${B.treeTris} at most)`);
+  if (!scenes.some(([, v]) => v.ring > 0)) fails.push('no tree was drawn whole near the camera (World.nearTrees)');
+  if (!F.ring.size || !F.ring.before || !F.ring.left || !F.ring.after) fails.push(`the near trees and their chunks disagree (${JSON.stringify(F.ring)})`);
   if (mean('calls') > B.calls.typical) fails.push(`a mean of ${Math.round(mean('calls'))} draw calls (${B.calls.typical} at most)`); if (mean('tris') > B.tris.typical) fails.push(`a mean of ${Math.round(mean('tris'))} triangles (${B.tris.typical} at most)`);
   if (F.dust.sprites || F.dust.instances < 100) fails.push(`dust is not one draw (${F.dust.instances} instances, ${F.dust.sprites} sprites)`);
   if (F.ground.size !== 512 || !F.ground.shared || F.ground.glError || glWarn.length) fails.push(`the ground's detail did not reach the GPU (${JSON.stringify(F.ground)}; ${glWarn.join(' | ')})`);
