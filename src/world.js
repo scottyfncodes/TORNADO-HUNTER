@@ -5,6 +5,7 @@ import { box, cyl, cone, blob, octa, open, dome, prism, merge, rng, cowGeo } fro
 import { HERO } from './props.js';
 import { detailPattern, pack, CROP_GROUND } from './ground.js';
 import { TREES } from './trees.js';
+import { planBelts, beltDetour, beltBand } from './windbreaks.js';
 
 const HALF = WORLD.size / 2, N = 129, CELL = WORLD.size / (N - 1);
 const HW0 = { x: -HALF, z: -1180 }, HW1 = { x: HALF, z: 1020 };
@@ -81,6 +82,7 @@ export const LIT = `vec3 alb=c; c*=uTint*(1.0+uFlash);
 export const HEAD = `uniform sampler2D uNoise; uniform vec3 uTint,uFog,uTor,uGoldHaze; uniform vec2 uTorDir; uniform float uFogNear,uFogFar,uFlash,uGoldK,uHeadK; uniform vec4 uHead; varying vec3 vW;`;
 
 const FLY_MAX = 64;
+const BELT_SEED = 20261130, BELT_FAR = 450; // m (2.37): from a windbreak's middle, past which its trees are drawn with the far model
 const LOD_NEAR = 620; // m from a 512 m chunk's middle: chunks nearer than this draw the hero props (src/props.js), the rest the plain kit
 const TREE_NEAR = 190; // m (2.36): trees nearer than this are drawn whole, one by one (World.nearTrees)
 const NEAR_MAX = 256, HIDE = new THREE.Matrix4().makeScale(0, 0, 0);
@@ -239,7 +241,23 @@ export class World {
       if (!type || !this.clear(x, z, type === 'tuft' ? 8 : 14) || nearTown(x, z, 165) || this.farms.some((f) => Math.hypot(f.x - x, f.z - z) < 50)) continue;
       put(type, x, z, (v.rotation_y || 0) * 0.01745, 0.8 + (v.scale || 1) * 0.35);
     }
+    this.plantBelts(P, nearTown);
   }
+  // the windbreaks (2.37, src/windbreaks.js): planted last, from their own seed, so the rest of the world is as it was; they
+  // stand clear of buildings, and whatever else stood where a belt tree goes (a scatter tree, a cow, a bale) is moved off
+  plantBelts(P, nearTown) {
+    const solids = P.filter((p) => KIT[p.type].solid).map((p) => ({ x: p.x, z: p.z, r: (KIT[p.type].r || 1) * p.scale }));
+    const plan = planBelts(this.farms, { north: WORLD.north, rng: rng(BELT_SEED), gridDist, hwDist, nearTown, inWorld: (x, z) => Math.abs(x) < HALF - 40 && Math.abs(z) < HALF - 40, solids });
+    const cell = new Map(), key = (x, z) => Math.floor(x / 8) + ',' + Math.floor(z / 8);
+    for (const t of plan.trees) { const k = key(t.x, t.z); if (!cell.has(k)) cell.set(k, []); cell.get(k).push(t); }
+    const blocked = (p) => { const r = (KIT[p.type].r || 0.5) * p.scale + 2.5; for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const t of cell.get((Math.floor(p.x / 8) + i) + ',' + (Math.floor(p.z / 8) + j)) || []) if (Math.hypot(t.x - p.x, t.z - p.z) < r + 1) return true; return false; };
+    for (let i = P.length - 1; i >= 0; i--) if (!KIT[P[i].type].solid && blocked(P[i])) P.splice(i, 1);
+    for (const t of plan.trees) P.push(t);
+    this.belts = plan.belts;
+  }
+  // the opening to make for when a belt stands between (x, z) and (tx, tz), or null (src/windbreaks.js): for the convoy and the
+  // autodrive. A run the storm has torn more than half away is no longer a wall
+  beltDetour(x, z, tx, tz, prev = null) { return beltDetour(this.belts, x, z, tx, tz, (cp) => { let up = 0; for (const t of cp.trees) if (!t.rec || t.rec.state === 0) up++; return up > cp.trees.length * 0.5; }, prev); }
   clear(x, z, d) { return gridDist(x) > d && gridDist(z) > d && hwDist(x, z) > d + 4; }
 
   // ---- one ground texture: fields from the terrain masks, then roads and yards drawn on top ----
@@ -287,6 +305,8 @@ export class World {
           toward(0, 0, 0, 1, Math.max(1 - smooth(6, 12, gridDist(wx)), 1 - smooth(6, 12, gridDist(wz)), 1 - smooth(10, 15, hwDist(wx, wz))));
           for (const f of this.farms) { const ax = (wx - f.x) / 44, az = (wz - f.z) / 36; if (ax * ax + az * az < 1) toward(0, 0.1, 0.5, 0.4, 1); }
           for (const t of towns) if (Math.abs(wx - t.x) < 125 && Math.abs(wz - t.z) < 75) { if (wx > t.x + 20 && wx < t.x + 70 && wz < t.z - 46) toward(0, 1, 0, 0, 1); else toward(0, 0.1, 0.2, 0.7, 1); }
+          if (this.belts && this.belts.length) { const bb = beltBand(this.belts, wx, wz); if (bb.d < 10) { const k = 1 - smooth(5, 10, bb.d); // under a windbreak (2.37): grass and no crop; in its lane, a farm track
+            if (bb.lane) toward(0, 0.3, 0.7, 0, k); else toward(0, 1, 0, 0, k); CM[o + 3] *= smooth(6, 10, bb.d); } }
           MAT[o] = w0 * 255; MAT[o + 1] = w1 * 255; MAT[o + 2] = w2 * 255; MAT[o + 3] = w3 * 255; }
         // light: hillshade from the height grid, micro-relief from the normal map, altitude from the heightmap
         const hi = hz * N + hx, shade = 1 + ((H[hi - 1] - H[hi + 1]) * 0.75 + (H[hi - N] - H[hi + N]) * 0.25) * 0.06;
@@ -343,7 +363,7 @@ export class World {
   kitGeo(type) { const g = this.geoCache || (this.geoCache = {}); return g[type] || (g[type] = KIT[type].g()); } // a kit's plain model, made once
   buildProps() {
     const CH = 512, groups = new Map(), geos = {};
-    for (const p of this.placements) { const k = p.type + '|' + Math.floor(p.x / CH) + '|' + Math.floor(p.z / CH); if (!groups.has(k)) groups.set(k, []); groups.get(k).push(p); }
+    for (const p of this.placements) { const k = p.belt !== undefined ? p.type + '|belt|' + p.belt : p.type + '|' + Math.floor(p.x / CH) + '|' + Math.floor(p.z / CH); /* 2.37: a windbreak's rows are their own meshes, culled together */ if (!groups.has(k)) groups.set(k, []); groups.get(k).push(p); }
     const mat = new THREE.MeshLambertMaterial({ vertexColors: true });
     // things right in front of the lens dissolve instead of filling the screen
     mat.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace('#include <dithering_fragment>', `#include <dithering_fragment>
@@ -377,10 +397,11 @@ export class World {
     this.chunks = []; this.props = []; this.grid = new Map(); this.gcell = 96;
     for (const [key, list] of groups) {
       const [type, cx, cz] = key.split('|'), kit = KIT[type], plain = this.kitGeo(type), far = kit.far ? (geos['far:' + type] || (geos['far:' + type] = kit.far())) : null, hero = !this.env.low && HERO[type] ? (geos['hero:' + type] || (geos['hero:' + type] = HERO[type]())) : null, tree = kit.warp !== undefined, mesh = new THREE.InstancedMesh(tree ? plain : hero || plain, tree ? (treeMats[type] || (treeMats[type] = treeMat(kit))) : mat, list.length); // the hero props (src/props.js, 2.27) near the camera, the plain kit further out and on the low tier
-      mesh.userData.fly = 0; this.group.add(mesh); this.chunks.push({ type, mesh, x: (+cx + 0.5) * CH, z: (+cz + 0.5) * CH, range: kit.veg ? kit.range || 1250 : kit.cull || 0, hero: tree ? null : hero, plain, far, farAt: kit.farAt || FAR_NEAR });
+      mesh.userData.fly = 0; this.group.add(mesh); const belt = cx === 'belt', mx = belt ? list.reduce((a, p) => a + p.x, 0) / list.length : (+cx + 0.5) * CH, mz = belt ? list.reduce((a, p) => a + p.z, 0) / list.length : (+cz + 0.5) * CH;
+      this.chunks.push({ type, mesh, x: mx, z: mz, belt, range: kit.veg ? kit.range || 1250 : kit.cull || 0, hero: tree ? null : hero, plain, far, farAt: belt ? BELT_FAR : kit.farAt || FAR_NEAR }); // (a windbreak reads as a mass past BELT_FAR: its trees go to the far model there)
       if (tree && hero && !this.nearT[type]) { const nm = new THREE.InstancedMesh(hero, treeMats[type], NEAR_MAX); nm.count = 0; nm.userData.fly = 0; this.group.add(nm); this.nearT[type] = nm; }
       list.forEach((p, i) => {
-        const y = this.heightAt(p.x, p.z), rec = { type, kit, mesh, i, x: p.x, y, z: p.z, rot: p.rot, scale: p.scale, bx: p.x, by: y, bz: p.z, state: 0, r: (kit.r || 0) * p.scale };
+        const y = this.heightAt(p.x, p.z), rec = { type, kit, mesh, i, x: p.x, y, z: p.z, rot: p.rot, scale: p.scale, bx: p.x, by: y, bz: p.z, state: 0, r: (kit.r || 0) * p.scale, belt: p.belt !== undefined }; p.rec = rec;
         this.place(rec); if (kit.deco) return;
         this.props.push(rec);
         const gk = Math.floor(p.x / this.gcell) + ',' + Math.floor(p.z / this.gcell);
@@ -395,7 +416,7 @@ export class World {
   // storm or by your truck) is drawn whole and at its nearest model, wherever it is
   cull(camera, detail = 1) {
     const cx = camera.position.x, cz = camera.position.z, k = 0.55 + 0.45 * detail, hero = LOD_NEAR * k, far = FAR_NEAR * k;
-    this.nearTrees(cx, cz, TREE_NEAR * k);
+    this.nearTrees(cx, cz, TREE_NEAR * k, camera);
     for (const c of this.chunks) { const d = Math.hypot(c.x - cx, c.z - cz), busy = c.mesh.userData.fly > 0;
       if (c.range) c.mesh.visible = busy || d < c.range * detail + (detail < 1 ? 280 : 360);
       if (c.hero) c.mesh.geometry = busy || d < hero ? c.hero : c.far && d > c.farAt * k ? c.far : c.plain; // (2.27) the detail where it is seen; (2.36) trees have a third, far out
@@ -405,12 +426,17 @@ export class World {
   // kind, and hidden in their chunk, which draws the rest at the middle or far model: the detail goes to the few dozen trees
   // you can see it on, not to every tree in a 512 m chunk. A tree that leaves the ground (the storm, your truck) leaves the
   // ring at once and its chunk copy, which the flight moves, takes over; one that falls out of range goes back to its chunk
-  nearTrees(cx, cz, R) {
+  nearTrees(cx, cz, R, camera = null) {
     if (!this.nearSet) return; let dirty = false;
     for (const p of this.nearSet) if (p.state !== 0) { this.nearSet.delete(p); dirty = true; }
-    if (!this.nearAt || Math.hypot(cx - this.nearAt.x, cz - this.nearAt.z) > 6 || this.nearAt.R !== R) {
-      this.nearAt = { x: cx, z: cz, R }; const want = new Set(), R2 = R * R, n = {};
-      this.near(cx, cz, R, (p) => { if (p.state === 0 && this.nearT[p.type] && (p.x - cx) ** 2 + (p.z - cz) ** 2 < R2 && (n[p.type] = (n[p.type] || 0) + 1) <= NEAR_MAX) want.add(p); });
+    // (2.37) only the trees the camera faces, with 20 degrees to spare either side and everything within 30 m: the ring is
+    // drawn as one mesh, and every tree in it costs its vertices whether it is on the screen or behind you
+    let fx = 0, fz = 0, cone = -2; if (camera) { camera.getWorldDirection(tmp); const l = Math.hypot(tmp.x, tmp.z); if (l > 0.2) { fx = tmp.x / l; fz = tmp.z / l; cone = Math.cos(Math.min(Math.PI, Math.atan(Math.tan(camera.fov * Math.PI / 360) * camera.aspect) + 0.35)); } }
+    const turned = this.nearAt && (fx * this.nearAt.fx + fz * this.nearAt.fz < 0.995 || Math.abs(cone - this.nearAt.cone) > 0.01);
+    if (!this.nearAt || turned || Math.hypot(cx - this.nearAt.x, cz - this.nearAt.z) > 6 || this.nearAt.R !== R) {
+      this.nearAt = { x: cx, z: cz, R, fx, fz, cone }; const want = new Set(), R2 = R * R, n = {};
+      const faced = (p) => { const dx = p.x - cx, dz = p.z - cz, d = Math.hypot(dx, dz); return d < 30 || (dx * fx + dz * fz) / d > cone; };
+      this.near(cx, cz, R, (p) => { if (p.state === 0 && this.nearT[p.type] && (p.x - cx) ** 2 + (p.z - cz) ** 2 < R2 && faced(p) && (n[p.type] = (n[p.type] || 0) + 1) <= NEAR_MAX) want.add(p); });
       for (const p of this.nearSet) if (!want.has(p)) { this.nearSet.delete(p); this.place(p); dirty = true; }
       for (const p of want) if (!this.nearSet.has(p)) { this.nearSet.add(p); p.mesh.setMatrixAt(p.i, HIDE); p.mesh.instanceMatrix.needsUpdate = true; dirty = true; }
     }
@@ -434,7 +460,7 @@ export class World {
     this.near(storm.x, storm.z, R + 10, (p) => {
       if (p.state !== 0) return; const dx = p.x - storm.x, dz = p.z - storm.z, d2 = dx * dx + dz * dz; if (d2 > (R + p.r) * (R + p.r)) return;
       this.events.push({ kind: 'rip', x: p.x, y: p.y, z: p.z, big: !!p.kit.solid && p.r > 3, cow: p.type === 'cow' });
-      if (this.flying.length >= FLY_MAX + (p.type === 'cow' ? 24 : 0)) { p.state = 2; this.place(p, 0, 0, 0); return; }
+      if (this.flying.length >= FLY_MAX + (p.type === 'cow' ? 24 : p.belt ? 16 : 0)) { p.state = 2; this.place(p, 0, 0, 0); return; } // (2.37: a torn windbreak gets a little more room in the air)
       p.state = 1; p.mesh.userData.fly++; p.mesh.frustumCulled = false; p.ang = Math.atan2(dz, dx); p.rad = Math.sqrt(d2); p.h = 0; p.life = 0; p.climb = 14 + Math.random() * 22; p.tx = 0; p.tz = 0; p.spin = 1 + Math.random() * 3; p.storm = storm; this.flying.push(p);
     });
   }
