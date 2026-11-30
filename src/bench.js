@@ -40,14 +40,17 @@ export async function runBench(G, quality) {
   const gpu = ext ? String(gl.getParameter(ext.UNMASKED_RENDERER_WEBGL)) : 'unknown';
   for (const [i, sc] of SCENES.entries()) {
     ui.status(`Bench ${i + 1} of ${SCENES.length}: ${sc.name}`);
-    await setScene(G, sc); await waitGame(G, SETTLE);
-    const dts = [], calls = [], tris = []; G.perf.onFrame = (dt, c, t) => { dts.push(dt); calls.push(c); tris.push(t); };
+    // the least the governor reached at any point in the scene (settling included), as well as where it ended: a scene can dip
+    // and recover inside the window, and the ending alone would hide it (2.35)
+    const low = { scale: quality.scale, detail: quality.detail }, dts = [], calls = [], tris = []; let measuring = false;
+    G.perf.onFrame = (dt, c, t) => { low.scale = Math.min(low.scale, quality.scale); low.detail = Math.min(low.detail, quality.detail); if (measuring) { dts.push(dt); calls.push(c); tris.push(t); } };
+    await setScene(G, sc); await waitGame(G, SETTLE); measuring = true;
     await waitGame(G, MEASURE); G.perf.onFrame = null;
-    out.push({ ...sc, ...summarise(dts, calls, tris), scale: quality.scale, detail: quality.detail, px: G.renderer.domElement.height });
+    out.push({ ...sc, ...summarise(dts, calls, tris), scale: quality.scale, detail: quality.detail, minScale: low.scale, minDetail: low.detail, px: G.renderer.domElement.height });
   }
   G.input.axes = axes0; G.bot = null; G.setpiece = undefined; G.toHQ(); G.ui.show('title');
   const head = `Tornado Hunter bench · ${new Date().toISOString().slice(0, 16).replace('T', ' ')} · ${innerWidth}×${innerHeight} css px at ×${devicePixelRatio} · GPU: ${gpu}${G.low ? ' · software tier' : ''}`;
-  const lines = out.map((r) => `${r.id.padEnd(6)} ${r.fps.toFixed(0).padStart(3)} fps median, ${r.fps5.toFixed(0).padStart(3)} at the 5th percentile, worst ${r.worst.toFixed(0)} ms · ${r.calls.toFixed(0)} calls, ${(r.tris / 1000).toFixed(0)}k tris · scale ×${r.scale.toFixed(2)}, detail ${r.detail.toFixed(2)}, ${r.px} px high`);
+  const lines = out.map((r) => `${r.id.padEnd(6)} ${r.fps.toFixed(0).padStart(3)} fps median, ${r.fps5.toFixed(0).padStart(3)} at the 5th percentile, worst ${r.worst.toFixed(0)} ms · ${r.calls.toFixed(0)} calls, ${(r.tris / 1000).toFixed(0)}k tris · scale ×${r.scale.toFixed(2)} (least ×${r.minScale.toFixed(2)}), detail ${r.detail.toFixed(2)} (least ${r.minDetail.toFixed(2)}), ${r.px} px high`);
   ui.results(head, out, [head, ...lines].join('\n'));
   window.__bench = { head, results: out };
   return out;
@@ -59,11 +62,21 @@ function panel() {
     status(t) { st.textContent = t; },
     results(head, rows, text) {
       st.remove(); const el = document.createElement('section'); el.id = 'bench'; el.setAttribute('aria-label', 'Bench results');
-      el.innerHTML = `<h2>Bench results</h2><p class="bench-head"></p><div class="bench-scroll"><table><thead><tr><th>Scene</th><th>fps</th><th>5th pct</th><th>worst ms</th><th>calls</th><th>tris</th><th>scale</th><th>detail</th><th>px high</th></tr></thead><tbody></tbody></table></div>
+      el.innerHTML = `<h2>Bench results</h2><p class="bench-head"></p><div class="bench-scroll"><table><thead><tr><th>Scene</th><th>fps</th><th>5th pct</th><th>worst ms</th><th>calls</th><th>tris</th><th>least scale</th><th>least detail</th></tr></thead><tbody></tbody></table></div>
         <textarea readonly aria-label="Results as text" rows="4"></textarea><div class="bench-row"><button class="slab slab-primary" id="bench-copy">Copy results</button><button class="slab slab-quiet" id="bench-again">Run again</button><button class="slab slab-quiet" id="bench-close">Close</button></div>`;
       el.querySelector('.bench-head').textContent = head; el.querySelector('textarea').value = text;
       const tb = el.querySelector('tbody');
-      for (const r of rows) { const tr = document.createElement('tr'); for (const v of [r.name, r.fps.toFixed(0), r.fps5.toFixed(0), r.worst.toFixed(0), r.calls.toFixed(0), `${(r.tris / 1000).toFixed(0)}k`, `×${r.scale.toFixed(2)}`, r.detail.toFixed(2), r.px]) { const td = document.createElement('td'); td.textContent = v; tr.appendChild(td); } tb.appendChild(tr); }
+      // the governor's columns give the least it reached in the scene, and under it, only where it differs, where it ended
+      const both = (least, end) => [least, Math.abs(least - end) > 0.005 ? `end ${end.toFixed(2)}` : ''];
+      for (const r of rows) {
+        const tr = document.createElement('tr');
+        for (const v of [r.name, r.fps.toFixed(0), r.fps5.toFixed(0), r.worst.toFixed(0), r.calls.toFixed(0), `${(r.tris / 1000).toFixed(0)}k`, both(r.minScale, r.scale), both(r.minDetail, r.detail)]) {
+          const td = document.createElement('td');
+          if (Array.isArray(v)) { td.textContent = v[0].toFixed(2); if (v[1]) { const e = document.createElement('small'); e.textContent = v[1]; td.append(e); } } else td.textContent = v;
+          tr.appendChild(td);
+        }
+        tb.appendChild(tr);
+      }
       document.body.appendChild(el);
       const copy = el.querySelector('#bench-copy');
       copy.onclick = async () => { const ta = el.querySelector('textarea'); try { await navigator.clipboard.writeText(text); copy.textContent = 'Copied'; } catch { ta.focus(); ta.select(); copy.textContent = 'Selected: copy it'; } };

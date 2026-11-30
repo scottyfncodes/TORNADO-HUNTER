@@ -514,6 +514,16 @@ body:not(.playing) #lens { display: none; }
   .screen-title:not([hidden]) ~ #perf { top: calc(272px + var(--st)); bottom: auto; left: auto; right: calc(var(--s3) + var(--sr)); grid-template-columns: repeat(2, auto auto); }
   .screen-title:not([hidden]) ~ #perf span:nth-of-type(odd) { margin-right: var(--s2); }
 }
+/* small screens (2.35), either way up: the compact plate, shorter names (src/perf.js) and tighter set, so it covers about half
+   the picture it did; the same eight numbers */
+@media (max-width: 620px), (max-height: 430px) {
+  #perf { padding: 2px var(--s1) 3px; column-gap: 3px; line-height: 1.1; background: rgba(17, 21, 17, 0.55); }
+  #perf span { letter-spacing: 0.02em; }
+  #perf span:nth-of-type(odd) { margin-right: var(--s1); }
+}
+@media (max-width: 620px) { #perf { grid-template-columns: repeat(2, auto auto); } }
+/* narrower than 380 the corner is too tight beside the pad's BOOST (.pad, 232 px wide): sit just above the pad instead */
+@media (max-width: 379px) { #perf { bottom: calc(var(--s4) + var(--sb) + 132px + var(--s2)); } }
 
 /* 2.34: ?bench (src/bench.js): a line saying which scene is playing, then the results over the title, to read or copy */
 #bench-status { position: fixed; z-index: 30; left: calc(var(--s3) + var(--sl)); bottom: calc(var(--s3) + var(--sb)); padding: var(--s1) var(--s2); background: rgba(17, 21, 17, 0.72); border: 1px solid rgba(237, 230, 211, 0.16); font: 800 var(--t-sm)/1.2 var(--body); letter-spacing: 0.08em; text-transform: uppercase; color: var(--primary); pointer-events: none; }
@@ -524,6 +534,7 @@ body:not(.playing) #lens { display: none; }
 #bench table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; font-size: var(--t-sm); }
 #bench th, #bench td { padding: 6px var(--s1); border-bottom: 1px solid var(--line); text-align: right; white-space: nowrap; }
 #bench th:first-child, #bench td:first-child { white-space: normal; }
+#bench td small { display: block; font-size: var(--t-xs); color: var(--muted); }
 #bench th:first-child, #bench td:first-child { text-align: left; }
 #bench th { font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; color: var(--primary); font-size: var(--t-xs); vertical-align: bottom; }
 @media (max-width: 620px) { #bench table { font-size: var(--t-xs); } #bench th, #bench td { padding: 6px 3px; } #bench th { letter-spacing: 0.02em; white-space: normal; } }

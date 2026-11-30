@@ -3,7 +3,8 @@
 // and lit like the ground (the same storm shadow, haze and fog). All the motion is in the vertex shader: a breeze running over
 // them, the storm's inflow bending them toward it (harder the nearer it is), and flattened where something presses on them: the
 // funnel's foot, your truck going through, and every telegraph, so a mark on the ground is never hidden in the crop.
-// Nothing here collides or is read by the game. The low tier gets a smaller grid of thinner clumps.
+// Nothing here collides or is read by the game. The low tier gets a smaller grid of thinner clumps. Since 2.35 each field
+// grows its crop to its own height (src/ground.js CROP_GROUND), and a ploughed field grows none.
 import * as THREE from '../vendor/three.module.min.js';
 import { WORLD } from './config.js';
 import { LIT, HEAD } from './world.js';
@@ -60,7 +61,8 @@ export class Crops {
           float w = mix(0.5, 0.86, ear) * (0.8 + 0.3 * hh(id + 3.0)); /* game-scale stalks: real ones would vanish under a pixel */
           if (abs(fs - 0.5) > w * 0.5 || vUv.y > top) discard; // (2.26: this sat inside the comment above since 2.20, so every card drew whole)
           // the canopy is lighter and warmer than the field under it: dark at the root, bright at the head
-          vec3 c = mix(vC, vC * vec3(1.25, 1.18, 0.95) + vec3(0.04, 0.035, 0.0), vH) * (0.38 + 1.0 * pow(vH, 1.3)) * (0.86 + 0.28 * hh(id + 7.0)) * mix(1.0, 1.15, ear);
+          float green = clamp((vC.g - vC.r) * 5.0, 0.0, 1.0); // (2.35: a green crop's heads stay green; only ripe ones go gold)
+          vec3 c = mix(vC, vC * mix(vec3(1.25, 1.18, 0.95), vec3(1.06, 1.08, 1.0), green) + vec3(0.04, 0.035, 0.0) * (1.0 - green), vH) * (0.38 + 1.0 * pow(vH, 1.3)) * (0.86 + 0.28 * hh(id + 7.0)) * mix(1.0, 1.15, ear);
           c += uGold * uGoldK * vH * vH * 0.3 * max(0.0, dot(normalize(vW.xz - cameraPosition.xz + vec2(1e-4)), uTorDir)); // the tips catch the gold behind the storm
           ${LIT} }`,
     });
@@ -71,14 +73,15 @@ export class Crops {
   // a cell's clump: jittered in the cell, the colour of its field, nothing on roads, yards, towns, water or field tracks
   fill(slot, ix, iz) {
     const w = this.world, C = this.cell, x = (ix + 0.2 + 0.6 * hash(ix, iz)) * C, z = (iz + 0.2 + 0.6 * hash(iz + 7, ix - 3)) * C, d = this.d;
-    let s = 0, o = -1;
+    let s = 0, o = -1, tall = 1;
     if (Math.abs(x) < HALF - 40 && Math.abs(z) < HALF - 40 && w.cropMap && w.clear(x, z, WORLD.roadHalf + 2.5)) {
       const px = Math.min(511, Math.max(0, ((x + HALF) / WORLD.size * 512) | 0)), pz = Math.min(511, Math.max(0, ((z + HALF) / WORLD.size * 512) | 0)); o = (pz * 512 + px) * 4;
       const dens = w.cropMap[o + 3] / 255; s = dens > 0.35 && hash(ix * 3 + 1, iz * 5 + 2) < 0.2 + dens ? 0.8 + 0.4 * hash(ix + 11, iz + 13) : 0;
+      if (w.cropHeight) tall = w.cropHeight[o >> 2] / 200; // 2.35: each field its own height: tall wheat, short pasture, cut straw
       if (s) for (const k in TOWNS) { const t = TOWNS[k]; if (Math.abs(x - t.x) < 160 && Math.abs(z - t.z) < 110) { s = 0; break; } }
       if (s && w.farms) for (const f of w.farms) if (Math.hypot(f.x - x, f.z - z) < 48) { s = 0; break; }
     }
-    d.position.set(x, s ? w.heightAt(x, z) - 0.05 : -999, z); d.rotation.set(0, hash(ix - 5, iz + 9) * 6.283, 0); d.scale.setScalar(s || 0.0001); d.updateMatrix(); this.mesh.setMatrixAt(slot, d.matrix);
+    d.position.set(x, s ? w.heightAt(x, z) - 0.05 : -999, z); d.rotation.set(0, hash(ix - 5, iz + 9) * 6.283, 0); if (s) d.scale.set(s, s * tall, s); else d.scale.setScalar(0.0001); d.updateMatrix(); this.mesh.setMatrixAt(slot, d.matrix);
     if (o >= 0) { const m = w.cropMap; this.col.setRGB(Math.min(1, m[o] / 255 * 1.12), Math.min(1, m[o + 1] / 255 * 1.12), Math.min(1, m[o + 2] / 255 * 1.05), THREE.SRGBColorSpace); this.mesh.setColorAt(slot, this.col); }
   }
   // follow the camera: only the cells that scrolled into the window are re-filled

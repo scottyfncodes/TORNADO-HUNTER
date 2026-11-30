@@ -36,20 +36,20 @@ python3 -m http.server 8000
 
 Then open `http://localhost:8000`. Any static host works.
 
-**Measuring a device:** add `?perf` to the address (`https://tornado-hunter.vercel.app/?perf`) for a small readout: frames a second, frame time (mean and the worst frame in each half second), the render scale and distant detail the governor has settled on (amber when detail is below full or the scale is under the clarity floor; `low` on the low-detail tier), the picture's height in device pixels, and the draw calls and triangles each frame asks of the GPU. Wide screens have it at the right edge; tall ones in the bottom-left corner while you play. It never takes a touch. Without `?perf` it is not loaded at all.
+**Measuring a device:** add `?perf` to the address (`https://tornado-hunter.vercel.app/?perf`) for a small readout: frames a second, frame time (mean and the worst frame in each half second), the render scale and distant detail the governor has settled on (amber when detail is below full or the scale is under the clarity floor; `low` on the low-detail tier), the picture's height in device pixels, and the draw calls and triangles each frame asks of the GPU. Wide screens have it at the right edge; tall ones in the bottom-left corner while you play (above the pad on phones narrower than 380). On a phone either way up it is the compact plate: the same numbers under short names (`max` the worst frame, `res` the render scale, `det` distant detail, `px` the picture's height), in about half the space. It never takes a touch. Without `?perf` it is not loaded at all.
 
 **Testing a real phone (2.34):**
 
 1. Plug the phone in, close other apps, turn Low Power Mode off, and set the brightness where you play.
 2. Open `https://tornado-hunter.vercel.app/?bench` and put the phone down. It plays five fixed scenes (open country, a town, a farm, a storm's edge, the gun) for about ten seconds each; nothing is saved.
-3. When the results sheet appears, tap **Copy results** and paste them somewhere (a note, a message). Each line gives the median frame rate, the 5th percentile, the worst frame, the draw calls and triangles, and where the governor settled (scale, detail, picture height). The heading line names the phone's screen and GPU.
+3. When the results sheet appears, tap **Copy results** and paste them somewhere (a note, a message). Each line gives the median frame rate, the 5th percentile, the worst frame, the draw calls and triangles, and what the governor did: the least render scale and distant detail it reached at any point in the scene (with where it ended, under it, when that differs) and the picture's height. The heading line names the phone's screen and GPU.
 4. Run it twice and keep both; then play one fight with `?perf` and note how it feels against what the readout says (a hitch you feel is the `ms max` cell).
 5. Do it portrait and landscape on each phone. What to look for: a median under 50 fps, a scale under the clarity floor (amber), or detail held below 1.00 in the open-country scene. The budgets the tests hold the game to (250 draw calls and 450k triangles in a typical frame, a clarity floor of 0.75 of the phone's resolution) are provisional until these numbers come in. The first baseline, an iPhone in portrait, is in `docs/GAME_DESIGN.md` (10. Technical notes).
 
 Tests (Node 22, no dependencies; the browser test uses Playwright with Chromium):
 
 ```
-node --test tests/*.test.mjs   # the tether, the handling, the model files, the ?perf arithmetic, the quality governor, saves (a real v1 save), grades, the Daily Storm and the score
+node --test tests/*.test.mjs   # the tether, the handling, the model files, the ?perf arithmetic, the quality governor, the ground's detail patterns, saves (a real v1 save), grades, the Daily Storm and the score
 node tests/e2e.mjs             # the finale on every storm; seat reasons; skipping cinematics; turret fairness; the Daily Storm; a v1 save loaded cold
 node tests/firstminute.mjs     # the first 60 s of every storm, every beat timed, every callout checked (AUDIT=1 for the timeline)
 node tests/layout.mjs          # 44 px targets, 12 px text, no overlaps at 667x375, 844x390, 390x844, and the ?perf readout clear of the HUD there and at 375x667 (SHOTS=dir to save them)
@@ -79,7 +79,8 @@ node tests/fullfight.mjs       # whole fights by the test aimer at three skills:
 | `src/score.js` | The score: one theme, each storm's key and tempo, which part of it the fight is in |
 | `src/music.js` | The band: plays the score on the audio clock |
 | `src/tornado.js` | The funnel, its bands and debris (shaders) |
-| `src/world.js` | Terrain, the baked ground texture, towns, farms and props |
+| `src/world.js` | Terrain, the baked ground texture (with the contact shadows), the ground and road shaders, towns, farms and props |
+| `src/ground.js` | The ground up close: four detail patterns made at load, and what each field crop stands on |
 | `src/rig.js` | The vehicle and its arcade handling; it loads the modelled vehicles and bolts the workshop's parts on to them |
 | `art-direction/models/` | The modelled vehicles: `STANDARDS.md` (the modelling and material standard), `common.py` (the shared kit), and a Blender script each for the Mule, the Bulldog, the Whippet, their turret, and the convoy's truck, bus and camper |
 | `assets/models/` | What those scripts export (a `.json` per vehicle), and the terrain |

@@ -22,15 +22,16 @@ export class Meter {
 }
 // what the plate says, cell by cell: [value, unit, state] (state: '' fine; 'warn' under 50 fps or a 50 ms hitch; 'bad' under 30
 // fps or a 100 ms hitch; a scale under the clarity floor is 'warn'). g: { scale, detail, px (picture height), floor }
-export function rows(s, g, low) {
+// compact (2.35: a small screen): the same eight numbers under shorter names, so the plate covers less of the picture
+export function rows(s, g, low, compact = false) {
   const k = (v) => (v >= 10000 ? `${Math.round(v / 1000)}k` : `${Math.round(v)}`);
   return [
     [`${Math.round(s.fps)}`, 'fps', s.fps < 30 ? 'bad' : s.fps < 50 ? 'warn' : ''],
     [s.ms.toFixed(1), 'ms', ''],
-    [`${Math.round(s.worst)}`, 'ms max', s.worst >= 100 ? 'bad' : s.worst >= 50 ? 'warn' : ''],
-    [`×${g.scale.toFixed(2)}`, low ? 'scale low' : 'scale', g.scale < (g.floor || 0) - 1e-6 ? 'warn' : ''],
-    [g.detail.toFixed(2), 'detail', g.detail < 1 ? 'warn' : ''],
-    [`${Math.round(g.px)}`, 'px high', ''],
+    [`${Math.round(s.worst)}`, compact ? 'max' : 'ms max', s.worst >= 100 ? 'bad' : s.worst >= 50 ? 'warn' : ''],
+    [`×${g.scale.toFixed(2)}`, compact ? (low ? 'low' : 'res') : low ? 'scale low' : 'scale', g.scale < (g.floor || 0) - 1e-6 ? 'warn' : ''],
+    [g.detail.toFixed(2), compact ? 'det' : 'detail', g.detail < 1 ? 'warn' : ''],
+    [`${Math.round(g.px)}`, compact ? 'px' : 'px high', ''],
     [k(s.calls), 'calls', ''],
     [k(s.tris), 'tris', ''],
   ];
@@ -42,7 +43,7 @@ export function perfOverlay(renderer, quality, G) {
   const state = () => ({ scale: quality.scale, detail: quality.detail, px: renderer.domElement.height, floor: clarityFloor(quality) });
   const cells = rows({ fps: 0, ms: 0, worst: 0, calls: 0, tris: 0 }, state(), false).map(([, unit]) => { const b = document.createElement('b'), span = document.createElement('span'); b.textContent = '–'; span.textContent = unit; el.append(b, span); return [b, span]; });
   document.body.appendChild(el);
-  const meter = new Meter(); let last = 0;
+  const meter = new Meter(); let last = 0; const small = matchMedia('(max-width: 620px), (max-height: 430px)'); // as ui/styles.css #perf
   const api = {
     onFrame: null, last: null, // onFrame(dt, calls, tris): every frame (src/bench.js); last: the latest half second's summary
     begin() { info.reset(); },
@@ -52,7 +53,7 @@ export function perfOverlay(renderer, quality, G) {
       if (api.onFrame && dt > 0) api.onFrame(dt, info.render.calls, info.render.triangles);
       const s = meter.add(dt, info.render.calls, info.render.triangles); if (!s) return;
       const g = state(); api.last = { ...s, ...g };
-      rows(s, g, !!G.low).forEach(([v, unit, state], i) => { const [b, span] = cells[i]; b.textContent = v; b.className = state; span.textContent = unit; });
+      rows(s, g, !!G.low, small.matches).forEach(([v, unit, state], i) => { const [b, span] = cells[i]; b.textContent = v; b.className = state; span.textContent = unit; });
     },
   };
   return api;

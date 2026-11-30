@@ -44,7 +44,8 @@ try {
   console.log(crowd ? `and with the rig and the whole convoy in the frame (${Math.round(R.veh.tris)} triangles, ${R.veh.calls} draw calls between them)` : `FAIL: the vehicles cost too much: ${Math.round(R.veh.tris)} triangles (75,000 at most), ${R.veh.calls} draw calls (48 at most), ${R.crowd.median} fps with all four in the frame against ${R.plain.median}`); failed = !ok || !crowd;
 
   // the full tier: the GPU's name masked, so the game takes this machine for real hardware
-  const full = await browser.newPage({ viewport: { width: 844, height: 390 }, deviceScaleFactor: 1 });
+  const full = await browser.newPage({ viewport: { width: 844, height: 390 }, deviceScaleFactor: 1 }), glWarn = [];
+  full.on('console', (m) => { if (/GL_INVALID|INVALID_OPERATION|INVALID_VALUE|WebGL: /.test(m.text())) glWarn.push(m.text()); });
   await full.addInitScript(() => { for (const C of [WebGLRenderingContext, WebGL2RenderingContext]) { const g = C.prototype.getParameter; C.prototype.getParameter = function (p) { const v = g.call(this, p); return typeof v === 'string' && /swiftshader|llvmpipe|software/i.test(v) ? 'x' : v; }; } });
   await full.goto(URL + '?perf'); await full.waitForFunction(() => window.__G && window.__G.ui && document.getElementById('loading').hidden && window.__G.perf, null, { timeout: 90000 });
   const F = await full.evaluate(async () => {
@@ -59,7 +60,10 @@ try {
     for (let i = 0; i < 160; i++) G.fx.puff(G.mission.rig.x + i % 9, G.mission.rig.y + 1, G.mission.rig.z + i / 9, 4); await frame(); await frame();
     let sprites = 0; G.scene.traverse((o) => { if (o.isSprite && o.visible && o.material.map === G.fx.dustTex && o.material.color.getHexString() === 'cdb27a') sprites++; });
     const dust = { instances: G.fx.dustBatch.mesh.geometry.instanceCount, sprites };
-    G.toHQ(); return { out, dust, BUDGET };
+    // the ground's close detail (2.35) is made after the title and swapped in: it must be the real 512 texture, and on the GPU
+    const t0 = performance.now(); while (G.world.detail.image.width < 512 && performance.now() - t0 < 20000) await frame(); await frame(); await frame();
+    const gl = G.renderer.getContext(), ground = { size: G.world.detail.image.width, shared: G.world.ground.material.uniforms.uDetail === G.world.roads.material.uniforms.uDetail && G.world.roads.material.uniforms.uDetail.value === G.world.detail, glError: gl.getError() };
+    G.toHQ(); return { out, dust, ground, BUDGET };
   });
   const B = F.BUDGET, scenes = Object.entries(F.out), mean = (k) => scenes.reduce((a, [, v]) => a + v[k], 0) / scenes.length;
   for (const [id, v] of scenes) console.log(`full tier, ${id.padEnd(6)} ${String(v.calls).padStart(4)} calls, ${String(v.tris).padStart(7)} triangles, cattle ${v.cows}`);
@@ -67,7 +71,8 @@ try {
   for (const [id, v] of scenes) { if (v.calls > B.calls.peak) fails.push(`${id}: ${v.calls} draw calls (${B.calls.peak} at most)`); if (v.tris > B.tris.peak) fails.push(`${id}: ${v.tris} triangles (${B.tris.peak} at most)`); if (v.cows > B.cowTris) fails.push(`${id}: ${v.cows} triangles of cattle (${B.cowTris} at most)`); }
   if (mean('calls') > B.calls.typical) fails.push(`a mean of ${Math.round(mean('calls'))} draw calls (${B.calls.typical} at most)`); if (mean('tris') > B.tris.typical) fails.push(`a mean of ${Math.round(mean('tris'))} triangles (${B.tris.typical} at most)`);
   if (F.dust.sprites || F.dust.instances < 100) fails.push(`dust is not one draw (${F.dust.instances} instances, ${F.dust.sprites} sprites)`);
-  console.log(fails.length ? 'FAIL: ' + fails.join('; ') : `the full tier is inside its budget: a mean of ${Math.round(mean('calls'))} draw calls and ${Math.round(mean('tris') / 1000)}k triangles (provisional: ${B.calls.typical} and ${B.tris.typical / 1000}k), and a fight's dust is one draw (${F.dust.instances} puffs)`);
+  if (F.ground.size !== 512 || !F.ground.shared || F.ground.glError || glWarn.length) fails.push(`the ground's detail did not reach the GPU (${JSON.stringify(F.ground)}; ${glWarn.join(' | ')})`);
+  console.log(fails.length ? 'FAIL: ' + fails.join('; ') : `the full tier is inside its budget: a mean of ${Math.round(mean('calls'))} draw calls and ${Math.round(mean('tris') / 1000)}k triangles (provisional: ${B.calls.typical} and ${B.tris.typical / 1000}k), and the ground's detail is on the GPU; a fight's dust is one draw (${F.dust.instances} puffs)`);
   failed = failed || fails.length > 0;
   await browser.close();
 } finally { server.kill(); }
