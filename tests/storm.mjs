@@ -1,0 +1,154 @@
+// Phase 5, step 0 (2.38): what the storm costs today, part by part, and how well what must stay readable reads.
+//   node tests/storm.mjs            (Playwright + Chromium; serves the repo itself; about five minutes)   OUT=file.json keeps the numbers
+// The baseline each step of Phase 5 is measured against before the next is begun. It checks nothing; the numbers are the result.
+// On the full tier (the GPU's name masked, as tests/perf.mjs does), at the iPhone's own picture: 402x666 CSS px at a render scale
+// of 2, as the governor held it on the phone (804x1332 pixels), and once in landscape (844x390).
+//   1. Translucent layers (src/overdraw.js) over the screen, the storm's base and the whole storm, all parts and each part, for
+//      every storm at the bench's storm-edge placement and on the gun; and across the five ?bench scenes as they play.
+//   2. Each part's own cost in this machine's software renderer: the part drawn alone over the opaque world's depth, a few times,
+//      less an empty pass; against the whole frame (through the film grade). Software rasterises on the CPU, so a part's share of the frame is roughly its share of the pixel work; the
+//      milliseconds themselves mean nothing for a phone. Its draw calls and triangles too.
+//   3. Readability: the heart against the funnel round it, on the gun, in every storm (Old Midnight is the night); a telegraph
+//      against the ground round it from the chase camera, by day and at night. Measured in the finished picture (after the film grade).
+//   4. Frame pacing in the storm scene here, with ?bench's account of the slow frames (here the CPU is the GPU, so only what the
+//      game's own work does to pacing is meaningful).
+import { createRequire } from 'node:module';
+import { spawn } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import { writeFileSync } from 'node:fs';
+import path from 'node:path';
+
+const require = createRequire(import.meta.url);
+const { chromium } = require('playwright');
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const PORT = 8000 + Math.floor(Math.random() * 900), URL = `http://127.0.0.1:${PORT}/`;
+const server = spawn('python3', ['-m', 'http.server', String(PORT), '--bind', '127.0.0.1'], { cwd: ROOT, stdio: 'ignore' });
+const RESULT = {};
+
+async function open(browser, width, height) {
+  const page = await browser.newPage({ viewport: { width, height }, deviceScaleFactor: 2 });
+  page.on('console', (m) => { if (m.type() === 'error') console.log('page:', m.text().slice(0, 300)); });
+  await page.addInitScript(() => { for (const C of [WebGLRenderingContext, WebGL2RenderingContext]) { const g = C.prototype.getParameter; C.prototype.getParameter = function (p) { const v = g.call(this, p); return typeof v === 'string' && /swiftshader|llvmpipe|software/i.test(v) ? 'x' : v; }; } });
+  await page.goto(URL + '?perf'); await page.waitForFunction(() => window.__G && window.__G.ui && document.getElementById('loading').hidden && window.__G.perf, null, { timeout: 120000 });
+  await page.evaluate(async () => {
+    const G = window.__G, frame = () => new Promise((r) => requestAnimationFrame(r)), t0 = performance.now();
+    while (G.world.detail.image.width < 512 && performance.now() - t0 < 20000) await frame();
+    Object.assign(G.quality, { scale: 2, min: 2, max: 2, detail: 1, hold: true }); G.renderer.setPixelRatio(2); G.renderer.setSize(innerWidth, innerHeight, false);
+    // the helpers every step below uses, on the page
+    const OD = await import('/src/overdraw.js'), B = await import('/src/bench.js'), P = await import('/src/perf.js'), THREE = await import('/vendor/three.module.min.js');
+    const gl = G.renderer.getContext(), px = new Uint8Array(4);
+    const H = window.__H = { OD, B, P, THREE, frame,
+      async scene(id, storm, gun) { const sc = { ...B.SCENES.find((s) => s.id === id) }; if (storm) sc.storm = storm; if (gun !== undefined) sc.gun = gun; G.paused = false; await B.setScene(G, sc); const m = G.mission; while (m.time < 3) await frame(); return m; },
+      freeze() { G.paused = true; },
+      // the parts, as objects to hide: the storm's own, the sky's and the effects'
+      parts() { const m = G.mission, s = m.storm, o = { funnel: [s.funnel], skirt: s.skirt ? [s.skirt] : [], debris: [s.debris], 'flying cows': s.cows ? [s.cows] : [], 'wall cloud': [G.sky.wall], rain: [G.sky.rain], dust: [G.fx.dustBatch.mesh] };
+        if (m.sats && m.sats.length) o.satellites = m.sats.flatMap((q) => [q.storm.group, q.mark]); return o; },
+      tally(list) { let calls = 0, tris = 0; for (const root of list) root.traverseVisible((q) => { if (!(q.isMesh || q.isPoints || q.isLine)) return; const g = q.geometry, n = g.index ? g.index.count : g.attributes.position.count; calls++; tris += q.isMesh ? n / 3 * (q.isInstancedMesh ? q.count : g.isInstancedBufferGeometry ? g.instanceCount : 1) : 0; }); return { calls, tris: Math.round(tris) }; },
+      // the frame drawn as the game draws it (through the film grade), waited for: what it took
+      draw() { const t = performance.now(); G.film.render(G.scene, G.camera, G.time); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); return performance.now() - t; },
+      // a part drawn alone, over the opaque world's depth, in its own materials, a few times over: what its pixels cost. Timing the
+      // frame with and without it is lost in the noise of a 400 ms software frame; this is not
+      alone(list, reps = 7) { const R = G.renderer, rt = new THREE.WebGLRenderTarget(gl.drawingBufferWidth, gl.drawingBufferHeight, { depthBuffer: true }), cam = G.camera, mask = cam.layers.mask, saved = [];
+        list.forEach((o) => o.traverse((q) => saved.push([q, q.layers.mask])));
+        const prevT = R.getRenderTarget(), prevA = R.autoClear, t = [];
+        try { R.setRenderTarget(rt); R.autoClear = false; R.clear(); for (const [q] of saved) q.layers.set(31); R.render(G.scene, cam); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
+          cam.layers.set(31); for (const [q] of saved) q.layers.set(31); R.clear(true, false, false); R.render(G.scene, cam); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
+          for (let i = 0; i < reps; i++) { const t0 = performance.now(); R.clear(true, false, false); R.render(G.scene, cam); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); t.push(performance.now() - t0); }
+          // and the same with nothing drawn: the fixed cost of a pass, taken off
+          const empty = []; for (const [q] of saved) q.layers.set(30); for (let i = 0; i < reps; i++) { const t0 = performance.now(); R.clear(true, false, false); R.render(G.scene, cam); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); empty.push(performance.now() - t0); }
+          const med = (v) => v.sort((a, b) => a - b)[v.length >> 1]; return Math.max(0, med(t) - med(empty));
+        } finally { for (const [q, m] of saved) q.layers.mask = m; cam.layers.mask = mask; R.setRenderTarget(prevT); R.autoClear = prevA; rt.dispose(); } },
+      cost(list, n = 5) { const vis = list.map((o) => o.visible), a = [], b = []; H.draw(); H.draw();
+        for (let i = 0; i < n; i++) { list.forEach((o) => { o.visible = false; }); a.push(H.draw()); list.forEach((o, k) => { o.visible = vis[k]; }); b.push(H.draw()); }
+        const med = (v) => v.sort((x, y) => x - y)[v.length >> 1]; return { without: med(a), with: med(b) }; },
+      // the finished picture's pixels at world points (after the film grade): drawn, then read straight back from the canvas
+      sample(points) { H.draw(); const W = gl.drawingBufferWidth, Hh = gl.drawingBufferHeight, v = new THREE.Vector3(), out = [];
+        for (const p of points) { v.copy(p).project(G.camera); if (v.z > 1 || Math.abs(v.x) > 1 || Math.abs(v.y) > 1) continue; gl.readPixels(Math.round((v.x * 0.5 + 0.5) * (W - 1)), Math.round((v.y * 0.5 + 0.5) * (Hh - 1)), 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); out.push([px[0], px[1], px[2]]); }
+        return out; },
+      // two sets of pixels compared: luminance (relative, from sRGB), the contrast ratio as WCAG counts it, and how far apart in colour
+      compare(a, b) { const lin = (c) => { c /= 255; return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; }, L = (p) => 0.2126 * lin(p[0]) + 0.7152 * lin(p[1]) + 0.0722 * lin(p[2]);
+        const mean = (s) => [0, 1, 2].map((k) => s.reduce((t, p) => t + p[k], 0) / Math.max(1, s.length)), A = mean(a), Bm = mean(b), la = L(A), lb = L(Bm);
+        return { n: [a.length, b.length], lum: [+la.toFixed(4), +lb.toFixed(4)], ratio: +((Math.max(la, lb) + 0.05) / (Math.min(la, lb) + 0.05)).toFixed(2), rgb: [A.map(Math.round), Bm.map(Math.round)], dist: Math.round(Math.hypot(A[0] - Bm[0], A[1] - Bm[1], A[2] - Bm[2])) }; },
+    };
+  });
+  return page;
+}
+
+const fmt = (s) => s ? `${s.shaded.toFixed(2)} shaded, ${s.seen.toFixed(2)} seen, ${Math.round(s.covered * 100)}% covered, p95 ${s.p95}, max ${s.max}` : 'off screen';
+try {
+  await new Promise((r) => setTimeout(r, 600));
+  const browser = await chromium.launch();
+  for (const [label, w, h] of [['portrait', 402, 666], ['landscape', 844, 390]]) {
+    const page = await open(browser, w, h); RESULT[label] = {};
+    console.log(`\n=== ${label}, ${w}x${h} at x2 ===`);
+    // 1 and 2: every storm at the bench's storm-edge placement, frozen; Agnes on the gun as well
+    for (const [storm, gun] of [['agnes', false], ['pete', false], ['sisters', false], ['midnight', false], ['agnes', true]]) {
+      if (label === 'landscape' && storm !== 'agnes') continue; // one orientation is enough for the rest
+      const R = await page.evaluate(async ([storm, gun]) => {
+        const G = window.__G, H = window.__H; await H.scene('storm', storm, gun); for (let i = 0; i < 10; i++) await H.frame(); H.freeze(); for (let i = 0; i < 4; i++) await H.frame();
+        const m = G.mission, reg = H.OD.stormRegions(G.renderer, G.camera, m.storm), od = H.OD.measure(G.renderer, G.scene, G.camera, G, reg);
+        const parts = H.parts(), cost = {}, all = Object.values(parts).flat();
+        const frame = H.cost([]); cost.frame = { ms: +frame.with.toFixed(1) };
+        const vis = all.filter((o) => o.visible); cost['whole storm'] = { ms: +H.alone(vis).toFixed(1), ...H.tally(vis) };
+        for (const [k, list] of Object.entries(parts)) { const v = list.filter((o) => o.visible); if (!v.length) continue; cost[k] = { ms: +H.alone(v).toFixed(1), ...H.tally(v) }; }
+        return { regions: reg, od, cost, frameMs: frame.with };
+      }, [storm, gun]);
+      const key = gun ? `${storm} on the gun` : storm; RESULT[label][key] = R;
+      console.log(`\n${key}: frame ${R.frameMs.toFixed(0)} ms in software`);
+      for (const r of ['screen', 'base', 'storm']) console.log(`  layers, all, ${r.padEnd(6)} ${fmt(R.od.all[r])}`);
+      for (const [k, v] of Object.entries(R.od.byPart)) console.log(`  layers, ${k.padEnd(11)} screen ${v.screen.shaded.toFixed(2)}, base ${v.base ? v.base.shaded.toFixed(2) : '-'}, storm ${v.storm ? v.storm.shaded.toFixed(2) : '-'} (max ${Math.max(v.screen.max)})`);
+      for (const [k, v] of Object.entries(R.cost)) if (k !== 'frame') console.log(`  cost, ${k.padEnd(12)} ${String(v.ms).padStart(6)} ms (${Math.round(v.ms / R.frameMs * 100)}% of the frame) · ${v.calls} calls, ${v.tris} tris`);
+    }
+    if (label === 'landscape') { await page.close(); continue; }
+    // 3. readability. The heart, on the gun, against the funnel round it; a telegraph, from the chase, against the ground round it
+    const read = await page.evaluate(async () => {
+      const G = window.__G, H = window.__H, THREE = H.THREE, out = {};
+      for (const storm of ['pete', 'agnes', 'sisters', 'midnight']) {
+        const m = await H.scene('gun', storm); const t0 = m.time; while (m.time - t0 < 2.5) await H.frame(); H.freeze(); for (let i = 0; i < 4; i++) await H.frame();
+        const s = m.storm, c = G.camera.position, hp = s.heart.clone(), toCam = c.clone().sub(hp).normalize(), side = new THREE.Vector3().crossVectors(toCam, new THREE.Vector3(0, 1, 0)).normalize(), up = new THREE.Vector3().crossVectors(side, toCam).normalize();
+        const ring = (r, n = 32) => Array.from({ length: n }, (_, i) => { const a = i / n * Math.PI * 2; return hp.clone().addScaledVector(side, Math.cos(a) * r).addScaledVector(up, Math.sin(a) * r).addScaledVector(toCam, 1); });
+        const R = s.heartR; out[storm] = { heartR: +R.toFixed(1), heartK: +s.heartK.toFixed(2), night: +G.sky.uniforms.uNight.value.toFixed(2), ...H.compare(H.sample([hp, ...ring(R * 0.25, 8), ...ring(R * 0.45, 12)]), H.sample(ring(R * 2.2, 32))) };
+      }
+      // telegraphs: one 26 m ahead of the truck, half closed, by day (Agnes) and at night (Old Midnight)
+      for (const storm of ['agnes', 'midnight']) {
+        const m = await H.scene('open', storm, false); const r = m.rig, hx = Math.sin(r.heading), hz = Math.cos(r.heading), x = r.x + hx * 26, z = r.z + hz * 26, rad = 7;
+        G.fx.clearTelegraphs(); const t = G.fx.telegraph(x, z, rad, 4, null); const t0 = m.time; while (m.time - t0 < 1.8) await H.frame(); H.freeze(); for (let i = 0; i < 4; i++) await H.frame();
+        const y = G.fx.ground(t.x, t.z) + 0.5, at = (k, n) => Array.from({ length: n }, (_, i) => { const a = i / n * Math.PI * 2; return new THREE.Vector3(t.x + Math.cos(a) * rad * k, y, t.z + Math.sin(a) * rad * k); });
+        const ground = H.sample(at(1.35, 48)).concat(H.sample(at(1.6, 48)));
+        out[`telegraph, ${storm === 'midnight' ? 'night' : 'day'}`] = { ring: H.compare(H.sample(at(0.95, 48)), ground), disc: H.compare(H.sample(at(0.4, 24)), ground) };
+        G.fx.clearTelegraphs();
+      }
+      return out;
+    });
+    RESULT.readability = read; console.log('\nreadability (finished picture)');
+    for (const [k, v] of Object.entries(read)) if (v.ring) { console.log(`  ${k}: ring ${v.ring.ratio}:1, colour distance ${v.ring.dist} (${v.ring.rgb[0]} on ${v.ring.rgb[1]}); disc ${v.disc.ratio}:1, ${v.disc.dist}`); }
+      else console.log(`  heart, ${k}${v.night ? ' (night)' : ''}: ${v.ratio}:1 against the funnel round it, colour distance ${v.dist} (${v.rgb[0]} on ${v.rgb[1]}), heart radius ${v.heartR} m`);
+    // 1, as played: the translucent layers in the five ?bench scenes, a frame a second for six seconds of each
+    const live = await page.evaluate(async () => {
+      const G = window.__G, H = window.__H, out = {};
+      for (const sc of H.B.SCENES) { G.paused = false; await H.B.setScene(G, sc); const m = G.mission; while (m.time < 2.5) await H.frame(); const v = [];
+        for (let i = 0; i < 6; i++) { const t0 = m.time; while (m.time - t0 < 1) await H.frame(); const reg = H.OD.stormRegions(G.renderer, G.camera, m.storm), r = H.OD.measure(G.renderer, G.scene, G.camera, G, { base: reg.base }, { parts: false }); v.push({ screen: r.all.screen.shaded, base: r.all.base ? r.all.base.shaded : null, max: r.all.screen.max }); }
+        out[sc.id] = v; }
+      return out;
+    });
+    RESULT.live = live; console.log('\ntranslucent layers as the bench scenes play (a frame a second, six seconds)');
+    for (const [k, v] of Object.entries(live)) { const s = v.map((q) => q.screen), b = v.map((q) => q.base).filter((q) => q !== null); console.log(`  ${k.padEnd(6)} screen ${Math.min(...s).toFixed(2)} to ${Math.max(...s).toFixed(2)}${b.length ? `, storm's base ${Math.min(...b).toFixed(2)} to ${Math.max(...b).toFixed(2)} (${b.length} of 6 in view)` : ''}, deepest ${Math.max(...v.map((q) => q.max))}`); }
+    // 4. pacing in the storm scene and, for comparison, open country: ?bench's own measurement and account
+    const pace = await page.evaluate(async () => {
+      const G = window.__G, H = window.__H, out = {}; G.quality.scale = G.quality.min = G.quality.max = 1; G.renderer.setPixelRatio(1); G.renderer.setSize(innerWidth, innerHeight, false);
+      for (const id of ['open', 'storm']) { const frames = []; let last = null;
+        const watch = () => { const n = { cap: G.sky.captures || 0, ring: G.world.nearAt, fly: G.world.flying.length, prog: G.renderer.info.programs.length }, p = last || n; last = n; return { capture: n.cap - p.cap, ring: n.ring !== p.ring ? 1 : 0, thrown: Math.max(0, n.fly - p.fly), 'in the air': n.fly ? 1 : 0, shader: Math.max(0, n.prog - p.prog) }; };
+        G.paused = false; await H.B.setScene(G, H.B.SCENES.find((s) => s.id === id)); const m = G.mission; while (m.time < 2.5) await H.frame();
+        const laps = {}; G.perf.onFrame = (dt, c, t, cpu, L) => { frames.push({ ms: dt * 1000, cpu, ev: watch() }); for (const k in L) laps[k] = (laps[k] || 0) + L[k]; };
+        const t0 = performance.now(); while (performance.now() - t0 < 10000) await H.frame(); G.perf.onFrame = null;
+        for (const k in laps) laps[k] = +(laps[k] / frames.length).toFixed(2);
+        out[id] = { even: H.P.frameStats(frames.map((f) => f.ms)), why: H.P.attribute(frames), line: H.P.attributionLine(H.P.attribute(frames)), laps }; }
+      G.toHQ(); return out;
+    });
+    RESULT.pacing = pace; console.log('\npacing here (software: CPU and GPU are the same processor), at x1');
+    for (const [k, v] of Object.entries(pace)) console.log(`  ${k.padEnd(6)} p50 ${v.even.p50.toFixed(1)} ms, p95 ${v.even.p95.toFixed(1)}, p99 ${v.even.p99.toFixed(1)}, sd ${v.even.sd.toFixed(1)} · cpu by part ${JSON.stringify(v.laps)} · ${v.line}`);
+    await page.close();
+  }
+  await browser.close();
+  if (process.env.OUT) writeFileSync(process.env.OUT, JSON.stringify(RESULT, null, 1));
+} finally { server.kill(); }

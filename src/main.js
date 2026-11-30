@@ -253,7 +253,7 @@ function frame(now) {
     for (let i = 0; i < steps; i++) { if (i) { simT += sdt; fx.update(sdt, simT); if (fx.stopT > 0) fx.stopT = 0; } m.update(sdt, simT, input.axes(), input); }
     storm = m.storm; prox = THREE.MathUtils.clamp(1 - (m.dist - 40) / 500, 0, 1); stormLevel = m.phase === 'won' && m.phaseT > FEEL.deathShot * 0.6 ? 0 : 1; // 2.24: it dies under its own weather, then the sky breaks
     if (m.phase === 'won' && !stormLevel && !m.skyBroke) { m.skyBroke = true; audio.skyBreak(); } // and it is heard to (2.25)
-    viewCamera(dtBase, m);
+    if (perf) perf.mark('sim'); viewCamera(dtBase, m);
     if (!G.paused) G.hud.update(dtBase, m, camera, input.usingTouch, fx.calm);
     audio.beds({ prox: prox * (storm.alive ? 1 : storm.fade * storm.fade), /* (2.25: the roar dies with the funnel, not the moment it is hit) */ storm: G.sky.storm, speed: Math.min(1.4, m.rig.speedFrac), throttle: Math.abs(m.rig.throttle), tension: m.line ? 0.6 : null, playing: !G.paused && !m.result, drift: m.rig.drifting ? 1 : Math.min(1, Math.abs(m.rig.slip || 0) / 14), boost: m.rig.boostT > 0, hail: G.weather.hail, hull: m.rig.hull / m.rig.hullMax });
     audio.score(scoreState(m));
@@ -270,7 +270,8 @@ function frame(now) {
   if (dt > 0) fx.update(dt, simT);
   G.weather.update(dt, simT, m, storm, camera);
   G.world.cull(camera, quality.detail); G.crops && G.crops.update(camera, m && !m.result ? m.rig : null, storm, G.fx.tele); if (m) { const r = m.rig, hx = Math.sin(r.heading), hz = Math.cos(r.heading); G.sky.uniforms.uHead.value.set(r.x + hx * 1.5, r.z + hz * 1.5, hx, hz); G.sky.uniforms.uHeadK.value = G.sky.uniforms.uNight.value * (r.dead ? 0.2 : 1); } else G.sky.uniforms.uHeadK.value = 0; // the headlights at night (2.26)
-  G.sky.update(dtBase, simT, stormLevel, storm, prox, m && !m.result ? m.rig : null); G.sky.capture(renderer, dtBase);
+  if (perf) perf.mark('world'); // (2.38: the game's work in parts, for ?bench's account of its slow frames)
+  G.sky.update(dtBase, simT, stormLevel, storm, prox, m && !m.result ? m.rig : null); if (perf) perf.mark('sky'); G.sky.capture(renderer, dtBase); if (perf) perf.mark('capture');
   if (G.film) { G.film.calm = fx.calm; G.film.render(scene, camera, simT); } else renderer.render(scene, camera); // 2.29: through the film grade (src/film.js)
   if (perf) perf.end(now);
 }

@@ -5,6 +5,7 @@
 // Loaded only with ?bench (src/main.js); tests/perf.mjs uses the same scenes.
 import { STORMS } from './config.js';
 import { TOWNS } from './world.js';
+import { frameStats, attribute, attributionLine } from './perf.js';
 
 const SETTLE = 2.5, MEASURE = 8; // s: let the scene load in and the governor react, then measure
 const frame = () => new Promise((r) => requestAnimationFrame(r));
@@ -49,18 +50,48 @@ export async function runBench(G, quality) {
     ui.status(`Bench ${i + 1} of ${SCENES.length}: ${sc.name}`);
     // the least the governor reached at any point in the scene (settling included), as well as where it ended: a scene can dip
     // and recover inside the window, and the ending alone would hide it (2.35)
-    const low = { scale: quality.scale, detail: quality.detail }, dts = [], calls = [], tris = []; let measuring = false;
-    G.perf.onFrame = (dt, c, t) => { low.scale = Math.min(low.scale, quality.scale); low.detail = Math.min(low.detail, quality.detail); if (measuring) { dts.push(dt); calls.push(c); tris.push(t); } };
+    const low = { scale: quality.scale, detail: quality.detail }, dts = [], calls = [], tris = [], frames = [], watch = watcher(G); let measuring = false;
+    G.perf.onFrame = (dt, c, t, cpu) => { low.scale = Math.min(low.scale, quality.scale); low.detail = Math.min(low.detail, quality.detail); const ev = watch(); if (measuring) { dts.push(dt); calls.push(c); tris.push(t); frames.push({ ms: dt * 1000, cpu, ev }); } };
     await setScene(G, sc); await waitGame(G, SETTLE); measuring = true;
     await waitGame(G, MEASURE); G.perf.onFrame = null;
-    out.push({ ...sc, ...summarise(dts, calls, tris), scale: quality.scale, detail: quality.detail, minScale: low.scale, minDetail: low.detail, px: G.renderer.domElement.height });
+    // (2.38) how even the frames were, and what came before the slow ones; then, outside the measured window, the translucent
+    // layers of three frames of the scene (src/overdraw.js)
+    const od = await layers(G);
+    out.push({ ...sc, ...summarise(dts, calls, tris), scale: quality.scale, detail: quality.detail, minScale: low.scale, minDetail: low.detail, px: G.renderer.domElement.height, even: frameStats(frames.map((f) => f.ms)), why: attribute(frames), od });
   }
   G.input.axes = axes0; G.bot = null; G.setpiece = undefined; G.toHQ(); G.ui.show('title');
   const head = `Tornado Hunter bench · ${new Date().toISOString().slice(0, 16).replace('T', ' ')} · ${innerWidth}×${innerHeight} css px at ×${devicePixelRatio} · GPU: ${gpu}${G.low ? ' · software tier' : ''}`;
   const lines = out.map((r) => `${r.id.padEnd(6)} ${r.fps.toFixed(0).padStart(3)} fps median, ${r.fps5.toFixed(0).padStart(3)} at the 5th percentile, worst ${r.worst.toFixed(0)} ms · ${r.calls.toFixed(0)} calls, ${(r.tris / 1000).toFixed(0)}k tris · scale ×${r.scale.toFixed(2)} (least ×${r.minScale.toFixed(2)}), detail ${r.detail.toFixed(2)} (least ${r.minDetail.toFixed(2)}), ${r.px} px high`);
-  ui.results(head, out, [head, ...lines].join('\n'));
+  // (2.38) frame-time consistency and what preceded the slow frames, one line a scene, under the lines above (unchanged, so runs
+  // compare with every earlier one); then the translucent layers
+  const even = out.map((r) => `${r.id.padEnd(6)} frame ms p50 ${r.even.p50.toFixed(1)}, p95 ${r.even.p95.toFixed(1)}, p99 ${r.even.p99.toFixed(1)}, sd ${r.even.sd.toFixed(1)}, jitter ${r.even.jitter.toFixed(1)} · ${r.even.dropped} dropped, longest slow run ${r.even.worstRun} · ${attributionLine(r.why)}`);
+  const od = out.map((r) => `${r.id.padEnd(6)} translucent layers ${r.od ? `${r.od.screen.shaded.toFixed(2)} a pixel on screen${r.od.base ? `, ${r.od.base.shaded.toFixed(2)} over the storm's base (p95 ${r.od.base.p95}, max ${r.od.base.max})` : ''}, deepest ${r.od.screen.max}` : 'not measured'}`);
+  ui.results(head, out, [head, ...lines, '', ...even, '', ...od].join('\n'));
   window.__bench = { head, results: out };
   return out;
+}
+
+// what the game did on a frame that could cost it one: a reflection captured (src/sky.js, twice a second), a shader compiled or
+// a mesh or texture uploaded for the first time, the near trees rebuilt (src/world.js), a prop thrown, a lightning strike, the
+// governor changing the scale or detail (a scale change resizes the canvas). (Props merely in the air are not counted: in a
+// storm some always are, so they say nothing about one frame against another)
+function watcher(G) {
+  const info = G.renderer.info, w = G.world, q = G.quality; let last = null;
+  const now = () => ({ cap: G.sky.captures || 0, prog: info.programs ? info.programs.length : 0, up: info.memory.geometries + info.memory.textures, ring: w.nearAt, fly: w.flying.length, bolt: G.weather.bolts, scale: q.scale, detail: q.detail });
+  return () => {
+    const n = now(), p = last || n; last = n;
+    return { capture: n.cap - p.cap, shader: Math.max(0, n.prog - p.prog), upload: Math.max(0, n.up - p.up), ring: n.ring !== p.ring ? 1 : 0, thrown: Math.max(0, n.fly - p.fly), bolt: n.bolt - p.bolt, governor: n.scale !== p.scale || n.detail !== p.detail ? 1 : 0 };
+  };
+}
+// the translucent layers of three frames a quarter of a second apart (one alone can catch a muzzle flash), all parts together,
+// on screen and over the storm's base: the mean of each, and the deepest stack seen. Never allowed to stop the bench
+async function layers(G) {
+  try {
+    const OD = await import('./overdraw.js'), m = G.mission, got = [];
+    for (let i = 0; i < 3; i++) { if (i) await waitGame(G, 0.25); const reg = OD.stormRegions(G.renderer, G.camera, m && m.storm); got.push(OD.measure(G.renderer, G.scene, G.camera, G, { base: reg.base }, { parts: false }).all); }
+    const avg = (k) => { const v = got.map((g) => g[k]).filter(Boolean); return v.length ? { shaded: v.reduce((a, s) => a + s.shaded, 0) / v.length, p95: Math.max(...v.map((s) => s.p95)), max: Math.max(...v.map((s) => s.max)) } : null; };
+    return { screen: avg('screen'), base: avg('base') };
+  } catch (e) { console.warn('overdraw', e); return null; }
 }
 
 function panel() {
@@ -69,7 +100,7 @@ function panel() {
     status(t) { st.textContent = t; },
     results(head, rows, text) {
       st.remove(); const el = document.createElement('section'); el.id = 'bench'; el.setAttribute('aria-label', 'Bench results');
-      el.innerHTML = `<h2>Bench results</h2><p class="bench-head"></p><div class="bench-scroll"><table><thead><tr><th>Scene</th><th>fps</th><th>5th pct</th><th>worst ms</th><th>calls</th><th>tris</th><th>least scale</th><th>least detail</th></tr></thead><tbody></tbody></table></div>
+      el.innerHTML = `<h2>Bench results</h2><p class="bench-head"></p><div class="bench-scroll"><table><thead><tr><th>Scene</th><th>fps</th><th>5th pct</th><th>worst ms</th><th>calls</th><th>tris</th><th>least scale</th><th>least detail</th><th>p99 ms</th><th>slow</th><th>layers at base</th></tr></thead><tbody></tbody></table></div>
         <textarea readonly aria-label="Results as text" rows="4"></textarea><div class="bench-row"><button class="slab slab-primary" id="bench-copy">Copy results</button><button class="slab slab-quiet" id="bench-again">Run again</button><button class="slab slab-quiet" id="bench-close">Close</button></div>`;
       el.querySelector('.bench-head').textContent = head; el.querySelector('textarea').value = text;
       const tb = el.querySelector('tbody');
@@ -77,7 +108,7 @@ function panel() {
       const both = (least, end) => [least, Math.abs(least - end) > 0.005 ? `end ${end.toFixed(2)}` : ''];
       for (const r of rows) {
         const tr = document.createElement('tr');
-        for (const v of [r.name, r.fps.toFixed(0), r.fps5.toFixed(0), r.worst.toFixed(0), r.calls.toFixed(0), `${(r.tris / 1000).toFixed(0)}k`, both(r.minScale, r.scale), both(r.minDetail, r.detail)]) {
+        for (const v of [r.name, r.fps.toFixed(0), r.fps5.toFixed(0), r.worst.toFixed(0), r.calls.toFixed(0), `${(r.tris / 1000).toFixed(0)}k`, both(r.minScale, r.scale), both(r.minDetail, r.detail), r.even.p99.toFixed(0), String(r.why.slow), r.od && r.od.base ? r.od.base.shaded.toFixed(2) : '–']) {
           const td = document.createElement('td');
           if (Array.isArray(v)) { td.textContent = v[0].toFixed(2); if (v[1]) { const e = document.createElement('small'); e.textContent = v[1]; td.append(e); } } else td.textContent = v;
           tr.appendChild(td);

@@ -104,7 +104,7 @@ export class Sky {
     return this;
   }
 
-  capture(renderer, dt) { if (!this.cubeCam) return; this.capT -= dt; if (this.capT > 0) return; this.capT = 0.5; this.cubeCam.position.copy(this.camera.position); this.cubeCam.update(renderer, this.scene); this.stormEnv.needsPMREMUpdate = true; }
+  capture(renderer, dt) { if (!this.cubeCam) return; this.capT -= dt; if (this.capT > 0) return; this.capT = 0.5; this.captures = (this.captures || 0) + 1; this.cubeCam.position.copy(this.camera.position); this.cubeCam.update(renderer, this.scene); this.stormEnv.needsPMREMUpdate = true; }
   strike(power = 1) { this.flash = Math.max(this.flash, power); }
   setRain(on) { this.rain.visible = on; }
 
