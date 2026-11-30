@@ -109,13 +109,18 @@ export class Convoy {
       if (storm.alive && sd < FLEE) { dx = u.x - storm.x; dz = u.z - storm.z; dist = 60; want = 55; }            // it is coming: run
       else if (u.active && storm.alive) { dx = storm.x - u.x; dz = storm.z - u.z; dist = sd; want = sd > HOLD + 15 ? Math.min(72, 24 + (sd - HOLD) * 0.9) : 0; } // its phase: close to range, then hold still for the shot
       else if (!storm.alive || td > HOLD) want = dist < 1.5 ? Math.max(0, Math.hypot(rig.vx, rig.vz) * 0.98) : Math.min(98, Math.hypot(rig.vx, rig.vz) + dist * 1.4); // keep station
+      // a windbreak in the way (2.37, src/windbreaks.js): make for its lane or round its end, and keep to that choice
+      if (dist > 3) { const k = Math.min(dist, 150) / dist, wp = this.world.beltDetour ? this.world.beltDetour(u.x, u.z, u.x + dx * k, u.z + dz * k, u.wp) : null; u.wp = wp; if (wp) { dx = wp.x - u.x; dz = wp.z - u.z; want = Math.max(want, 16); } } else u.wp = null;
+      // and if it is wedged all the same (a corner, a building beside a belt): swing a quarter turn for a moment and try again
+      u.prog = (u.prog || 0) + dt; if (u.prog > 1.5) { const moved = Math.hypot(u.x - (u.px ?? u.x), u.z - (u.pz ?? u.z)); if (want > 8 && moved < 2) u.unstick = 1.4; u.px = u.x; u.pz = u.z; u.prog = 0; }
+      if (u.unstick > 0) { u.unstick -= dt; const t = dx; dx = -dz; dz = t; want = Math.max(want, 12); }
       u.speed += (want - u.speed) * Math.min(1, dt * 3);
       if (u.speed > 0.5) {
-        const hd = dist > 3 ? Math.atan2(dx, dz) : rig.heading; let d = hd - u.heading; d = Math.atan2(Math.sin(d), Math.cos(d)); u.heading += d * Math.min(1, dt * 4);
+        const hd = dist > 3 || u.wp || u.unstick > 0 ? Math.atan2(dx, dz) : rig.heading; let d = hd - u.heading; d = Math.atan2(Math.sin(d), Math.cos(d)); u.heading += d * Math.min(1, dt * 4);
         u.x += Math.sin(u.heading) * u.speed * dt; u.z += Math.cos(u.heading) * u.speed * dt;
-        // they plough through fences and saplings like you do, and shoulder off anything solid
+        // they plough through fences and saplings like you do, and shoulder off anything solid, and the windbreaks (2.37)
         const vx = Math.sin(u.heading) * u.speed, vz = Math.cos(u.heading) * u.speed;
-        this.world.near(u.x, u.z, 12, (q) => { if (q.state !== 0) return; const ex = u.x - q.x, ez = u.z - q.z, rr = q.r + 1.8, d2 = ex * ex + ez * ez; if (d2 > rr * rr) return; if (q.kit.soft || q.kit.tree) this.world.launch(q, vx * 0.8, 6 + u.speed * 0.2, vz * 0.8); else { const e = Math.sqrt(d2) || 0.01; u.x = q.x + ex / e * rr; u.z = q.z + ez / e * rr; } });
+        this.world.near(u.x, u.z, 12, (q) => { if (q.state !== 0) return; const ex = u.x - q.x, ez = u.z - q.z, rr = q.r + 1.8, d2 = ex * ex + ez * ez; if (d2 > rr * rr) return; if ((q.kit.soft || q.kit.tree) && !q.belt) this.world.launch(q, vx * 0.8, 6 + u.speed * 0.2, vz * 0.8); else { /* a windbreak's trees it slides along (2.37) */ const e = Math.sqrt(d2) || 0.01; u.x = q.x + ex / e * rr; u.z = q.z + ez / e * rr; } });
       }
     }
     this.sync(dt, t);

@@ -261,7 +261,8 @@ export const TETHER = {
   shake: [0, 3.5, 6],  // camera shake as a lunge goes, close up (none in calm mode)
 };
 
-export const WORLD = { scale: 3, size: 3072, yScale: 1.6, roadSpacing: 512, roadOffset: 256, roadHalf: 6.5, highwayHalf: 9 };
+// north (2.37): -z, up on the headquarters map, so west is -x. Fixed here because the windbreaks are planted against it
+export const WORLD = { scale: 3, size: 3072, yScale: 1.6, roadSpacing: 512, roadOffset: 256, roadHalf: 6.5, highwayHalf: 9, north: { x: 0, z: -1 } };
 
 // Super tornadoes: a temperament each, not a bigger number. `run` is ground speed in m/s.
 export const STORMS = [

@@ -426,6 +426,13 @@ export class Gunner {
       else if (Math.abs(dx) > 0.82) { const off = w.nearestRoadLine(r.z) - r.z; if (Math.abs(off) < 80) dz += clamp(off / 45, -0.55, 0.55); }
     }
     if (Math.abs(r.x) > HALF - 160) dx -= Math.sign(r.x) * 0.9; if (Math.abs(r.z) > HALF - 160) dz -= Math.sign(r.z) * 0.9;
+    // a windbreak across the way (2.37, src/windbreaks.js): make for its lane or round its end, not through the trees
+    { const dl = Math.hypot(dx, dz) || 1, wp = w.beltDetour ? w.beltDetour(r.x, r.z, r.x + dx / dl * 90, r.z + dz / dl * 90, this.beltWp) : null; this.beltWp = wp;
+      if (wp) { const l = Math.hypot(wp.x - r.x, wp.z - r.z) || 1; dx = (wp.x - r.x) / l; dz = (wp.z - r.z) / l;
+        // the opening well off the nose: ease off to turn (scraping along the trees at speed would only smash through them), and
+        // if it is behind, back out first, swinging the nose toward it
+        const fwd = hx * dx + hz * dz; if (fwd < 0.5) throttle = Math.min(throttle, 0.4);
+        if (fwd < -0.1 && sp < 6 && !r.stun && r.air <= 0) { this.backT = 0.9; this.backSteer = (hx * dz - hz * dx) >= 0 ? -1 : 1; return { steer: this.backSteer, throttle: -1 }; } } }
     // normal navigation: buildings, trees, wrecks on the ground and satellite twisters are steered round
     let avoid = 0; const look = 16 + sp * 0.8;
     const see = (x, z, rad, wgt) => { const ox = x - r.x, oz = z - r.z, f = ox * hx + oz * hz; if (f < -2 || f > look) return; const lat = oz * hx - ox * hz; if (Math.abs(lat) < rad) avoid += (lat >= 0 ? -1 : 1) * (1 - Math.max(0, f) / look) * wgt; };

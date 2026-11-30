@@ -14,7 +14,9 @@ async function waitGame(G, s) { const m = G.mission, t0 = m.time; while (G.missi
 export const SCENES = [
   { id: 'open', name: 'Open country', storm: 'pete', place: () => null },
   { id: 'town', name: 'Into Hadley', storm: 'pete', place: (G) => { const t = TOWNS.pete; return [t.x - 150, t.z, Math.PI / 2]; } },
-  { id: 'farm', name: 'Past a farm', storm: 'pete', place: (G) => { const f = G.world.farms[3]; return [f.x - 60, f.z - 70, Math.atan2(60, 70)]; } },
+  // (2.37: from the farm's gate side, between its road and its windbreak, driving east past both; until 2.36 it drove at the farm
+  // from the north-west, where its windbreak now stands. A new baseline for this scene; the other four are as they were)
+  { id: 'farm', name: 'Past a farm', storm: 'pete', place: (G) => { const f = G.world.farms[3], fz = G.world.nearestRoadLine(f.z), side = f.z > fz ? 1 : -1; return [f.x - 110, fz + side * 22, Math.PI / 2]; } },
   { id: 'storm', name: "At Agnes's edge", storm: 'agnes', place: (G) => { const s = G.mission.storm, r = G.mission.rig, a = Math.atan2(r.x - s.x, r.z - s.z); return [s.x + Math.sin(a) * 260, s.z + Math.cos(a) * 260, a + Math.PI + 0.3]; } },
   { id: 'gun', name: 'On the gun', storm: 'agnes', place: () => null, gun: true },
 ];
