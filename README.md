@@ -56,6 +56,7 @@ node tests/layout.mjs          # 44 px targets, 12 px text, no overlaps at 667x3
 node tests/audio.mjs           # the music: rendered offline for a whole fight and measured, then followed through a played one (OUT=dir saves WAVs)
 node tests/perf.mjs            # the low-detail tier holds its frame rate through both set pieces and with the whole convoy in the frame; the full tier stays inside its draw-call and triangle budgets in the five ?bench scenes (trees and cattle too), and the near trees and their chunks agree
 node tests/storm.mjs          # Phase 5, step 0: what the storm costs part by part (translucent layers, its share of the frame, calls and triangles), the heart's and the telegraphs' contrast by day and night, the layers in the five ?bench scenes, and frame pacing (OUT=file.json keeps the numbers; it checks nothing)
+node tests/playtest/lifecycle.mjs  # developer tool: what each fight leaves behind (meshes, shader programs, heap), against tests/playtest/baseline-2.38.json; the automated playtest and its analysis are beside it (tests/playtest/README.md)
 node tests/windbreaks.mjs      # the windbreaks in play: your truck against one, the convoy and the autodrive through and round them, the storm tearing one up
 node tests/driving.probe.mjs   # what the handling numbers mean: corners, drifts, the cost of a tree
 node tests/modelshots.mjs      # the vehicles, looked at: a walk-round of each rig and each convoy vehicle, the chase camera at phone size, the convoy in formation (OUT=dir; it checks nothing, the pictures are the result)
