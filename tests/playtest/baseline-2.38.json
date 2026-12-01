@@ -1,0 +1,1076 @@
+{
+ "note": "Made by: node tests/playtest/analyse.mjs --baseline lifecycle.json play-a.json play-b.json. Lifecycle counts are exact; playtest timing varies from run to run (two runs, to show by how much). Chromium with a software GPU: see tests/playtest/README.md for what carries to a phone.",
+ "lifecycle": {
+  "summary": {
+   "fights": [
+    "pete",
+    "pete",
+    "pete",
+    "pete",
+    "agnes",
+    "sisters",
+    "midnight"
+   ],
+   "perRepeatFight": {
+    "meshes": 16.666666666666668,
+    "heapMB": 4.17,
+    "linked": 3,
+    "recompiles": 1,
+    "leakedGeometries": 27.333333333333332
+   },
+   "errors": 0
+  },
+  "start": {
+   "meshes": 43,
+   "textures": 7,
+   "programs": 17,
+   "heapMB": 30.3,
+   "sceneObjects": 513
+  },
+  "fights": [
+   {
+    "id": "pete",
+    "after": {
+     "meshes": 104,
+     "textures": 12,
+     "programs": 30,
+     "heapMB": 41.7,
+     "sceneObjects": 513
+    },
+    "leaked": {
+     "the truck": 20,
+     "the truck's shadow": 2,
+     "convoy shadow 1": 1,
+     "convoy shadow 2": 1,
+     "convoy shadow 3": 1,
+     "DOROTHY": 1,
+     "other: Mesh": 2
+    },
+    "linked": 14
+   },
+   {
+    "id": "pete",
+    "after": {
+     "meshes": 122,
+     "textures": 12,
+     "programs": 30,
+     "heapMB": 48.7,
+     "sceneObjects": 513
+    },
+    "leaked": {
+     "the truck": 20,
+     "the truck's shadow": 2,
+     "convoy shadow 1": 1,
+     "convoy shadow 2": 1,
+     "convoy shadow 3": 1,
+     "DOROTHY": 1,
+     "other: Mesh": 2
+    },
+    "linked": 3
+   },
+   {
+    "id": "pete",
+    "after": {
+     "meshes": 138,
+     "textures": 12,
+     "programs": 30,
+     "heapMB": 51.4,
+     "sceneObjects": 513
+    },
+    "leaked": {
+     "the truck": 20,
+     "the truck's shadow": 2,
+     "convoy shadow 1": 1,
+     "convoy shadow 2": 1,
+     "convoy shadow 3": 1,
+     "DOROTHY": 1,
+     "other: Mesh": 2
+    },
+    "linked": 3
+   },
+   {
+    "id": "pete",
+    "after": {
+     "meshes": 154,
+     "textures": 12,
+     "programs": 30,
+     "heapMB": 54.2,
+     "sceneObjects": 513
+    },
+    "leaked": {
+     "the truck": 20,
+     "the truck's shadow": 2,
+     "convoy shadow 1": 1,
+     "convoy shadow 2": 1,
+     "convoy shadow 3": 1,
+     "DOROTHY": 1
+    },
+    "linked": 3
+   },
+   {
+    "id": "agnes",
+    "after": {
+     "meshes": 181,
+     "textures": 12,
+     "programs": 30,
+     "heapMB": 54.5,
+     "sceneObjects": 513
+    },
+    "leaked": {
+     "the truck": 20,
+     "the truck's shadow": 2,
+     "convoy shadow 1": 1,
+     "convoy shadow 2": 1,
+     "convoy shadow 3": 1,
+     "DOROTHY": 1,
+     "other: Mesh": 1
+    },
+    "linked": 3
+   },
+   {
+    "id": "sisters",
+    "after": {
+     "meshes": 198,
+     "textures": 12,
+     "programs": 30,
+     "heapMB": 57.2,
+     "sceneObjects": 513
+    },
+    "leaked": {
+     "the truck": 20,
+     "the truck's shadow": 2,
+     "convoy shadow 1": 1,
+     "convoy shadow 2": 1,
+     "convoy shadow 3": 1,
+     "DOROTHY": 1,
+     "their rings": 1
+    },
+    "linked": 3
+   },
+   {
+    "id": "midnight",
+    "after": {
+     "meshes": 214,
+     "textures": 12,
+     "programs": 30,
+     "heapMB": 59.9,
+     "sceneObjects": 513
+    },
+    "leaked": {
+     "the truck": 20,
+     "the truck's shadow": 2,
+     "convoy shadow 1": 1,
+     "convoy shadow 2": 1,
+     "convoy shadow 3": 1,
+     "DOROTHY": 1,
+     "other: Mesh in Group": 5,
+     "other: Mesh": 3
+    },
+    "linked": 3
+   }
+  ]
+ },
+ "playtest": {
+  "runs": [
+   {
+    "commit": "4036274 (2.38; recorded before play.mjs wrote its build)",
+    "date": null,
+    "env": {
+     "px": [
+      201,
+      333
+     ],
+     "dpr": 3,
+     "low": false
+    },
+    "throttle": 1,
+    "scale": null,
+    "errors": 0,
+    "fights": 10,
+    "frames": 21440,
+    "gameMinutes": 16.9,
+    "work": {
+     "cpu": {
+      "p50": 2.4,
+      "p95": 4.2,
+      "p99": 6.2,
+      "max": 154.8
+     },
+     "sim": {
+      "p50": 0.3,
+      "p95": 0.8,
+      "p99": 1.8,
+      "max": 78.8
+     },
+     "world": {
+      "p50": 0.5,
+      "p95": 1,
+      "p99": 2.2,
+      "max": 153.2
+     },
+     "sky": {
+      "p50": 0,
+      "p95": 0.1,
+      "p99": 0.1,
+      "max": 1.9
+     },
+     "capture": {
+      "p50": 0,
+      "p95": 0.7,
+      "p99": 0.9,
+      "max": 5.2
+     },
+     "render": {
+      "p50": 1.4,
+      "p95": 2.5,
+      "p99": 3.8,
+      "max": 14.4
+     }
+    },
+    "workCallers": {},
+    "spikesPct": 0.82,
+    "intervalHitchesPct": 0.19,
+    "gcPerMinuteOfFrames": 120.4,
+    "uploadKBp50": 250,
+    "layoutMaxMs": 0,
+    "shadersInPlayPerFight": 1.6,
+    "meshesLeftPerLaterFight": 17,
+    "heapLowPerFightMB": 4.89,
+    "liftWork": [
+     {
+      "event": "shader linked",
+      "ofHitches": 0.04,
+      "ofFrames": 0,
+      "lift": 45.1
+     },
+     {
+      "event": "mesh/texture created",
+      "ofHitches": 0.07,
+      "ofFrames": 0,
+      "lift": 17.3
+     },
+     {
+      "event": "phase/seat change",
+      "ofHitches": 0.08,
+      "ofFrames": 0.01,
+      "lift": 15.6
+     },
+     {
+      "event": "GC (heap fell)",
+      "ofHitches": 0.38,
+      "ofFrames": 0.03,
+      "lift": 11.4
+     },
+     {
+      "event": "reflection capture",
+      "ofHitches": 0.25,
+      "ofFrames": 0.09,
+      "lift": 2.8
+     },
+     {
+      "event": "phase stagger",
+      "ofHitches": 0.03,
+      "ofFrames": 0.02,
+      "lift": 1.8
+     },
+     {
+      "event": "phase rip",
+      "ofHitches": 0.09,
+      "ofFrames": 0.05,
+      "lift": 1.7
+     },
+     {
+      "event": "phase kill",
+      "ofHitches": 0.03,
+      "ofFrames": 0.02,
+      "lift": 1.5
+     },
+     {
+      "event": "near trees rebuilt",
+      "ofHitches": 0.46,
+      "ofFrames": 0.36,
+      "lift": 1.3
+     },
+     {
+      "event": "seat drive",
+      "ofHitches": 0.55,
+      "ofFrames": 0.52,
+      "lift": 1.1
+     },
+     {
+      "event": "cinematic",
+      "ofHitches": 0.04,
+      "ofFrames": 0.04,
+      "lift": 1.1
+     },
+     {
+      "event": "phase won",
+      "ofHitches": 0.06,
+      "ofFrames": 0.06,
+      "lift": 1.1
+     },
+     {
+      "event": "upload >= 64 KB",
+      "ofHitches": 0.9,
+      "ofFrames": 0.91,
+      "lift": 1
+     },
+     {
+      "event": "phase dorothy",
+      "ofHitches": 0.03,
+      "ofFrames": 0.03,
+      "lift": 1
+     },
+     {
+      "event": "phase chase",
+      "ofHitches": 0.69,
+      "ofFrames": 0.75,
+      "lift": 0.9
+     },
+     {
+      "event": "seat gun",
+      "ofHitches": 0.45,
+      "ofFrames": 0.48,
+      "lift": 0.9
+     },
+     {
+      "event": "phase surge",
+      "ofHitches": 0.06,
+      "ofFrames": 0.07,
+      "lift": 0.9
+     },
+     {
+      "event": "hail",
+      "ofHitches": 0.19,
+      "ofFrames": 0.26,
+      "lift": 0.7
+     },
+     {
+      "event": "prop thrown",
+      "ofHitches": 0.04,
+      "ofFrames": 0.06,
+      "lift": 0.7
+     }
+    ],
+    "liftInterval": [
+     {
+      "event": "mesh/texture created",
+      "ofHitches": 0.05,
+      "ofFrames": 0,
+      "lift": 12.3
+     },
+     {
+      "event": "reflection capture",
+      "ofHitches": 0.41,
+      "ofFrames": 0.09,
+      "lift": 4.6
+     },
+     {
+      "event": "phase dorothy",
+      "ofHitches": 0.07,
+      "ofFrames": 0.03,
+      "lift": 2.6
+     },
+     {
+      "event": "phase stagger",
+      "ofHitches": 0.05,
+      "ofFrames": 0.02,
+      "lift": 2.6
+     },
+     {
+      "event": "cinematic",
+      "ofHitches": 0.07,
+      "ofFrames": 0.04,
+      "lift": 2
+     },
+     {
+      "event": "phase surge",
+      "ofHitches": 0.12,
+      "ofFrames": 0.07,
+      "lift": 1.8
+     },
+     {
+      "event": "GC (heap fell)",
+      "ofHitches": 0.05,
+      "ofFrames": 0.03,
+      "lift": 1.5
+     },
+     {
+      "event": "seat drive",
+      "ofHitches": 0.63,
+      "ofFrames": 0.52,
+      "lift": 1.2
+     },
+     {
+      "event": "hail",
+      "ofHitches": 0.29,
+      "ofFrames": 0.26,
+      "lift": 1.1
+     },
+     {
+      "event": "phase chase",
+      "ofHitches": 0.66,
+      "ofFrames": 0.75,
+      "lift": 0.9
+     },
+     {
+      "event": "phase won",
+      "ofHitches": 0.05,
+      "ofFrames": 0.06,
+      "lift": 0.9
+     },
+     {
+      "event": "phase rip",
+      "ofHitches": 0.05,
+      "ofFrames": 0.05,
+      "lift": 0.9
+     },
+     {
+      "event": "upload >= 64 KB",
+      "ofHitches": 0.76,
+      "ofFrames": 0.91,
+      "lift": 0.8
+     },
+     {
+      "event": "seat gun",
+      "ofHitches": 0.37,
+      "ofFrames": 0.48,
+      "lift": 0.8
+     },
+     {
+      "event": "near trees rebuilt",
+      "ofHitches": 0.29,
+      "ofFrames": 0.36,
+      "lift": 0.8
+     },
+     {
+      "event": "prop thrown",
+      "ofHitches": 0.05,
+      "ofFrames": 0.06,
+      "lift": 0.8
+     }
+    ],
+    "perFight": [
+     {
+      "fight": "pete#1",
+      "won": true,
+      "time": 52,
+      "frames": 1200,
+      "workP50": 2.4,
+      "workP99": 8.8,
+      "workMax": 154.8,
+      "spikes": 20,
+      "hitches": 7,
+      "heapLow": 39,
+      "heapHigh": 67,
+      "shadersInPlay": 5,
+      "meshesAfter": 62
+     },
+     {
+      "fight": "agnes#1",
+      "won": true,
+      "time": 97.8,
+      "frames": 2139,
+      "workP50": 2.4,
+      "workP99": 6.5,
+      "workMax": 39.7,
+      "spikes": 20,
+      "hitches": 4,
+      "heapLow": 49,
+      "heapHigh": 63,
+      "shadersInPlay": 1,
+      "meshesAfter": 31
+     },
+     {
+      "fight": "sisters#1",
+      "won": true,
+      "time": 146.6,
+      "frames": 3096,
+      "workP50": 2.5,
+      "workP99": 6.2,
+      "workMax": 81.3,
+      "spikes": 22,
+      "hitches": 3,
+      "heapLow": 54,
+      "heapHigh": 74,
+      "shadersInPlay": 2,
+      "meshesAfter": 18
+     },
+     {
+      "fight": "midnight#1",
+      "won": true,
+      "time": 110,
+      "frames": 2368,
+      "workP50": 2.5,
+      "workP99": 7.1,
+      "workMax": 19.6,
+      "spikes": 27,
+      "hitches": 4,
+      "heapLow": 57,
+      "heapHigh": 68,
+      "shadersInPlay": 2,
+      "meshesAfter": 17
+     },
+     {
+      "fight": "pete#2",
+      "won": true,
+      "time": 66.2,
+      "frames": 1487,
+      "workP50": 2.3,
+      "workP99": 6.2,
+      "workMax": 18.1,
+      "spikes": 12,
+      "hitches": 2,
+      "heapLow": 65,
+      "heapHigh": 85,
+      "shadersInPlay": 1,
+      "meshesAfter": 17
+     },
+     {
+      "fight": "agnes#2",
+      "won": true,
+      "time": 86.6,
+      "frames": 1907,
+      "workP50": 2.5,
+      "workP99": 6.2,
+      "workMax": 17,
+      "spikes": 12,
+      "hitches": 6,
+      "heapLow": 64,
+      "heapHigh": 80,
+      "shadersInPlay": 1,
+      "meshesAfter": 17
+     },
+     {
+      "fight": "sisters#2",
+      "won": true,
+      "time": 124.3,
+      "frames": 2651,
+      "workP50": 2.5,
+      "workP99": 5.8,
+      "workMax": 17.8,
+      "spikes": 15,
+      "hitches": 3,
+      "heapLow": 70,
+      "heapHigh": 89,
+      "shadersInPlay": 1,
+      "meshesAfter": 16
+     },
+     {
+      "fight": "midnight#2",
+      "won": false,
+      "time": 97.3,
+      "frames": 2095,
+      "workP50": 2.4,
+      "workP99": 6,
+      "workMax": 24,
+      "spikes": 11,
+      "hitches": 2,
+      "heapLow": 73,
+      "heapHigh": 108,
+      "shadersInPlay": 1,
+      "meshesAfter": 18
+     },
+     {
+      "fight": "agnes+force#9",
+      "won": true,
+      "time": 111.2,
+      "frames": 2151,
+      "workP50": 2.4,
+      "workP99": 6.1,
+      "workMax": 20.2,
+      "spikes": 20,
+      "hitches": 5,
+      "heapLow": 76,
+      "heapHigh": 111,
+      "shadersInPlay": 1,
+      "meshesAfter": 17
+     },
+     {
+      "fight": "agnes+lines#9",
+      "won": true,
+      "time": 121.5,
+      "frames": 2356,
+      "workP50": 2.3,
+      "workP99": 5.3,
+      "workMax": 22.1,
+      "spikes": 16,
+      "hitches": 5,
+      "heapLow": 83,
+      "heapHigh": 102,
+      "shadersInPlay": 1,
+      "meshesAfter": 17
+     }
+    ]
+   },
+   {
+    "commit": "2203563",
+    "date": "2026-12-01T05:12:06.625Z",
+    "env": {
+     "px": [
+      201,
+      333
+     ],
+     "dpr": 3,
+     "low": false
+    },
+    "throttle": 1,
+    "scale": 0.5,
+    "errors": 0,
+    "fights": 10,
+    "frames": 20584,
+    "gameMinutes": 16.2,
+    "work": {
+     "cpu": {
+      "p50": 2.5,
+      "p95": 4.4,
+      "p99": 6.4,
+      "max": 167.2
+     },
+     "sim": {
+      "p50": 0.4,
+      "p95": 0.8,
+      "p99": 1.9,
+      "max": 25
+     },
+     "world": {
+      "p50": 0.6,
+      "p95": 1.1,
+      "p99": 2.4,
+      "max": 165.6
+     },
+     "sky": {
+      "p50": 0,
+      "p95": 0.1,
+      "p99": 0.1,
+      "max": 1.9
+     },
+     "capture": {
+      "p50": 0,
+      "p95": 0.7,
+      "p99": 1,
+      "max": 5.3
+     },
+     "render": {
+      "p50": 1.4,
+      "p95": 2.5,
+      "p99": 3.9,
+      "max": 23.3
+     }
+    },
+    "workCallers": {
+     "hud": {
+      "p50": 0.1,
+      "p95": 0.5,
+      "p99": 0.8,
+      "max": 12.6
+     },
+     "audio": {
+      "p50": 0,
+      "p95": 0,
+      "p99": 0.1,
+      "max": 0.2
+     },
+     "fx": {
+      "p50": 0.1,
+      "p95": 0.2,
+      "p99": 0.3,
+      "max": 12.1
+     },
+     "weather": {
+      "p50": 0,
+      "p95": 0.3,
+      "p99": 0.5,
+      "max": 5.6
+     },
+     "cull": {
+      "p50": 0.1,
+      "p95": 0.2,
+      "p99": 0.2,
+      "max": 6.9
+     },
+     "crops": {
+      "p50": 0.2,
+      "p95": 0.3,
+      "p99": 0.7,
+      "max": 25.2
+     }
+    },
+    "spikesPct": 0.81,
+    "intervalHitchesPct": 0.34,
+    "gcPerMinuteOfFrames": 118.2,
+    "uploadKBp50": 251,
+    "layoutMaxMs": 6.2,
+    "shadersInPlayPerFight": 1.4,
+    "meshesLeftPerLaterFight": 17,
+    "heapLowPerFightMB": 4.33,
+    "liftWork": [
+     {
+      "event": "shader linked",
+      "ofHitches": 0.04,
+      "ofFrames": 0,
+      "lift": 49.6
+     },
+     {
+      "event": "mesh/texture created",
+      "ofHitches": 0.07,
+      "ofFrames": 0,
+      "lift": 18.4
+     },
+     {
+      "event": "phase/seat change",
+      "ofHitches": 0.08,
+      "ofFrames": 0.01,
+      "lift": 15.2
+     },
+     {
+      "event": "GC (heap fell)",
+      "ofHitches": 0.35,
+      "ofFrames": 0.03,
+      "lift": 10.6
+     },
+     {
+      "event": "reflection capture",
+      "ofHitches": 0.28,
+      "ofFrames": 0.09,
+      "lift": 3
+     },
+     {
+      "event": "phase kill",
+      "ofHitches": 0.04,
+      "ofFrames": 0.02,
+      "lift": 2.3
+     },
+     {
+      "event": "phase rip",
+      "ofHitches": 0.08,
+      "ofFrames": 0.05,
+      "lift": 1.7
+     },
+     {
+      "event": "near trees rebuilt",
+      "ofHitches": 0.46,
+      "ofFrames": 0.36,
+      "lift": 1.3
+     },
+     {
+      "event": "phase won",
+      "ofHitches": 0.08,
+      "ofFrames": 0.07,
+      "lift": 1.3
+     },
+     {
+      "event": "cinematic",
+      "ofHitches": 0.05,
+      "ofFrames": 0.04,
+      "lift": 1.2
+     },
+     {
+      "event": "seat drive",
+      "ofHitches": 0.54,
+      "ofFrames": 0.49,
+      "lift": 1.1
+     },
+     {
+      "event": "phase surge",
+      "ofHitches": 0.08,
+      "ofFrames": 0.07,
+      "lift": 1.1
+     },
+     {
+      "event": "phase dorothy",
+      "ofHitches": 0.04,
+      "ofFrames": 0.03,
+      "lift": 1.1
+     },
+     {
+      "event": "upload >= 64 KB",
+      "ofHitches": 0.92,
+      "ofFrames": 0.92,
+      "lift": 1
+     },
+     {
+      "event": "phase chase",
+      "ofHitches": 0.67,
+      "ofFrames": 0.75,
+      "lift": 0.9
+     },
+     {
+      "event": "seat gun",
+      "ofHitches": 0.46,
+      "ofFrames": 0.51,
+      "lift": 0.9
+     },
+     {
+      "event": "hail",
+      "ofHitches": 0.2,
+      "ofFrames": 0.26,
+      "lift": 0.8
+     },
+     {
+      "event": "prop thrown",
+      "ofHitches": 0.03,
+      "ofFrames": 0.06,
+      "lift": 0.5
+     }
+    ],
+    "liftInterval": [
+     {
+      "event": "shader linked",
+      "ofHitches": 0.03,
+      "ofFrames": 0,
+      "lift": 39.8
+     },
+     {
+      "event": "mesh/texture created",
+      "ofHitches": 0.07,
+      "ofFrames": 0,
+      "lift": 18.4
+     },
+     {
+      "event": "reflection capture",
+      "ofHitches": 0.43,
+      "ofFrames": 0.09,
+      "lift": 4.8
+     },
+     {
+      "event": "GC (heap fell)",
+      "ofHitches": 0.09,
+      "ofFrames": 0.03,
+      "lift": 2.6
+     },
+     {
+      "event": "set piece falling",
+      "ofHitches": 0.03,
+      "ofFrames": 0.01,
+      "lift": 2.1
+     },
+     {
+      "event": "phase won",
+      "ofHitches": 0.1,
+      "ofFrames": 0.07,
+      "lift": 1.6
+     },
+     {
+      "event": "seat drive",
+      "ofHitches": 0.62,
+      "ofFrames": 0.49,
+      "lift": 1.3
+     },
+     {
+      "event": "phase chase",
+      "ofHitches": 0.77,
+      "ofFrames": 0.75,
+      "lift": 1
+     },
+     {
+      "event": "prop thrown",
+      "ofHitches": 0.06,
+      "ofFrames": 0.06,
+      "lift": 1
+     },
+     {
+      "event": "upload >= 64 KB",
+      "ofHitches": 0.78,
+      "ofFrames": 0.92,
+      "lift": 0.9
+     },
+     {
+      "event": "phase dorothy",
+      "ofHitches": 0.03,
+      "ofFrames": 0.03,
+      "lift": 0.9
+     },
+     {
+      "event": "near trees rebuilt",
+      "ofHitches": 0.29,
+      "ofFrames": 0.36,
+      "lift": 0.8
+     },
+     {
+      "event": "hail",
+      "ofHitches": 0.2,
+      "ofFrames": 0.26,
+      "lift": 0.8
+     },
+     {
+      "event": "seat gun",
+      "ofHitches": 0.38,
+      "ofFrames": 0.51,
+      "lift": 0.7
+     },
+     {
+      "event": "cinematic",
+      "ofHitches": 0.03,
+      "ofFrames": 0.04,
+      "lift": 0.7
+     },
+     {
+      "event": "phase rip",
+      "ofHitches": 0.03,
+      "ofFrames": 0.05,
+      "lift": 0.6
+     },
+     {
+      "event": "phase surge",
+      "ofHitches": 0.04,
+      "ofFrames": 0.07,
+      "lift": 0.6
+     }
+    ],
+    "perFight": [
+     {
+      "fight": "pete#1",
+      "won": true,
+      "time": 56.3,
+      "frames": 1286,
+      "workP50": 2.5,
+      "workP99": 9.2,
+      "workMax": 167.2,
+      "spikes": 24,
+      "hitches": 4,
+      "heapLow": 39,
+      "heapHigh": 69,
+      "shadersInPlay": 5,
+      "meshesAfter": 61
+     },
+     {
+      "fight": "agnes#1",
+      "won": true,
+      "time": 98.7,
+      "frames": 2151,
+      "workP50": 2.5,
+      "workP99": 6.3,
+      "workMax": 48.2,
+      "spikes": 16,
+      "hitches": 7,
+      "heapLow": 46,
+      "heapHigh": 64,
+      "shadersInPlay": 1,
+      "meshesAfter": 33
+     },
+     {
+      "fight": "sisters#1",
+      "won": true,
+      "time": 120.3,
+      "frames": 2572,
+      "workP50": 2.6,
+      "workP99": 6.5,
+      "workMax": 20,
+      "spikes": 22,
+      "hitches": 13,
+      "heapLow": 54,
+      "heapHigh": 78,
+      "shadersInPlay": 1,
+      "meshesAfter": 18
+     },
+     {
+      "fight": "midnight#1",
+      "won": true,
+      "time": 89.8,
+      "frames": 1964,
+      "workP50": 2.4,
+      "workP99": 6,
+      "workMax": 29.9,
+      "spikes": 13,
+      "hitches": 7,
+      "heapLow": 59,
+      "heapHigh": 86,
+      "shadersInPlay": 1,
+      "meshesAfter": 17
+     },
+     {
+      "fight": "pete#2",
+      "won": true,
+      "time": 62.8,
+      "frames": 1416,
+      "workP50": 2.4,
+      "workP99": 5.9,
+      "workMax": 29.6,
+      "spikes": 8,
+      "hitches": 4,
+      "heapLow": 65,
+      "heapHigh": 85,
+      "shadersInPlay": 1,
+      "meshesAfter": 17
+     },
+     {
+      "fight": "agnes#2",
+      "won": true,
+      "time": 93.1,
+      "frames": 2038,
+      "workP50": 2.6,
+      "workP99": 6.3,
+      "workMax": 22,
+      "spikes": 17,
+      "hitches": 5,
+      "heapLow": 62,
+      "heapHigh": 95,
+      "shadersInPlay": 1,
+      "meshesAfter": 17
+     },
+     {
+      "fight": "sisters#2",
+      "won": true,
+      "time": 133.6,
+      "frames": 2839,
+      "workP50": 2.5,
+      "workP99": 6.2,
+      "workMax": 27.1,
+      "spikes": 17,
+      "hitches": 7,
+      "heapLow": 66,
+      "heapHigh": 89,
+      "shadersInPlay": 1,
+      "meshesAfter": 17
+     },
+     {
+      "fight": "midnight#2",
+      "won": true,
+      "time": 97.5,
+      "frames": 2121,
+      "workP50": 2.4,
+      "workP99": 6.5,
+      "workMax": 24.5,
+      "spikes": 22,
+      "hitches": 5,
+      "heapLow": 73,
+      "heapHigh": 107,
+      "shadersInPlay": 1,
+      "meshesAfter": 17
+     },
+     {
+      "fight": "agnes+force#9",
+      "won": true,
+      "time": 108.5,
+      "frames": 2098,
+      "workP50": 2.4,
+      "workP99": 6.1,
+      "workMax": 20,
+      "spikes": 14,
+      "hitches": 7,
+      "heapLow": 76,
+      "heapHigh": 111,
+      "shadersInPlay": 1,
+      "meshesAfter": 17
+     },
+     {
+      "fight": "agnes+lines#9",
+      "won": true,
+      "time": 109.1,
+      "frames": 2109,
+      "workP50": 2.5,
+      "workP99": 6.1,
+      "workMax": 27.8,
+      "spikes": 13,
+      "hitches": 10,
+      "heapLow": 78,
+      "heapHigh": 101,
+      "shadersInPlay": 1,
+      "meshesAfter": 17
+     }
+    ]
+   }
+  ]
+ }
+}
