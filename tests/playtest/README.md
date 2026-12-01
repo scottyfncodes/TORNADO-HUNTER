@@ -25,6 +25,7 @@ Real-device results come only from `?bench` and `?perf` on the phone.
 | `node tests/playtest/analyse.mjs run.json` | The report: pacing, the game's own work by part, what comes with or before hitches (lift), and the worst frames with their context. |
 | `node tests/playtest/analyse.mjs --summary run.json` | The summary as JSON, which is what a baseline keeps. |
 | `node tests/playtest/analyse.mjs --compare before.json after.json` | Before and after, side by side. Each side can be a raw run, a summary or a baseline file. |
+| `OUT=dir [REF=refdir] [ROOT=checkout] node tests/playtest/shots.mjs` | Visual regression. Seven moments of play (the title, each storm a few seconds into a fight, Old Midnight at night, the Sisters, Agnes on the gun, a later fight) are drawn deterministically and compared pixel for pixel with another build's (`REF`). It feeds the game 1/60 s timestamps and a seeded random stream, and starts each moment at a fixed point on the game's clock. Two runs of one build are identical, so any difference between builds is a real change. `ROOT` draws a different checkout, such as a worktree of the baseline. |
 | `node tests/playtest/uploads.mjs` | Which objects send data to the GPU every frame, in each `?bench` scene. |
 
 ### Reading the playtest report
@@ -39,7 +40,8 @@ Real-device results come only from `?bench` and `?perf` on the phone.
 
 1. **Lifecycle (decisive).** `BASELINE=tests/playtest/baseline-2.38.json node tests/playtest/lifecycle.mjs`. Counts and memory don't depend on timing, so this one passes or fails.
 2. **Playtest (informative).** `OUT=after.json node tests/playtest/play.mjs`, then `node tests/playtest/analyse.mjs --compare tests/playtest/baseline-2.38.json after.json`. Timing varies from run to run; the baseline file keeps two 2.38 runs to show by how much. A difference smaller than the gap between them is noise.
-3. **The existing checks:** `node --test tests/*.test.mjs`, `node tests/perf.mjs` (the low tier's budgets) and `node tests/e2e.mjs`.
-4. **Then the phone:** `?bench`, and play with `?perf`.
+3. **Visual:** `OUT=before ROOT=<a worktree of the baseline> node tests/playtest/shots.mjs`, then `OUT=after REF=before node tests/playtest/shots.mjs`. A change with no intended visual effect must show 0 pixels different.
+4. **The existing checks:** `node --test tests/*.test.mjs`, `node tests/perf.mjs` (the low tier's budgets) and `node tests/e2e.mjs`.
+5. **Then the phone:** `?bench`, and play with `?perf`.
 
 `baseline-2.38.json` holds the 2.38 lifecycle summary and two 2.38 playtest summaries.

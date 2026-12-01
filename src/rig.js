@@ -68,6 +68,27 @@ export async function loadModels(ids = ['mule', 'bulldog', 'whippet', 'turret', 
 }
 export const parts = (m, keys) => keys.map((k) => m[k]).filter(Boolean).map((g) => g.clone()); // copies: merge() consumes what it is given
 
+// 2.39: a rig's body materials are shared by every rig built for the same tier, body kind and reflection, and kept for the
+// session. Their colour is in the vertices, so nothing about one truck is in them, and nothing changes them once made (a rig's
+// glows and shadow, which do change, stay its own). Until 2.39 each rig made its own and never freed them, which kept their shader
+// programs alive by leaking them; shared and kept, the programs stay alive without the leak. At most a few sets: tier x modelled
+// or block-built x the reflection map in use
+const BODY_MATS = new Map();
+export function bodyMaterials(envMap, low, modelled) {
+  const key = `${low ? 'low' : 'full'}|${modelled ? 'model' : 'block'}|${envMap ? envMap.uuid : 'none'}`;
+  let m = BODY_MATS.get(key); if (m) return m;
+  const mat = low ? new THREE.MeshLambertMaterial({ vertexColors: true }) : null; // the low tier draws the lot in one Lambert
+  m = {
+    paint: mat || new THREE.MeshStandardMaterial({ vertexColors: true, roughness: modelled ? 0.44 : 0.52, metalness: 0.22, envMap, envMapIntensity: modelled ? 0.9 : 0.75 }),
+    steel: mat || new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.26, metalness: 0.9, envMap, envMapIntensity: 1.1 }),
+    matt: mat || new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.86, metalness: 0.04, envMap, envMapIntensity: 0.3 }),
+    pane: mat || new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.06, metalness: 0.85, envMap, envMapIntensity: 1.5 }),
+    lamp: new THREE.MeshBasicMaterial({ vertexColors: true, fog: false }),
+    rubber: mat || new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.92, metalness: 0, envMap, envMapIntensity: 0.25 }),
+  };
+  BODY_MATS.set(key, m); return m;
+}
+
 function buildModel(def, envMap, glowTex, low, ups = {}) {
   const g = new THREE.Group(), L = def.len, W = def.wid, id = def.id, P = [], K = [], M = [], Gl = [], lit = [], B = def.body, BE = lite(def.body), T = def.trim, TE = lite(def.trim, 0.18);
   const wr = id === 'bulldog' ? 0.78 : 0.64, base = wr + 0.34; // lifted: daylight between tyre and arch
@@ -146,12 +167,7 @@ function buildModel(def, envMap, glowTex, low, ups = {}) {
   if (!MD) for (const sx of [1, -1]) K.push(bev(0.36, 0.26, 0.04, INK, sx * W * 0.38, base + 0.3, -L / 2 - 0.015, 0.01)); // tail-lamp bezels
   // materials: painted body, matt trim, chrome and steel, glass that mirrors the storm, lamps; the low tier draws the lot in one
   // Lambert. A modelled body brings its occlusion with it, so only the mud is added here; block-built parts get the old gradient
-  const y0 = base - 0.45, y1 = base + 0.55, mat = low ? new THREE.MeshLambertMaterial({ vertexColors: true }) : null;
-  const paint = mat || new THREE.MeshStandardMaterial({ vertexColors: true, roughness: MD ? 0.44 : 0.52, metalness: 0.22, envMap, envMapIntensity: MD ? 0.9 : 0.75 });
-  const steel = mat || new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.26, metalness: 0.9, envMap, envMapIntensity: 1.1 });
-  const matt = mat || new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.86, metalness: 0.04, envMap, envMapIntensity: 0.3 });
-  const pane = mat || new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.06, metalness: 0.85, envMap, envMapIntensity: 1.5 });
-  const lamp = new THREE.MeshBasicMaterial({ vertexColors: true, fog: false });
+  const y0 = base - 0.45, y1 = base + 0.55, { paint, steel, matt, pane, lamp, rubber } = bodyMaterials(envMap, low, !!MD);
   if (MD) {
     const bolted = [...P, ...K]; // the workshop's parts, block-built on the modelled body
     g.add(new THREE.Mesh(grime(merge([...parts(MD, ['paint']), ...(bolted.length ? [ao(merge(bolted), 1, y0, base + 0.9, 0.62)] : [])]), y0, y1), paint));
@@ -182,7 +198,6 @@ function buildModel(def, envMap, glowTex, low, ups = {}) {
   g.add(turret); g.userData.turret = turret;
   // wheels: rubber with a tread, steel rims and lugs. Each is a group, turned and steered as one. A modelled wheel has an outer
   // face, so the near-side pair are turned about (side -1: they spin the other way to roll the same way)
-  const rubber = mat || new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.92, metalness: 0, envMap, envMapIntensity: 0.25 });
   const wheelMeshes = MD ? [[merge(parts(MD, ['wheel_trim'])), rubber], [merge(parts(MD, ['wheel_steel'])), steel], ...(MD.wheel_paint ? [[merge(parts(MD, ['wheel_paint'])), paint]] : [])] : (([wt, ws]) => [[merge(wt), rubber], [merge(ws), steel]])(wheelParts(wr, 0.56, low));
   g.userData.wheels = [];
   const track = A.track || W / 2 + (id === 'whippet' ? 0.3 : 0.14);
@@ -212,7 +227,16 @@ export class Rig {
     this.boostT = 0; this.boostCharge = 1; this.stun = 0; this.immune = 0; this.air = 0; this.vy = 0; this.surface = 0;
     this.gripMul = 1; this.pitch = 0; this.roll = 0; this.squat = 0; this.wheelSpin = 0; this.aim = 0; this.throttle = 0; this.dead = false;
   }
-  dispose() { this.scene.remove(this.model); this.scene.remove(this.shadow); }
+  // 2.39: what a rig owns is freed with it: every geometry built for it (merged from copies of the model files, so never theirs),
+  // its glows' sprite materials and its shadow. Not freed, because they are shared: the body materials (bodyMaterials), the one
+  // quad every THREE.Sprite draws with, the glow texture and the reflection map. Safe to call twice. Until 2.39 nothing was freed,
+  // and every fight left its truck's geometry on the GPU (tests/playtest/lifecycle.mjs)
+  dispose() {
+    if (this.disposed) return; this.disposed = true;
+    this.scene.remove(this.model); this.scene.remove(this.shadow);
+    this.model.traverse((o) => { if (o.isSprite) o.material.dispose(); else if (o.isMesh) o.geometry.dispose(); });
+    this.shadow.geometry.dispose(); this.shadow.material.dispose();
+  }
   place(x, z, heading, world) { this.x = x; this.z = z; this.heading = heading; this.vx = this.vz = this.speed = 0; this.y = world.heightAt(x, z); this.sync(world, 0); }
   get topSpeed() { return (this.surface > 0 ? FEEL.rigTopSpeedRoad : FEEL.rigTopSpeedField) * this.def.speed * (this.boostT > 0 ? FEEL.boostMultiplier : 1); }
   get speedFrac() { return Math.min(1.5, Math.hypot(this.vx, this.vz) / (FEEL.rigTopSpeedRoad * this.def.speed)); }

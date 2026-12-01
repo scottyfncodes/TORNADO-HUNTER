@@ -99,3 +99,35 @@ test('the convoy is modelled, and its seats and muzzles are where they were', ()
   });
   for (const k of Object.keys(MODELS)) delete MODELS[k];
 });
+
+// 2.39: a rig frees what it owns and nothing it shares (tests/playtest/lifecycle.mjs found each fight's truck left on the GPU).
+// Owned: every geometry built for it, its glows' sprite materials, its shadow. Shared: the body materials (one set per tier, body
+// kind and reflection, kept for the session), the quad every sprite draws with, the glow texture, the model files' geometry.
+test('a rig frees what it owns, never what it shares, and can be freed twice', () => {
+  for (const m of ['mule', 'turret']) MODELS[m] = readModel(file(m));
+  const watch = (o) => { let n = 0; o.addEventListener('dispose', () => n++); return () => n; };
+  const glow = new THREE.Texture(), env = new THREE.Texture(), mods = { hull: 1, boost: 1, recharge: 1, glow, ups: { plating: 3, turbo: 3 } };
+  const a = new Rig(scene, RIGS[0], env, mods), b = new Rig(scene, RIGS[0], env, mods);
+  const meshes = (r) => { const out = []; r.model.traverse((o) => { if (o.isMesh) out.push(o); }); return out; }, sprites = (r) => { const out = []; r.model.traverse((o) => { if (o.isSprite) out.push(o); }); return out; };
+  const body = [...new Set(meshes(a).map((o) => o.material))];
+  assert.deepEqual(new Set(meshes(b).map((o) => o.material)), new Set(body), 'two Mules share one set of body materials');
+  assert.ok(sprites(a).length > 2 && sprites(a).every((s) => !sprites(b).some((t) => t.material === s.material)), 'each rig has its own glows');
+  assert.ok(a.shadow.material !== b.shadow.material && a.shadow.geometry !== b.shadow.geometry, 'and its own shadow');
+  assert.ok(!meshes(a).some((o) => meshes(b).some((p) => p.geometry === o.geometry)), 'no geometry is shared between two rigs');
+  // what must survive: the shared materials, the sprite quad, the textures, the model files' geometry
+  const shared = [...body, sprites(a)[0].geometry, glow, env, ...Object.values(MODELS.mule).filter((g) => g.isBufferGeometry), ...Object.values(MODELS.turret).filter((g) => g.isBufferGeometry)].map((o) => [o, watch(o)]);
+  const owned = [...new Set(meshes(a).map((o) => o.geometry)), ...sprites(a).map((s) => s.material), a.shadow.geometry, a.shadow.material].map((o) => [o, watch(o)]);
+  // the shared materials, as made: a truck's turn of play must not change them (only its own glows and shadow change)
+  const props = (m) => JSON.stringify([m.color && m.color.getHex(), m.opacity, m.transparent, m.visible, m.roughness, m.metalness, m.envMap && m.envMap.uuid, m.envMapIntensity, m.vertexColors, m.fog, m.side, m.blending, m.depthWrite]);
+  const before = body.map(props), w = { heightAt: () => 0, normalAt: (x, z, o) => o.set(0, 1, 0), surfaceAt: () => 2 };
+  a.alert = 1; a.boostT = 1; a.immune = 1; for (let i = 0; i < 90; i++) a.update(1 / 60, { steer: 0.5, throttle: 1 }, w, 0, 0);
+  assert.deepEqual(body.map(props), before, 'playing a rig does not change the shared materials');
+  a.dispose(); const once = owned.map(([, n]) => n()); a.dispose();
+  assert.ok(once.every((n) => n >= 1), `everything the rig owns is freed (${once.filter((n) => !n).length} not)`); // (a wheel's geometry is its four wheels', so freed four times: harmless)
+  assert.deepEqual(owned.map(([, n]) => n()), once, 'a second dispose frees nothing more');
+  assert.ok(shared.every(([, n]) => n() === 0), `nothing shared is freed (${shared.filter(([, n]) => n() !== 0).length} were)`);
+  assert.ok(meshes(b).every((o) => o.material === body.find((m) => m === o.material)) && body.map(props).join() === before.join(), 'the other rig keeps the materials, as they were');
+  const c = new Rig(scene, RIGS[0], env, mods); assert.ok(meshes(c).every((o) => body.includes(o.material)), 'a rig built later shares them too');
+  const low = new Rig(scene, RIGS[0], env, { ...mods, low: true }); assert.ok(meshes(low).every((o) => !body.includes(o.material)), 'the low tier has its own set');
+  for (const k of Object.keys(MODELS)) delete MODELS[k];
+});

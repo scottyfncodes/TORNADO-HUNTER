@@ -91,7 +91,14 @@ export class Convoy {
       scene.add(g, sh); this.units.push({ role, crew, eye, active: false, driven: false, g, sh, bc, side, back, x: 0, y: 0, z: 0, heading: 0, speed: 0, phase: Math.random() * 6 });
     }
   }
-  dispose() { for (const u of this.units) { this.scene.remove(u.g); this.scene.remove(u.sh); u.g.traverse((o) => { if (o.isMesh) o.geometry.dispose(); }); } for (const m of this.mats) m.dispose(); }
+  // what the convoy owns is freed with it: each vehicle's geometry, its lamps' and beacon's sprite materials and its shadow (2.39:
+  // the sprites and shadows were left behind every fight), and the convoy's materials. Not the quad every THREE.Sprite shares, nor
+  // the glow texture. Safe to call twice
+  dispose() {
+    if (this.disposed) return; this.disposed = true;
+    for (const u of this.units) { this.scene.remove(u.g); this.scene.remove(u.sh); u.g.traverse((o) => { if (o.isSprite) o.material.dispose(); else if (o.isMesh) o.geometry.dispose(); }); u.sh.geometry.dispose(); u.sh.material.dispose(); }
+    for (const m of this.mats) m.dispose();
+  }
   unit(role) { return this.units.find((u) => u.role === role) || null; }
   seat(unit) { for (const u of this.units) u.active = u === unit; }
   // where your eye is in a unit's seat, and where its weapon leaves from (just below and ahead of it)
