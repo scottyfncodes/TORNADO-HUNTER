@@ -28,6 +28,15 @@ function rampGeo() {
   return merge(parts);
 }
 
+// 2.39: the forecast's two materials (the dashes and arrow, and the beam) are made once and kept for the session. Made and freed
+// with each fight, their shader programs were released at its end and built again when the next fight's forecast first showed
+// (tests/playtest/lifecycle.mjs). Only one chase exists at a time. What a chase changes on them (their opacity, as the forecast
+// fades) is put back, with everything else they were made with, when the next one takes them
+const FORECAST = { dash: { color: PALETTE.accent, transparent: true, opacity: 0.8, depthWrite: false, fog: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending },
+  beam: { color: PALETTE.accent, transparent: true, opacity: 0.5, depthWrite: false, fog: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending } };
+const forecastMats = {};
+function forecastMaterial(kind) { const m = forecastMats[kind] || (forecastMats[kind] = new THREE.MeshBasicMaterial()); m.setValues(FORECAST[kind]); return m; }
+
 export class Chase {
   constructor(m) {
     this.m = m; const G = m.G; this.G = G;
@@ -41,21 +50,21 @@ export class Chase {
     const fin = new THREE.PlaneGeometry(14, 4.5); fin.rotateY(Math.PI / 2); fin.translate(0, 2.25, 0);
     const dash = new THREE.BufferGeometry(), pa = flat.attributes.position.array, pb = fin.attributes.position.array, ia = flat.index.array, ib = fin.index.array;
     dash.setAttribute('position', new THREE.Float32BufferAttribute([...pa, ...pb], 3)); dash.setIndex([...ia, ...Array.from(ib, (i) => i + pa.length / 3)]); flat.dispose(); fin.dispose();
-    this.fmat = new THREE.MeshBasicMaterial({ color: PALETTE.accent, transparent: true, opacity: 0.8, depthWrite: false, fog: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending });
+    this.fmat = forecastMaterial('dash');
     this.dashes = new THREE.InstancedMesh(dash, this.fmat, DASHES); this.dashes.frustumCulled = false; this.dashes.renderOrder = 3; G.scene.add(this.dashes);
     const head = new THREE.BufferGeometry(); head.setAttribute('position', new THREE.Float32BufferAttribute([-14, 0, 0, 14, 0, 0, 0, 0, 24, -14, 0, 0, 0, 12, 0, 0, 0, 24, 14, 0, 0, 0, 12, 0, 0, 0, 24], 3)); // a flat head and a standing one
     this.arrow = new THREE.Mesh(head, this.fmat); this.arrow.renderOrder = 3; G.scene.add(this.arrow);
     // and where to meet it: a column of light where it will be a few seconds after the turn. Seen from the wheel the line runs
     // away from you and packs into a sliver at the horizon; a beam reads at any range
     const beam = new THREE.CylinderGeometry(8, 14, 160, 16, 1, true); beam.translate(0, 80, 0);
-    this.bmat = new THREE.MeshBasicMaterial({ color: PALETTE.accent, transparent: true, opacity: 0.5, depthWrite: false, fog: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending });
+    this.bmat = forecastMaterial('beam');
     this.beam = new THREE.Mesh(beam, this.bmat); this.beam.renderOrder = 3; this.beam.frustumCulled = false; G.scene.add(this.beam);
     this.forecast = { on: false, t: 0, pts: [], ang: 0 }; this.hideForecast();
     this._m = new THREE.Matrix4(); this._q = new THREE.Quaternion(); this._v = new THREE.Vector3(); this._s = new THREE.Vector3(1, 1, 1); this._y = new THREE.Vector3(0, 1, 0);
   }
   dispose() {
     for (const r of this.ramps) this.G.scene.remove(r.mesh);
-    this.G.scene.remove(this.dashes, this.arrow, this.beam); this.beam.geometry.dispose(); this.bmat.dispose(); this.geo.dispose(); this.mat.dispose(); this.fmat.dispose(); this.dashes.geometry.dispose(); this.arrow.geometry.dispose();
+    this.G.scene.remove(this.dashes, this.arrow, this.beam); this.beam.geometry.dispose(); this.geo.dispose(); this.mat.dispose(); this.dashes.geometry.dispose(); /* (2.39: not the forecast's materials: kept, see forecastMaterial) */ this.arrow.geometry.dispose();
   }
 
   // ---- the forecast: called by Mission.drive when the storm decides a turn ----
