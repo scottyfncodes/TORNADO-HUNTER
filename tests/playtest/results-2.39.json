@@ -1831,5 +1831,21 @@
  "visual": {
   "fix1": "identical to 2.38 in all 7 moments, pixels and game state",
   "fix1and2": "identical to 2.38 in all 7 moments, pixels and game state"
+ },
+ "iphone": {
+  "note": "Production 2.39 (0930d11), ?bench on the same iPhone as the 2.37 and 2.38 runs, one run, as reported by the tester. The current performance checkpoint. See docs/GAME_DESIGN.md, 10. Technical notes.",
+  "date": "2026-12-01",
+  "fpsMedian": "59 in all five scenes",
+  "fps5thPercentile": "56 to 59",
+  "renderScale": 2.0,
+  "distantDetail": 1.0,
+  "droppedFrames": 5,
+  "consecutiveSlowFrames": 0,
+  "stormAndGunDroppedFrames": 0,
+  "gameWorkMs": "2.4 to 3.8 on average",
+  "against238": {
+   "note": "2.38 two runs, as reported: 59 median everywhere at 2.00 and full detail; 25 and 58 slow frames, 3 and 7 dropped; the farm and the storm the most uneven.",
+   "verdict": "no regression; frame rate within 2.38 run-to-run variation, so no improvement claimed"
+  }
  }
 }
