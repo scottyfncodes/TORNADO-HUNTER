@@ -120,7 +120,8 @@ function faceMaterial(fu, shared) {
         col*=1.0+uFlash*1.2;
         float f=smoothstep(uFogNear,uFogFar*1.4,distance(vW,cameraPosition)); col=mix(col,uFog,f*0.6);
         float edge=(1.0-smoothstep(0.82,1.0,abs(vQ.x)))*(1.0-smoothstep(0.82,1.0,abs(vQ.y)));
-        gl_FragColor=vec4(col,clamp(al*edge*face,0.0,1.0));
+        float A=al*edge*face; if(A<0.03) discard; // only its features are drawn: no layer where there is nothing to see
+        gl_FragColor=vec4(col,clamp(A,0.0,1.0));
         #include <colorspace_fragment>
       }`,
   });

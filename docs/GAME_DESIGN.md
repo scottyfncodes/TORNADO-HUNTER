@@ -197,7 +197,7 @@ Until 2.41 the storm was a funnel with a glowing heart, and the fight came down 
 - **Damage shows on it**: it flinches at every hit in an opening (face, body and arms), its arms fray as it loses bands, it wobbles harder and darkens with rage; weakened it pants; on the lines it panics.
 - On the title it plays to the camera: it sneers, laughs, beckons and roars.
 
-Three draw calls (face, arms, the arms' dust) and a fourth while it holds something.
+Three draw calls (face, arms, the arms' dust) and a fourth while it holds something. The arms are opaque cut-outs (no translucent layer over the storm or the sky) and the face draws only its features: `tests/perf.mjs` reads a mean of 215 draw calls in the five ?bench scenes (budget 250) and 1.14 translucent layers over the storm's base, p95 2 (budget 1.3 and 3; 1.19 in 2.37). The first build, with soft translucent arms and the whole face patch shaded, read 1.37.
 
 ### The five phases
 
