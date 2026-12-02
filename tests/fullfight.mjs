@@ -23,7 +23,7 @@ const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const PORT = 8000 + Math.floor(Math.random() * 900), URL = `http://127.0.0.1:${PORT}/`;
-const DRIVERS = (process.env.DRIVERS || 'chase').split(','); // 2.40: chase (at the storm, as ever), herd (between it and its town)
+const DRIVERS = (process.env.DRIVERS || 'chase').split(','); // 2.40: chase (at the storm, as ever), herd (between it and its town at the wheel), herd+ (and off the turret to do it)
 const RIGS = (process.env.RIGS || 'mule').split(','), RUNS = +(process.env.RUNS || 2), SKILLS = (process.env.SKILLS || 'sharp,thumb,novice').split(','), FAST = +(process.env.FAST || 6);
 const server = spawn('python3', ['-m', 'http.server', String(PORT), '--bind', '127.0.0.1'], { cwd: ROOT, stdio: 'ignore' });
 const AIM = { thumb: { deg: 3.5, delay: 0.4, rest: -0.7 }, novice: { deg: 5, delay: 0.5, rest: -0.6 } }; // degrees off, seconds to swing onto a new target, how often it is off the trigger (-1 never, 1 always)
@@ -42,23 +42,23 @@ export async function fight(page, { id, skill, seed, daily, rig = 'mule', fast =
     if (daily) G.startDaily('practice', daily); else G.startMission(STORMS.find((s) => s.id === id));
     G.fast = fast; const m = G.mission, s = m.storm, trail = { jukes: [], attacks: [] };
     const jr = m.rj, ra = m.ra; m.rj = () => { const v = jr(); trail.jukes.push(+v.toFixed(6)); return v; }; m.ra = () => { const v = ra(); trail.attacks.push(+v.toFixed(6)); return v; };
-    // 2.40, DRIVERS=herd: the herder reads the storm plate's path, and when a town is next it drives to a point 150 m out from the
-    // storm toward that town; on the gun, when the coach line says a town is next, it takes the wheel to head it off, and takes the
-    // turret back once it is between them
+    // 2.40, DRIVERS=herd: the herder reads the storm plate's path, and whenever it has the wheel (the approach, between bands) and a
+    // town is next, it drives to a point 150 m out from the storm toward that town. herd+ also leaves the turret when the coach line
+    // says a town is next, to head it off, and takes the turret back once it is between them (position bought with time on the gun)
     const herdPoint = () => { const f = m.ai.focus; if (!f || f.kind !== 'town' || (m.phase !== 'chase' && m.phase !== 'surge')) return null; const l = Math.hypot(f.x - s.x, f.z - s.z) || 1; return l > 900 ? null : [s.x + (f.x - s.x) / l * 150, s.z + (f.z - s.z) / l * 150]; };
     const axes0 = G.input.axes, steer = (r, tx, tz) => { const dx = tx - r.x, dz = tz - r.z, l = Math.hypot(dx, dz) || 1, hx = Math.sin(r.heading), hz = Math.cos(r.heading); return Math.max(-1, Math.min(1, (hx * dz / l - hz * dx / l) * 3)); };
     G.input.axes = () => {
       const r = m.rig; if (m.view !== 'drive') return { steer: 0, throttle: 0 };
       if (m.phase === 'rip' && m.home) { const d = m.ringDist - m.dropR; return { steer: steer(r, s.ax, s.az), throttle: d > 30 ? 1 : 0.55 }; }
       if (m.surge) return { steer: steer(r, r.x + (r.x - m.surge.x), r.z + (r.z - m.surge.z)), throttle: 1 }; // OUTRUN THE WALL
-      const h = driver === 'herd' && herdPoint(); if (h) return { steer: steer(r, h[0], h[1]), throttle: 1 }; // 2.40: between it and the town it is going for
+      const h = driver.startsWith('herd') && herdPoint(); if (h) return { steer: steer(r, h[0], h[1]), throttle: 1 }; // 2.40: between it and the town it is going for
       return { steer: steer(r, s.x + s.vx * 1.2, s.z + s.vz * 1.2), throttle: 1 };
     };
     try {
       while (!m.result && m.time < 300) {
         if (m.view === 'drive' && /BOOST/.test(m.coachLine()) && m.rig.boostCharge >= 1 && m.rig.boost()) G.audio.boost();
         if (m.phase === 'rip' && m.dropped && m.deploySweet()) m.act(); // 2.29: DEPLOY on the needle's green
-        if (driver === 'herd' && m.phase === 'chase' && !m.result) {
+        if (driver === 'herd+' && m.phase === 'chase' && !m.result) {
           if (m.view === 'gun' && !m.gn.mount && m.threatened() && m.time - m.seatT > 3) m.leaveGun(true);
           else if (m.view === 'drive' && m.inZone && !m.threatened() && m.autoHold <= 0 && m.time - m.seatT > 1.5) m.act();
         }
@@ -93,10 +93,10 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
       const low = SKILLS.find((k) => k !== 'sharp'); if (low && sc('sharp').length && sc(low).length) ok(mean(sc('sharp')) > mean(sc(low)), `${id}: a sharp gunner does not grade above a ${low} one`);
     }
     // 2.40: the same fights, chased and herded: getting between the storm and the town it is going for prevents more of its damage
-    if (DRIVERS.includes('herd') && DRIVERS.includes('chase')) {
-      const share = (d) => { const R = rows.filter((r) => r.driver === d && r.saved !== null); return R.reduce((a, r) => a + r.saved, 0) / (R.length || 1); };
-      console.log(`  damage prevented, mean share: chase ${(share('chase') * 100).toFixed(0)}%  herd ${(share('herd') * 100).toFixed(0)}%`);
-      ok(share('herd') > share('chase'), `herding prevented no more than chasing (${(share('herd') * 100).toFixed(0)}% against ${(share('chase') * 100).toFixed(0)}%)`);
+    if (DRIVERS.length > 1) {
+      const share = (d, id) => { const R = rows.filter((r) => r.driver === d && r.saved !== null && (!id || r.id === id)); return R.reduce((a, r) => a + r.saved, 0) / (R.length || 1); };
+      for (const id of [...new Set(rows.map((r) => r.id)), null]) console.log(`  damage prevented, mean share${id ? ' ' + id.padEnd(8) : ' all     '}: ${DRIVERS.map((d) => `${d} ${(share(d, id) * 100).toFixed(0)}%`).join('  ')}`);
+      if (DRIVERS.includes('herd') && DRIVERS.includes('chase')) ok(share('herd') > share('chase'), `herding at the wheel prevented no more than chasing (${(share('herd') * 100).toFixed(0)}% against ${(share('chase') * 100).toFixed(0)}%)`);
     }
     // the same gunner on every rig: the crit share the grade reads comes out about the same, where the count it read until 2.13
     // ran about 1.4 times the Mule's on the Bulldog and half of it on the Whippet

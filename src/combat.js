@@ -525,8 +525,9 @@ export class Mission {
     // how fast: it prowls at INSTINCT.cruise of its run, and fear, desperation or a pounce take it to all of it (no rubber band:
     // a storm nobody is near goes as fast as the storm nobody hunts)
     let sp = this.def.run * (1 + this.rematch * 0.1) * (1 + 0.06 * this.stage) * a.speed;
-    // whatever the storm, it never outruns your rig across open country until you are on top of it
-    if (d > 170) sp = Math.min(sp, FEEL.rigTopSpeedField * this.rig.def.speed * 0.94);
+    // whatever the storm, it never outruns your rig across open country until you are on top of it (2.40: 0.86 of it, from 0.94:
+    // a storm running from the guns stays inside the autodrive's reach, which holds 0.92 of the rig's top speed)
+    if (d > 170) sp = Math.min(sp, FEEL.rigTopSpeedField * this.rig.def.speed * 0.86);
     // weakened, it staggers: whatever it feels, it cannot run (2.40); hooked, it is pinned on the line
     if (this.phase === 'stagger') sp = this.def.run * (1 + this.rematch * 0.1) * INSTINCT.cruise * 0.6; else if (this.phase === 'rip' || this.phase === 'dorothy' || this.phase === 'kill') sp *= FEEL.hookedSpeed; // pinned on the line else if (this.phase === 'surge') sp = this.def.run * 1.35;
     if (over) sp = this.phase === 'won' ? 0 : sp * 0.5;

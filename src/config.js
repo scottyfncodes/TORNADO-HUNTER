@@ -307,7 +307,7 @@ export const INSTINCT = {
 export const HUNT = {
   value: { house: 260, shop: 420, church: 1400, tower: 1800, elevator: 3200, barn: 180, silo: 90, windmill: 25, pole: 12 },
   critical: { church: 'church', tower: 'water tower', elevator: 'grain elevator' },
-  life: 180, dt: 1 / 20, feedHeal: 0.05,
+  life: 180, dt: 1 / 20, feedHeal: 0.03,
 };
 
 export const WORLD = { scale: 3, size: 3072, yScale: 1.6, roadSpacing: 512, roadOffset: 256, roadHalf: 6.5, highwayHalf: 9, north: { x: 0, z: -1 } };
