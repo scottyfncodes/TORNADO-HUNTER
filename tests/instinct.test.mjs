@@ -130,7 +130,7 @@ test('the pursuit (2.41): pressed, a fresh storm sprints past its run and tires 
   }
   // cut off, it loses its wind; a sharp turn costs it too; it gets it back when it is left alone
   const m = new Mind({ def: storm('pete'), rng: stream(1, 'juke') }); m.rest(0.75); assert.equal(m.wind, 0.75); m.blow(INSTINCT.interceptWind); assert.ok(Math.abs(m.wind - 0.45) < 1e-9);
-  const me = { x: 0, z: 0, vx: 0, vz: 0, strength: 1 }; for (let t = 0; t < 4; t += 0.05) m.step(0.05, me, [], [], { pursuit: true }); assert.ok(m.wind > 0.6 && m.wind <= 0.75, `left alone it did not get its wind back (${m.wind.toFixed(2)})`);
+  const me = { x: 0, z: 0, vx: 0, vz: 0, strength: 1 }; for (let t = 0; t < 4; t += 0.05) m.step(0.05, me, [], [], { pursuit: true }); assert.ok(Math.abs(m.wind - Math.min(0.75, 0.45 + 4 * INSTINCT.recover)) < 0.02, `left alone it did not get its wind back at INSTINCT.recover (${m.wind.toFixed(2)})`);
 });
 
 test('the same seed is the same storm; another seed is another', () => {

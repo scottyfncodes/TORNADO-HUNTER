@@ -178,7 +178,7 @@ export const GRADE = {
   // through a town grades below one turned away from it. (Until 2.40: time 0.35, hull 0.25, acc 0.15, crits 0.15, close 0.1)
   weights: { saved: 0.4, time: 0.15, hull: 0.15, acc: 0.1, crits: 0.12, close: 0.08 },
   savedZero: 0.2, savedFull: 0.9,           // share of the potential damage prevented: nothing for this part below the first, full marks at the second
-  par: { pete: 45, agnes: 78, sisters: 80, midnight: 76 }, // s: full marks for time at par (a clean fight by a gunner who never misses), none at timeZero times par. (40, 72, 75 until 2.11: measured on a test clock that ran wreckage ahead of the truck; no played fight reached them)
+  par: { pete: 68, agnes: 100, sisters: 120, midnight: 95 }, // (2.41: the pursuit is part of every band now: the sharp gunner's median with it, tests/fullfight.mjs. Until 2.41: 45, 78, 80, 76) // s: full marks for time at par (a clean fight by a gunner who never misses), none at timeZero times par. (40, 72, 75 until 2.11: measured on a test clock that ran wreckage ahead of the truck; no played fight reached them)
   timeZero: 3,                              // (2.2 until 2.11: a 90-second first win of Skinny Pete scored nothing for time)
   accZero: 0.2, accFull: 0.85,              // share of turret rounds that hit something you can hurt (nothing below 0.3 until 2.11)
   // the share of turret rounds that were critical (the seam on a band, dead centre on wreckage), for full marks. A share, not a
@@ -298,13 +298,13 @@ export const INSTINCT = {
   // ---- 2.41: the pursuit. Until it is run down, a hunted storm sprints from whoever is on it, and the turret waits ----
   sprint: 1.4,             // share of its `run` it sprints at, fresh and pressed hard: it falls toward `run` as its wind goes
   sprintCap: 0.92,         // and never faster than this share of your rig's top speed on a road: off the road a fresh one outruns you
-  recover: 1 / 20,         // wind it gets back a second while nobody is pressing it
+  recover: 1 / 30,         // wind it gets back a second while nobody is pressing it
   turnCost: 0.05,          // wind a sharp change of course costs it, a radian
   interceptWind: 0.3,      // wind it loses when you cut it off (an intercept, src/chase.js)
   tiring: 0.5,             // wind under which it is tiring (said once a band)
   winded: 0.12,            // wind under which it is run down: it slows, and the guns come up
   spent: 0.8,              // share of its speed a storm with no wind left keeps (one never hunted has all its wind)
-  windBands: [1, 0.75, 0.6], // the wind it has at the start of each band (it bolts fresh after you tear one off, but less so)
+  windBands: [1, 0.5, 0.35], // the wind it has at the start of each band: the first pursuit is the long one, later bands it bolts in bursts
   pursuitThrow: 480,       // m it throws from while it is running from you (360 otherwise), and it throws 15% more often
   arouseRate: 0.8,         // 1/s it speeds up or eases off: no unnatural acceleration
   hunger: [0.6, 1 / 60, 4000], // where hunger starts, what it gains a second, and $k fed that takes one whole hunger away

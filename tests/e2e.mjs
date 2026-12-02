@@ -163,7 +163,7 @@ try {
     const until = async (c, secs, what) => { const t0 = m.time; while (!c()) { if (m.time - t0 > secs) throw new Error(`timed out: ${what} (phase ${m.phase}, cine ${m.cine && m.cine.kind}, reload ${m.reload}, dist ${Math.round(m.dist)}, rockets on ${G.fx.rockets.filter((r) => r.on).length})`); await frame(); } };
     const note = (k) => { out.notes[k] = m.coachLine(); out.tones = out.tones || {}; out.tones[k] = document.getElementById('hud-coach').className; };
     // into the zone: put on the gun by the game
-    m.rig.place(s.x + 150, s.z, -Math.PI / 2, G.world); m.storm.vx = 0; await until(() => m.view === 'gun', 5, 'auto seat'); note('auto'); await frame(); await frame(); out.tones.auto = document.getElementById('hud-coach').className;
+    m.ai.blow(1); m.rig.place(s.x + 150, s.z, -Math.PI / 2, G.world); m.storm.vx = 0; /* (2.41: run it down first: the turret waits for that) */ await until(() => m.view === 'gun', 5, 'auto seat'); note('auto'); await frame(); await frame(); out.tones.auto = document.getElementById('hud-coach').className;
     while (s.bandsLeft > 1) { await until(() => m.phase === 'chase', 30, 'chase'); if (m.view !== 'gun') m.enterGun('auto'); m.damageStorm(m.hp + 1, { x: s.x, y: 40, z: s.z }); note('band'); }
     await until(() => m.phase === 'chase', 30, 'last band'); m.damageStorm(m.hp + 1, { x: s.x, y: 40, z: s.z }); note('harpoon');
     await until(() => { if (m.phase === 'stagger' && !m.harpoonBusy) G.debug.harpoon(); return m.phase === 'rip'; }, 20, 'hook'); note('bus');

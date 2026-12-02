@@ -155,7 +155,7 @@ export class Mission {
   // ---- the action button at the wheel. In a chase it takes your turret; in the finale it puts you in the seat whose turn it is ----
   act() {
     const s = this.storm, b = s.band; if (this.result || !b) return false;
-    if (this.phase === 'chase') { if (this.sp.busy || !this.runDown) { if (!this.runDown) this.call('RUN IT DOWN FIRST', 'warn', 0.8, 1); return false; } if (this.sp.armed) this.sp.cancel(); this.enterGun('manual'); return true; } // not while the elevator is coming down, nor before it is run down (2.41)
+    if (this.phase === 'chase') { if (this.sp.busy || !this.runDown) { if (!this.runDown && !this.sp.busy) this.call('RUN IT DOWN FIRST', 'warn', 0.8, 1); return false; } if (this.sp.armed) this.sp.cancel(); this.enterGun('manual'); return true; } // not while the elevator is coming down, nor before it is run down (2.41)
     if (this.phase === 'stagger') { this.enterGun('harpoon'); return true; }
     if (this.phase === 'rip') { if (!this.dropped) return false; if (this.deploySweet()) this.deployNow = true; else this.tumble(); return true; } // DEPLOY, once she is on the ground, on the needle (done at the top of the next step: it changes which rig is yours)
     if (this.phase === 'kill') { this.enterGun('kill'); return true; } // phase 5 is fired from the turret
@@ -281,7 +281,7 @@ export class Mission {
   }
   actionState() {
     const ph = this.phase, d = this.dist;
-    if (ph === 'chase' && !this.runDown) return { label: 'GUNS', ready: false, fill: 1 - this.ai.wind / Math.max(0.01, this.ai.windMax), hint: 'RUN IT DOWN' }; // (2.41: the button fills as it tires)
+    if (ph === 'chase' && !this.runDown && !this.sp.busy) return { label: 'GUNS', ready: false, fill: 1 - this.ai.wind / Math.max(0.01, this.ai.windMax), hint: 'RUN IT DOWN' }; // (2.41: the button fills as it tires)
     if (ph === 'chase') return this.sp.busy ? { label: 'GUNS', ready: false, fill: 0, hint: 'NOT NOW' } : { label: 'GUNS', ready: true, fill: 0, hint: d > this.zone ? 'AUTODRIVE' : 'IN RANGE' };
     if (ph === 'stagger') return { label: 'HARPOON', ready: !this.harpoonBusy, danger: true, fill: 0, hint: `${Math.ceil(this.staggerT)} s` };
     if (ph === 'rip') return this.dropped ? { label: 'DEPLOY', ready: true, danger: true, fill: 0, hint: `${Math.ceil(this.hookT)} s` } : { label: 'DOROTHY', ready: false, fill: 0, hint: `${Math.max(0, Math.round((this.ringDist - this.dropR) / 5) * 5)} M` };

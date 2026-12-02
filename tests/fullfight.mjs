@@ -54,7 +54,7 @@ export async function fight(page, { id, skill, seed, daily, rig = 'mule', fast =
       if (m.surge) return { steer: steer(r, r.x + (r.x - m.surge.x), r.z + (r.z - m.surge.z)), throttle: 1 }; // OUTRUN THE WALL
       const dg = dodge(r); if (dg) return dg;
       const h = driver.startsWith('herd') && herdPoint(); if (h) return { steer: steer(r, h[0], h[1]), throttle: 1 }; // 2.40: between it and the town it is going for
-      const d = Math.hypot(r.x - s.x, r.z - s.z) || 1; if (m.pursuit && d < 170) return { steer: steer(r, s.x + (r.x - s.x) / d * 110, s.z + (r.z - s.z) / d * 110), throttle: 1 }; // 2.41: on it in the pursuit, 110 m off, not into the funnel
+      const d = Math.hypot(r.x - s.x, r.z - s.z) || 1; if (m.pursuit && d < 200) return { steer: steer(r, s.x + (r.x - s.x) / d * 150, s.z + (r.z - s.z) / d * 150), throttle: 1 }; // 2.41: on it in the pursuit, 150 m off, not into the funnel
       return { steer: steer(r, s.x + s.vx * 1.2, s.z + s.vz * 1.2), throttle: 1 };
     };
     try {
