@@ -1,7 +1,8 @@
 // The first 60 seconds, played in a real browser: node tests/firstminute.mjs  (Playwright + Chromium; serves the repo itself)
 // GAME_DESIGN.md section 2 promises a beat every few seconds. This plays the opening of every storm with a scripted player
 // and records when each beat actually lands, and every callout, so two that land on top of each other show up.
-//   The driver follows the coach line: steers at the storm, boosts when it is told to, never dodges.
+//   The driver follows the coach line: steers at the storm, boosts when it is told to, (2.41) holds off 150 m in the pursuit
+//   and steers off anything marked to land on it.
 //   The gunner is the test aimer (gunner.js bot) at two skills: sharp (on the seam) and sloppy (lags the target).
 // Options: AUDIT=1 prints the full timeline. The checks are the windows in the design table, with a little slack.
 import { createRequire } from 'node:module';
@@ -38,7 +39,11 @@ async function opening(page, { id, skill, seed, coach }) {
     const axes0 = G.input.axes;
     G.input.axes = () => {
       const r = m.rig, s = m.storm; if (m.view !== 'drive') return { steer: 0, throttle: 0 };
-      const tx = s.x + s.vx * 1.2 - r.x, tz = s.z + s.vz * 1.2 - r.z, l = Math.hypot(tx, tz) || 1, hx = Math.sin(r.heading), hz = Math.cos(r.heading);
+      const dodge = (r) => { const z = m.hz.find((q) => q && q.state === 'fly' && m.willHit(q)); if (!z) return null; const hx = Math.sin(r.heading), hz = Math.cos(r.heading), side = hx * (z.h.tz - r.z) - hz * (z.h.tx - r.x); return { steer: side > 0 ? -1 : 1, throttle: 1 }; }; // 2.41: it dodges what is marked to land on it, as a player does
+      const dg = dodge(r); if (dg) return dg;
+      // (2.41: in the pursuit it holds off 150 m once it is on it, beside the funnel rather than into it)
+      const d = Math.hypot(r.x - s.x, r.z - s.z) || 1, hold = m.pursuit && d < 200, px = hold ? s.x + (r.x - s.x) / d * 150 : s.x + s.vx * 1.2, pz = hold ? s.z + (r.z - s.z) / d * 150 : s.z + s.vz * 1.2;
+      const tx = px - r.x, tz = pz - r.z, l = Math.hypot(tx, tz) || 1, hx = Math.sin(r.heading), hz = Math.cos(r.heading);
       return { steer: Math.max(-1, Math.min(1, (hx * tz / l - hz * tx / l) * 3)), throttle: 1 };
     };
     try {
@@ -48,6 +53,7 @@ async function opening(page, { id, skill, seed, coach }) {
         if (m.rig.boostT > 0) first('boost');
         if (m.inZone) first('zone');
         if (m.view === 'gun') first('guns');
+        if (m.runDown) first('rundown');
         if (m.firing > 0 || m.gn.shotT > 0) first('fire');
         if (m.stats.snaps > 0) first('band');
         if (G.weather.spell > 0) first('hail');
@@ -76,15 +82,18 @@ try {
     const R = await opening(page, { id, skill, seed, coach: id === 'pete' && seed === 1 });
     rows.push({ id, skill, seed, ...R });
     const t = (k) => (R.T[k] === undefined ? '  -  ' : String(R.T[k]).padStart(5));
-    console.log(`${id.padEnd(8)} ${skill.padEnd(6)} seed ${seed}: boost ${t('boost')} | wreckage ${t('wreckage')} | zone ${t('zone')} | guns ${t('guns')} | near miss ${t('nearMiss')} | first hit ${t('hit')} | band ${t('band')} | hail ${t('hail')} | ranging ${R.T.ranging} | hull ${R.end.hull} | stacked ${R.stacked.length}`);
+    console.log(`${id.padEnd(8)} ${skill.padEnd(6)} seed ${seed}: boost ${t('boost')} | wreckage ${t('wreckage')} | zone ${t('zone')} | run down ${t('rundown')} | guns ${t('guns')} | near miss ${t('nearMiss')} | first hit ${t('hit')} | band ${t('band')} | hail ${t('hail')} | ranging ${R.T.ranging} | hull ${R.end.hull} | stacked ${R.stacked.length}`);
     if (VERBOSE) { for (const c of R.calls) console.log(`      ${String(c.t).padStart(6)}  p${c.pri} up ${c.up.toFixed(2)}  ${c.text}`); for (const s of R.stacked) console.log('      STACKED', s); }
     const tag = `${id}/${skill}/${seed}`;
     // the design table, section 2: the windows a player should feel, with a little slack
     ok(R.T.boost !== undefined && R.T.boost <= 3, `${tag}: first boost at ${R.T.boost} (want 0 to 3 s)`);
-    ok(R.T.wreckage !== undefined && R.T.wreckage >= 2.5 && R.T.wreckage <= 7, `${tag}: first wreckage at ${R.T.wreckage} (want 3 to 7 s)`);
-    ok(R.T.zone !== undefined && R.T.zone <= 9, `${tag}: first zone entry at ${R.T.zone} (want 5 to 7 s, 9 at most)`);
+    ok(R.T.wreckage !== undefined && R.T.wreckage >= 2 && R.T.wreckage <= 7, `${tag}: first wreckage at ${R.T.wreckage} (want 2 to 7 s: 2.41, it throws from further off while it runs)`);
+    ok(R.T.zone !== undefined && R.T.rundown !== undefined && R.T.zone <= R.T.rundown + 13, `${tag}: first zone entry at ${R.T.zone}, run down at ${R.T.rundown} (2.41: want it in reach within 13 s of running it down: a driver dodging what it throws can take that long)`);
     ok(R.T.nearMiss !== undefined && R.T.nearMiss <= 20 || R.T.hit !== undefined && R.T.hit <= 20, `${tag}: no near miss or hit in the first 20 s`);
-    if (skill === 'sharp') ok(R.T.band !== undefined && R.T.band <= 30, `${tag}: first band ripped at ${R.T.band} (want 19 to 23 s for a sharp gunner, 30 at most)`);
+    // 2.41: the first band is a pursuit: run it down (the guns come up then), then shoot it
+    ok(R.T.rundown !== undefined && R.T.rundown >= 10 && R.T.rundown <= 35, `${tag}: run down at ${R.T.rundown} (want 15 to 30 s: a pursuit, not a formality)`);
+    ok(R.T.guns !== undefined && R.T.rundown !== undefined && R.T.guns >= R.T.rundown && R.T.guns <= R.T.rundown + 13, `${tag}: guns at ${R.T.guns}, run down at ${R.T.rundown} (want the guns within 13 s of it)`);
+    if (skill === 'sharp') ok(R.T.band !== undefined && R.T.band <= 55, `${tag}: first band ripped at ${R.T.band} (want 35 to 45 s for a sharp gunner, 55 at most)`);
     ok(R.stacked.length === 0, `${tag}: callouts on top of each other: ${R.stacked.join('; ')}`);
   }
   ok(errors.length === 0, `page errors: ${errors.join(' | ')}`);

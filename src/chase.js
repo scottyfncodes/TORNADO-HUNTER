@@ -7,7 +7,7 @@
 //   ground: AIRTIME pays boost while you are up, a clean landing (the nose where you are going) pays more, a crooked one
 //   costs speed. The autodrive never goes looking for them; it does not dodge them either.
 import * as THREE from '../vendor/three.module.min.js';
-import { FEEL, PALETTE } from './config.js';
+import { FEEL, PALETTE, INSTINCT } from './config.js';
 import { box, merge } from './geo.js';
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -104,7 +104,8 @@ export class Chase {
     this.band = m.stage; this.intercepts++; m.stats.intercepts = this.intercepts; m.ambushT = FEEL.ambushSeconds;
     r.boostCharge = Math.min(1, r.boostCharge + FEEL.interceptBoost); const gn = m.gn; gn.rockets = Math.min(gn.rocketMax, gn.rockets + FEEL.interceptRockets); m.earn(FEEL.interceptData);
     G.hud.burst('intercept', 'INTERCEPT!', `+BOOST  +1 ROCKET  AMBUSH ${FEEL.ambushSeconds}s`); G.audio.ping && G.audio.ping(); G.fx.shake(5); G.kickFov();
-    m.call('INTERCEPT: AMBUSH', 'good', 1.2, 2);
+    if (m.pursuit) { m.ai.blow(INSTINCT.interceptWind); m.call('CUT OFF: IT IS BLOWN', 'good', 1.2, 2); } // 2.41: cutting it off knocks the wind out of it
+    else m.call('INTERCEPT: AMBUSH', 'good', 1.2, 2);
   }
 
   // ---- ramps ----

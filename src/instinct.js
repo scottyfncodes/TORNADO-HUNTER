@@ -42,7 +42,7 @@ export class Mind {
     this.T = temper || temperOf(def); this.rng = rng || Math.random; this.flow = flow;
     this.h = this.goal = heading; this.hx = Math.cos(heading); this.hz = Math.sin(heading);
     this.pending = null; this.hold = 0; this.thinkT = I.firstThink; this.urgent = false; this.edgeCd = 0; this.t = 0;
-    this.hunger = I.hunger[0]; this.desp = 0; this.startled = 0; this.fear = 0; this.speed = I.cruise; this.arousal = 0;
+    this.hunger = I.hunger[0]; this.desp = 0; this.startled = 0; this.fear = 0; this.speed = I.cruise; this.arousal = 0; this.wind = 1; this.windMax = 1; this.pursuit = false; this.flee = 0;
     this.focus = null; this.mood = 'roaming'; this.seen = new Map(); this.fed = new Map(); this.lastFed = -99;
     this.pulse = ((flow * 7.31) % TAU + TAU) % TAU; // the storm's own breathing: its energy waxes and wanes over a minute or so
     this.events = []; this.why = { prey: 0, danger: 0 }; // what the last decision weighed most (for the HUD and the tests)
@@ -54,6 +54,9 @@ export class Mind {
   steer(ang, lead, hold = 0) { this.pending = { ang, t: lead }; this.hold = Math.max(this.hold, hold); }
   // it has just been torn open: it bolts. The next decision comes now, on short notice, with fear at its height
   startle() { this.startled = 1; this.pending = null; this.hold = 0; this.urgent = true; this.thinkT = 0; }
+  // 2.41: the start of a band's pursuit, with `max` wind; and wind knocked out of it (cut off)
+  rest(max) { this.windMax = max; this.wind = max; }
+  blow(k) { this.wind = Math.max(0, this.wind - k); }
   // it tore up `v` ($k) of `id`: hunger eases, and that place tempts it less for a while
   feed(id, v) { this.hunger = Math.max(0, this.hunger - v / I.hunger[2]); this.fed.set(id, this.t); this.lastFed = this.t; }
 
@@ -72,7 +75,13 @@ export class Mind {
     const rate = this.rate(Math.hypot(me.vx, me.vz)), d = wrap(this.goal - this.h);
     this.h = wrap(this.h + clamp(d, -rate * dt, rate * dt)); this.hx = Math.cos(this.h); this.hz = Math.sin(this.h);
     this.hunger = Math.min(1, this.hunger + I.hunger[1] * dt);
-    this.speed += (I.cruise + (1 - I.cruise) * this.arousal - this.speed) * Math.min(1, dt * I.arouseRate);
+    // 2.41, the pursuit (o.pursuit: hunted and not yet run down): pressed, it sprints, up to INSTINCT.sprint of its run when fresh and
+    // toward its run as its wind goes. Sprinting costs wind (all of it in T.stamina s flat out); left alone it gets it back
+    this.pursuit = !!o.pursuit;
+    if (this.pursuit) {
+      this.wind = clamp(this.wind + (this.flee > 0.15 ? -this.flee / this.T.stamina : I.recover) * dt, 0, this.windMax);
+      const sprint = (I.sprint - 1) * this.wind * this.flee; this.speed += (I.cruise + (1 - I.cruise) * this.arousal + sprint - this.speed) * Math.min(1, dt * I.arouseRate * 1.5);
+    } else this.speed += ((I.cruise + (1 - I.cruise) * this.arousal) * (I.spent + (1 - I.spent) * this.wind) - this.speed) * Math.min(1, dt * I.arouseRate); // (run down, it is spent: slower until the band is torn off)
     return this;
   }
 
@@ -127,6 +136,7 @@ export class Mind {
       const max = I.maxTurn[0] + (I.maxTurn[1] - I.maxTurn[0]) * this.desp, ang = wrap(this.goal + clamp(diff, -max, max));
       const lead = this.urgent ? 0.6 : Math.max(I.minLead, FEEL.forecastLead * (0.65 + 0.35 * T.predictability) * (1 - 0.3 * this.desp));
       this.pending = { ang, t: lead }; chosen = ang; this.events.push({ kind: 'turn', ang, lead });
+      if (this.pursuit && this.flee > 0.15) this.blow(I.turnCost * Math.abs(wrap(ang - this.h))); // (2.41: hard turns cost a running storm its wind)
     } else if (Math.abs(diff) > 0.02 && Math.abs(diff) <= I.turnMin) { this.goal = wrap(this.goal + clamp(diff, -0.06, 0.06)); chosen = this.goal; }
     // what it is going for: the prey that pulls hardest along the course it chose. Giving one up because of the guns is news
     let top = null, tv = 0; for (const q of pulls) { const c = Math.cos(chosen - q.a), s = c > 0 ? q.v * Math.pow(c, 6) : 0; if (s > tv) { tv = s; top = q; } }
@@ -146,7 +156,10 @@ export class Mind {
     // fear quickens it only as it gets away (bearing down on a town with you beside it, it does not hurry because of you), and only
     // once you are close (a truck still a long way behind it does not set it running)
     const fleeK = near ? clamp(0.5 - Math.cos(wrap(chosen - near.a)), 0, 1) : 0;
-    this.arousal = Math.max(clamp((this.fear - I.fearRun) / (1 - I.fearRun), 0, 1) * fleeK, this.desp, pounce, this.startled);
+    // (2.41: hunted and not yet run down, it runs flat out at much less fear: the pursuit is a sprint)
+    const f0 = this.pursuit ? 0.05 : I.fearRun, f1 = this.pursuit ? 0.6 : 1;
+    this.flee = this.pursuit ? Math.max(clamp((this.fear - f0) / (f1 - f0), 0, 1) * fleeK, this.desp) : 0; // running from you: what sprints, and what tires it
+    this.arousal = Math.max(clamp((this.fear - I.fearRun) / (1 - I.fearRun), 0, 1) * fleeK, this.flee, this.desp, pounce, this.startled);
     const mood = this.desp > 0.55 ? 'cornered' : this.fear > 0.35 && away ? 'fleeing' : threat > 0.1 && preyBest > 0.05 && Math.abs(wrap(chosen - preyA)) > 0.5 ? 'evading'
       : this.focus ? (now - this.lastFed < 1.5 ? 'feeding' : 'hunting') : 'roaming';
     if (mood !== this.mood) { this.events.push({ kind: 'mood', mood, was: this.mood }); this.mood = mood; }
@@ -165,7 +178,7 @@ export class Mind {
   // the same storm, from here on, with a stream of its own (the projection after a wreck: src/hunt.js)
   clone(rng) {
     const m = new Mind({ temper: this.T, rng, heading: this.h, flow: this.flow });
-    for (const k of ['goal', 'hold', 'thinkT', 'edgeCd', 't', 'hunger', 'desp', 'startled', 'fear', 'speed', 'arousal', 'mood', 'lastFed', 'pulse']) m[k] = this[k];
+    for (const k of ['goal', 'hold', 'thinkT', 'edgeCd', 't', 'hunger', 'desp', 'startled', 'fear', 'speed', 'arousal', 'mood', 'lastFed', 'pulse', 'wind', 'windMax']) m[k] = this[k];
     m.pending = this.pending && { ...this.pending }; m.fed = new Map(this.fed); m.focus = this.focus; return m;
   }
 }
