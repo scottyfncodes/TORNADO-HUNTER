@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <title>Tornado Hunter</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="description" content="Chase super tornadoes at 140 mph in an overpowered storm truck. Drive in, take the turret, shoot down what it throws, rocket the core.">
+<meta name="description" content="Chase a living super tornado at 140 mph in an overpowered storm truck. Run it down, weaken it, rope it from every side, rocket the core.">
 <meta name="author" content="HaveAnApp">
 <meta name="theme-color" content="#1b231e">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -41,7 +41,7 @@
   </div>
   <div class="plate hud-storm" id="hud-storm">
     <div class="row"><span class="storm-name" id="storm-name">Skinny Pete</span><span class="ef" id="storm-ef">EF1</span><span class="storm-mph"><b id="storm-mph">0</b> mph</span><span class="pips" id="band-pips"></span></div>
-    <div class="stab"><span class="lbl" id="stab-label">Strength</span><div class="stab-bar" id="stab-bar"><i id="stab-fill"></i></div></div>
+    <div class="stab"><span class="lbl" id="stab-label">Chase</span><div class="stab-bar" id="stab-bar"><i id="stab-fill"></i></div><div class="track" id="phase-track" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div></div>
     <div class="path" id="storm-path"><span class="lbl">Path</span><b id="path-to">Open country</b><span class="loss"><span class="lbl">Loss</span><b id="hud-loss">$0K</b></span></div>
   </div>
   <div class="hud-right">
@@ -65,7 +65,8 @@
   </div>
   <div class="pad">
     <button class="pad-btn pad-boost drive-only" id="btn-boost" aria-label="Boost"><span>Boost</span><i class="fill" id="boost-fill"></i><kbd>Shift</kbd></button>
-    <button class="pad-btn pad-action drive-only" id="btn-action" aria-label="Action: take the turret, harpoon, Dorothy"><span id="action-label">Guns</span><small id="action-hint"></small><i class="fill" id="action-fill"></i><kbd>Space</kbd></button>
+    <button class="pad-btn pad-turret drive-only gone" id="btn-turret" aria-label="Take the turret and aim it yourself"><span>Turret</span><kbd>F</kbd></button>
+    <button class="pad-btn pad-action drive-only" id="btn-action" aria-label="Action: fire, harpoon, Dorothy"><span id="action-label">Guns</span><small id="action-hint"></small><i class="fill" id="action-fill"></i><kbd>Space</kbd></button>
     <button class="pad-btn pad-drive gun-only" id="btn-drive" aria-label="Take the wheel"><span>Drive</span><kbd>F</kbd></button>
     <button class="pad-btn pad-swap gun-only" id="btn-swap" aria-label="Switch weapon"><span id="swap-label">Rockets</span><small id="swap-hint"></small><kbd>Q</kbd></button>
     <button class="pad-btn pad-fire gun-only" id="btn-fire" aria-label="Fire"><span id="fire-label">Fire</span><small id="fire-hint"></small><kbd>Space</kbd></button>
@@ -79,14 +80,14 @@
   <div class="title-block">
     <p class="kicker" id="title-kicker">Storm chase footage · Tornado Alley</p>
     <h1 class="wordmark"><img src="assets/brand/logo.svg" alt="Tornado Hunter" width="510" height="165"></h1>
-    <p class="tagline">Chase it. Hook it. Kill shot.</p>
+    <p class="tagline">Chase it. Weaken it. Rope it. Kill shot.</p>
     <div class="title-actions">
       <button class="slab slab-primary" id="btn-start">Start the chase</button>
       <button class="slab slab-quiet" id="btn-hq" hidden>Headquarters</button>
       <button class="slab slab-quiet daily-btn" id="btn-daily" hidden><span class="daily-k">Daily Storm</span><span class="daily-v" id="daily-storm"></span></button>
     </div>
     <p class="daily-line" id="title-daily" hidden><span class="streak" id="daily-streak"></span><span id="daily-note"></span></p>
-    <p class="hint" id="title-hint">Hold to drive. Slide to steer. In range you take the turret: drag to aim, hold to fire.</p>
+    <p class="hint" id="title-hint">Hold to drive. Slide to steer. Run it down, then hold FIRE and keep driving.</p>
   </div>
   <p class="haveanapp-byline" data-haveanapp><span>Tornado Hunter <a class="haveanapp-byline__by" href="https://haveanapp.com" rel="noopener" target="_blank">by HaveAnApp</a></span></p>
 </main>

@@ -31,8 +31,8 @@ async function finale(page, { id, seed, driver, scenario = 'full' }) {
     // ---- the fight up to the harpoon: bands shot off by the test, not by aim ----
     while (s.bandsLeft > 1) { await until(() => m.phase === 'chase', 30, 'back to the chase'); m.damageStorm(m.hp + 1, { x: s.x, y: 40, z: s.z }); }
     await until(() => m.phase === 'chase', 30, 'the last band'); m.damageStorm(m.hp + 1, { x: s.x, y: 40, z: s.z });
-    log.stagger = m.phase === 'stagger' && m.gn.seatId === 'harpoon';
-    await until(() => { if (m.phase === 'stagger' && !m.harpoonBusy) G.debug.harpoon(); return m.phase === 'rip'; }, 20, 'the harpoon to land'); // (2.29: it flies, up to two shots)
+    log.stagger = m.phase === 'stagger' && m.view === 'drive' && m.posts.length === (def.anchors || 3); // (2.42: the anchor posts, from your own wheel)
+    await until(() => { if (m.phase === 'stagger' && !m.harpoonFly) G.debug.harpoon(); return m.phase === 'rip'; }, 30, 'every anchor to bite');
     G.fast = 2;
     log.hooked = { bus: !!m.home && m.rig.def.id === 'bus', tether: !!m.tether, seed: m.tetherSeed, hookT: m.hookT };
     log.radius = m.tether.radius; log.wall = m.dropR - FEEL.dropMargin + TETHER.hitPad;
@@ -101,7 +101,7 @@ async function shoot(page, id, file) {
     G.tetherSeed = 99; G.startMission(def); G.fast = 6; const m = G.mission, s = m.storm, frame = () => new Promise((r) => requestAnimationFrame(r));
     while (s.bandsLeft > 1) { while (m.phase !== 'chase') await frame(); m.damageStorm(m.hp + 1, { x: s.x, y: 40, z: s.z }); }
     while (m.phase !== 'chase') await frame(); m.damageStorm(m.hp + 1, { x: s.x, y: 40, z: s.z });
-    while (m.phase !== 'rip') { if (m.phase === 'stagger' && !m.harpoonBusy) G.debug.harpoon(); await frame(); }
+    while (m.phase !== 'rip') { if (m.phase === 'stagger' && !m.harpoonFly) G.debug.harpoon(); await frame(); }
     G.fast = 1; m.hookT = 6; // into the second act, the bus three quarters of the way in
     const axes0 = G.input.axes; G.input.axes = () => { const r = m.rig, dx = s.ax - r.x, dz = s.az - r.z, l = Math.hypot(dx, dz) || 1, hx = Math.sin(r.heading), hz = Math.cos(r.heading); return { steer: Math.max(-1, Math.min(1, (hx * dz / l - hz * dx / l) * 3)), throttle: m.ringDist - m.dropR > 45 ? 1 : 0 }; };
     const t0 = m.time; while (!(m.tether && m.tether.tier === 2 && m.tether.step === 'windup' && m.tether.stepT > m.tether.stepDur * 0.75) && m.time - t0 < 30 && m.phase === 'rip') { if (m.hookT < 3) m.hookT = 6; await frame(); }
@@ -124,7 +124,7 @@ try {
       const lungeHits = L.hits.filter((h) => h.phase === 'rip' && h.funnel < 4), satHits = L.hits.filter((h) => h.phase === 'rip' && h.funnel >= 4);
       console.log(`${id.padEnd(8)} ${driver.padEnd(9)} seed ${seed}: hooked at ${L.hooked.mph} mph, ${L.lunges.length} dangerous lunges (${L.lunges.filter((x) => x.tier === 2).length} violent, ${L.threatened} at the bus, ${L.teleShown ? 'marked' : 'unmarked'}), max offset ${L.maxOff.toFixed(1)}/${L.radius.toFixed(1)} m, max step ${L.maxStep.toFixed(2)} m, dropped with ${L.leftAtDrop?.toFixed(1)} s left, funnel hits ${lungeHits.length}, satellite hits ${satHits.length}, result ${L.result ? L.result.reason : L.phaseAfter}`);
       const tag = `${id}/${driver}/${seed}`;
-      ok(L.stagger, `${tag}: WEAKENED did not put you on Winch's harpoon`);
+      ok(L.stagger, `${tag}: WEAKENED did not stand its anchor posts round it`);
       ok(L.hooked.bus && L.hooked.tether && L.hooked.seed === seed, `${tag}: the hook did not hand you Doc's bus with the storm on the tether`);
       ok(L.hooked.mph <= 10, `${tag}: HUD reads ${L.hooked.mph} mph for a pinned storm`);
       ok(L.maxOff <= L.radius + 1e-6, `${tag}: funnel went ${L.maxOff.toFixed(1)} m from its anchor (line allows ${L.radius.toFixed(1)})`);
@@ -163,15 +163,16 @@ try {
     const until = async (c, secs, what) => { const t0 = m.time; while (!c()) { if (m.time - t0 > secs) throw new Error(`timed out: ${what} (phase ${m.phase}, cine ${m.cine && m.cine.kind}, reload ${m.reload}, dist ${Math.round(m.dist)}, rockets on ${G.fx.rockets.filter((r) => r.on).length})`); await frame(); } };
     const note = (k) => { out.notes[k] = m.coachLine(); out.tones = out.tones || {}; out.tones[k] = document.getElementById('hud-coach').className; };
     // into the zone: put on the gun by the game
-    m.ai.blow(1); m.rig.place(s.x + 150, s.z, -Math.PI / 2, G.world); m.storm.vx = 0; /* (2.41: run it down first: the turret waits for that) */ await until(() => m.view === 'gun', 5, 'auto seat'); note('auto'); await frame(); await frame(); out.tones.auto = document.getElementById('hud-coach').className;
+    G.autoTurret = true; m.ai.blow(1); m.rig.place(s.x + 150, s.z, -Math.PI / 2, G.world); m.storm.vx = 0; /* (2.41: run it down first: the turret waits for that) (2.42: only the tests' aimer is put on it by the zone) */ await until(() => m.view === 'gun', 5, 'auto seat'); note('auto'); await frame(); await frame(); out.tones.auto = document.getElementById('hud-coach').className; G.autoTurret = false;
     while (s.bandsLeft > 1) { await until(() => m.phase === 'chase', 30, 'chase'); if (m.view !== 'gun') m.enterGun('auto'); m.damageStorm(m.hp + 1, { x: s.x, y: 40, z: s.z }); note('band'); }
     await until(() => m.phase === 'chase', 30, 'last band'); m.damageStorm(m.hp + 1, { x: s.x, y: 40, z: s.z }); note('harpoon');
-    await until(() => { if (m.phase === 'stagger' && !m.harpoonBusy) G.debug.harpoon(); return m.phase === 'rip'; }, 20, 'hook'); note('bus');
+    await until(() => { if (m.phase === 'stagger' && !m.harpoonFly) G.debug.harpoon(); return m.phase === 'rip'; }, 30, 'hook'); note('bus');
     m.rig.place(s.ax + m.dropR + 2, s.az, -Math.PI / 2, G.world); m.home.place(s.ax - 140, s.az, Math.PI / 2, G.world); await until(() => m.dropped, 6, 'drop'); // your own rig where its autodrive holds it
     // DEPLOY, and a tap in the same moment: that tap started it, it must not skip it
     G.fast = 1; await until(() => m.deploySweet(), 4, 'the DEPLOY needle'); m.act(); tap(); await frame(); await frame(); const t0 = m.time; await until(() => m.time - t0 > 0.5, 3, 'half a second'); out.skips.deployTap = m.phase !== 'dorothy';
     if (skipAt !== null) { tap(); for (let i = 0; i < 4; i++) await frame(); out.skips.dorothy = { phase: m.phase, after: +(m.time - t0).toFixed(2), coach: m.coachLine() }; }
     G.fast = 4; await until(() => m.phase === 'kill', 8, 'kill'); note('kill'); out.killSeat = m.gn.seatId; out.view = G.input.mode;
+    { const u = m.seatAt, d = Math.hypot(u.x - s.x, u.z - s.z) || 1; if (d < 240) { u.x = s.x + (u.x - s.x) / d * 240; u.z = s.z + (u.z - s.z) / d * 240; } } // (2.42: the anchor posts put the convoy closer than Winch's seat did: a flight long enough to tap during)
     out.guarded = !G.input.firing; await until(() => m.reload <= 0 && m.coreOpen, 5, 'the wall to open'); G.fast = 1; G.debug.fire(); await frame(); await frame(); const t1 = m.time; await until(() => m.time - t1 > 0.35 || m.result, 3, 'rocket away');
     out.skipLine = m.cine ? m.coachLine() : null; if (skipAt !== null) { tap(); for (let i = 0; i < 4; i++) await frame(); out.skips.kill = { result: m.result && m.result.reason, after: +(m.time - t1).toFixed(2) }; }
     await until(() => !!m.result, 8, 'result'); out.seen = { ...G.save.s.seen }; out.result = m.result.reason; G.fx.calm = false; G.fast = 1;
@@ -186,7 +187,7 @@ try {
   ok(C1.seen.dorothy && C1.seen.kill && C1.result === 'destroyed', 'watching both cinematics to the end did not mark them seen');
   ok(/^IN RANGE: YOU SHOOT, IT DRIVES$/.test(C1.notes.auto) && /seat/.test(C1.tones.auto), `no reason for the automatic seat change to the gun (${C1.notes.auto}, ${C1.tones.auto})`);
   ok(/^TORN OPEN: YOUR WHEEL/.test(C1.notes.band), `no reason for being put back at the wheel (${C1.notes.band})`);
-  ok(/WINCH/.test(C1.notes.harpoon) && /DOC'S BUS/.test(C1.notes.bus) && /SPARKS/.test(C1.notes.kill), `no reason for a crew seat change (${C1.notes.harpoon} / ${C1.notes.bus} / ${C1.notes.kill})`);
+  ok(/POST/.test(C1.notes.harpoon) && /DOC'S BUS/.test(C1.notes.bus) && /SPARKS/.test(C1.notes.kill), `no reason for a crew seat change (${C1.notes.harpoon} / ${C1.notes.bus} / ${C1.notes.kill})`);
   for (const calm of [false, true]) {
     const C2 = await cineRun({ calm, skipAt: 0.5 });
     console.log(`seen before${calm ? ', calm' : ''}:`, JSON.stringify(C2.skips), C2.skipLine, C2.killSeat);
@@ -208,7 +209,7 @@ try {
     const out = { storm: m.def.id, want: dailyFor(day).storm.id, daily: m.daily, j: trail.j.slice(0, 8).map((v) => v.toFixed(8)), a: trail.a.slice(0, 16).map((v) => v.toFixed(8)), hail0, used: G.save.s.daily.used, chip: document.getElementById('storm-ef').textContent };
     if (finish) { // see it to the end: shed every band, harpoon, DOROTHY, kill shot
       G.fast = 6; const s = m.storm; m.rig.hull = m.rig.hullMax;
-      while (!m.result) { if (m.phase === 'chase') m.damageStorm(m.hp + 1, { x: s.x, y: 40, z: s.z }); else if (m.phase === 'stagger' && !m.harpoonBusy) G.debug.harpoon(); else if (m.phase === 'rip') { if (!m.dropped) { m.rig.place(s.ax + m.dropR + 2, s.az, -Math.PI / 2, G.world); m.home.place(s.ax - 140, s.az, Math.PI / 2, G.world); } else if (m.deploySweet()) m.act(); } else if (m.phase === 'kill') G.debug.fire(); await frame(); }
+      while (!m.result) { if (m.phase === 'chase') m.damageStorm(m.hp + 1, { x: s.x, y: 40, z: s.z }); else if (m.phase === 'stagger' && !m.harpoonFly) G.debug.harpoon(); else if (m.phase === 'rip') { if (!m.dropped) { m.rig.place(s.ax + m.dropR + 2, s.az, -Math.PI / 2, G.world); m.home.place(s.ax - 140, s.az, Math.PI / 2, G.world); } else if (m.deploySweet()) m.act(); } else if (m.phase === 'kill') G.debug.fire(); await frame(); }
       while (!G.resultShown) await frame(); out.tether = m.tetherSeed === dailyFor(day).tetherSeed; out.result = { ...G.save.s.daily.result, rows: undefined }; out.streak = { ...G.save.s.streak }; out.share = !document.getElementById('res-share').hidden; out.grade = document.getElementById('res-letter').textContent;
     }
     Math.random = R; G.fast = 1; return out;
@@ -319,7 +320,7 @@ try {
     W.spell = 5; out.hail = sp.eligible(); W.spell = 0; W.nextHail = 3; out.hailSoon = sp.eligible(); W.nextHail = 99;
     m.surge = { x: 0, z: 0, r: 30 }; out.wall = sp.eligible(); m.surge = null;
     for (const ph of ['stagger', 'rip', 'dorothy', 'kill', 'surge']) { m.phase = ph; out[ph] = sp.eligible(); } m.phase = 'chase';
-    m.enterGun('manual'); out.gun = sp.eligible(); m.leaveGun(true);
+    m.runDown = true; m.enterGun('manual'); out.gun = sp.eligible(); m.leaveGun(true);
     // and once it is going the hail waits for it
     sp.arm(sp.road() || sp.track()); sp.state = 'fall'; sp.fallT = 0; W.spell = 0; W.nextHail = 0.01; const before = W.spells; W.update(0.5, 1, m, m.storm, G.camera); out.hailStarted = W.spells !== before;
    }
@@ -329,33 +330,33 @@ try {
   for (const [kind, r] of Object.entries(rules)) ok(r.chase && !r.hail && !r.hailSoon && !r.wall && !r.gun && ['stagger', 'rip', 'dorothy', 'kill', 'surge'].every((k) => !r[k]) && !r.hailStarted, `${kind === 'force' ? 'elevator' : kind}: it could come at the wrong time ${JSON.stringify(r)}`);
 
   // ---- turret fairness (2.11): a lock that means it, a warning where the gunner is looking, no chains of hits ----
-  const harpoon = await page.evaluate(async () => {
+  // ---- 2.42: RESTRAIN. A post for every line; a harpoon fired outside one is refused, into its guard is swatted, in the opening bites ----
+  const anchor = await page.evaluate(async () => {
     const { STORMS, FEEL } = await import('/src/config.js'); const G = window.__G, frame = () => new Promise((r) => requestAnimationFrame(r)), out = [];
-    for (const id of ['pete', 'sisters']) {
-      G.setpiece = 'never'; G.startMission(STORMS.find((s) => s.id === id)); G.fast = 2; const m = G.mission, s = m.storm, u = m.convoy.unit('harpoon');
+    for (const id of ['pete', 'agnes']) {
+      G.setpiece = 'never'; G.startMission(STORMS.find((s) => s.id === id)); G.fast = 2; const m = G.mission, s = m.storm;
       while (s.bandsLeft > 1) { while (m.phase !== 'chase') await frame(); m.damageStorm(m.hp + 1, { x: s.x, y: 40, z: s.z }); }
-      while (m.phase !== 'chase') await frame();
-      u.x = s.x + 480; u.z = s.z; // Winch a long way out, as the evaluation found him (260 to 496 m)
-      m.damageStorm(m.hp + 1, { x: s.x, y: 40, z: s.z }); const L = { id, window: m.p.stagger, lockedFar: 0, farFrames: 0, held: null, notes: new Set(), coachFar: '', refused: 0, lockAfter: null, hooked: false };
-      G.bot = true; const t0 = m.time; let inAt = null, tAtIn = null;
-      while (m.phase === 'stagger' && m.time - t0 < 20) {
-        const far = !m.canFire;
-        if (far) { L.farFrames++; if (m.gn.locked) L.lockedFar++; L.coachFar = m.coachLine(); const before = m.harpoonBusy; G.bot = false; m.gn.botFire = false; if (L.farFrames % 20 === 5) { window.dispatchEvent(new KeyboardEvent('keydown', { code: 'Space', bubbles: true })); await frame(); await frame(); window.dispatchEvent(new KeyboardEvent('keyup', { code: 'Space', bubbles: true })); if (m.gn.noteT > 0) L.notes.add(m.gn.note); if (!before && !m.harpoonBusy && m.phase === 'stagger') L.refused++; } G.bot = true; if (!m.canFire) { L.retFar = document.getElementById('reticle').classList.contains('far'); L.hintFar = document.getElementById('fire-hint').textContent; } }
-        else if (inAt === null) { inAt = m.time - t0; tAtIn = m.staggerT; }
-        if (!far && m.gn.locked && L.lockAfter === null) L.lockAfter = +(m.time - t0 - inAt).toFixed(2);
-        await frame();
-      }
-      L.held = tAtIn === null ? null : +(m.p.stagger - tAtIn).toFixed(2); L.closedIn = inAt === null ? null : +inAt.toFixed(2); L.hooked = m.phase === 'rip'; L.notes = [...L.notes]; G.bot = false; G.fast = 1; out.push(L);
+      while (m.phase !== 'chase') await frame(); m.runDown = true; m.damageStorm(m.hp + 1, { x: s.x, y: 40, z: s.z });
+      const L = { id, posts: m.posts.length, want: m.def.anchors, view: m.view, seat: m.gn.on, coachFar: '', refused: false, swatted: false, anchored: 0, restrained: false, spread: 0 };
+      // the posts stand round it: every pair at least 90 degrees apart
+      const ang = m.posts.map((p) => Math.atan2(p.z - s.z, p.x - s.x)); let minGap = 9; for (let i = 0; i < ang.length; i++) for (let j = i + 1; j < ang.length; j++) minGap = Math.min(minGap, Math.abs(Math.atan2(Math.sin(ang[i] - ang[j]), Math.cos(ang[i] - ang[j])))); L.spread = +(minGap * 180 / Math.PI).toFixed(0);
+      // outside a post: refused, and the coach line says where to go
+      m.rig.place(s.x + 400, s.z + 400, 0, G.world); await frame(); L.coachFar = m.coachLine(); L.refused = m.fireAnchor() === false;
+      // inside one, its guard up: swatted, and no line
+      const p0 = m.posts[0]; m.rig.place(p0.x, p0.z, 0, G.world); m.rig.vx = m.rig.vz = m.rig.speed = 0; m.guard = 'guard'; m.guardT = 5; m.fireAnchor(); for (let i = 0; i < 60 && m.harpoonFly; i++) await frame(); L.swatted = m.stats.swatted === 1 && m.anchors.length === 0;
+      // its guard down: it bites. Then the next, until every post has its line
+      for (let k = 0; k < 6 && m.phase === 'stagger'; k++) { m.guard = 'open'; m.guardT = 5; G.debug.harpoon(); for (let i = 0; i < 60 && m.harpoonFly; i++) await frame(); if (m.phase === 'stagger') L.anchored = m.anchors.length; }
+      L.restrained = m.phase === 'rip' && !!m.home && m.stats.anchors === L.want; G.fast = 1; out.push(L);
     }
     G.setpiece = undefined; return out;
   });
-  for (const L of harpoon) {
-    console.log('harpoon from 480 m:', JSON.stringify(L));
-    ok(L.farFrames > 20 && L.lockedFar === 0, `${L.id}: LOCKED was shown while the harpoon could not fire (${L.lockedFar} of ${L.farFrames} frames)`);
-    ok(/^WINCH IS CLOSING IN: \d+ M$/.test(L.coachFar) || /WINCH'S HARPOON IS UP/.test(L.coachFar), `${L.id}: the coach line did not say he was closing in (${L.coachFar})`);
-    ok(L.retFar && L.hintFar === 'CLOSING IN' && L.notes.includes('CLOSING IN') && L.refused >= 1, `${L.id}: a press out of range was not answered with CLOSING IN (${JSON.stringify(L.notes)}, reticle far ${L.retFar}, hint ${L.hintFar})`);
-    ok(L.held !== null && L.held < 0.2, `${L.id}: the window ran down ${L.held} s while Winch was closing in`);
-    ok(L.hooked, `${L.id}: in range, the bot's aimed harpoon did not hook (2.29: no lock in the finale; it flies where it is aimed)`);
+  for (const L of anchor) {
+    console.log('restrain:', JSON.stringify(L));
+    ok(L.posts === L.want && L.view === 'drive' && !L.seat, `${L.id}: WEAKENED did not stand ${L.want} anchor posts round it with you at the wheel (${L.posts}, ${L.view})`);
+    ok(L.spread >= 90, `${L.id}: two anchor posts only ${L.spread} degrees apart: lines from one side do not hold it`);
+    ok(L.refused && /DRIVE INTO/.test(L.coachFar), `${L.id}: a harpoon outside a post was not refused with where to go (${L.coachFar})`);
+    ok(L.swatted, `${L.id}: a harpoon fired into its guard was not swatted`);
+    ok(L.restrained, `${L.id}: every line in did not restrain it and hand you Doc's bus (${L.anchored} of ${L.want})`);
   }
   const fair = await page.evaluate(async () => {
     const { STORMS, FEEL } = await import('/src/config.js'); const G = window.__G, frame = () => new Promise((r) => requestAnimationFrame(r));
@@ -372,7 +373,7 @@ try {
     // (waits for the planted crash to be read rather than two frames: the hit just before freezes the step for a few frames)
     m.rig.immune = 0; const h1 = m.rig.hull, crash = async () => { const w = G.world.collideRig; let read = false; G.world.collideRig = () => { G.world.collideRig = w; read = true; return [{ kind: 'crash', dmg: 8, x: m.rig.x, y: m.rig.y, z: m.rig.z }]; }; for (let i = 0; i < 60 && !read; i++) await frame(); await frame(); };
     await crash(); out.autoCrash = h1 - m.rig.hull; m.leaveGun(true); m.rig.immune = 0; const h2 = m.rig.hull; await crash(); out.wheelCrash = h2 - m.rig.hull;
-    m.rig.immune = 0; m.attackT = 0.4; m.hurt(4); out.wheelAttackT = +m.attackT.toFixed(2); // at the wheel you can dodge: no breather
+    m.rig.immune = 0; m.attackT = 0.4; m.hurt(4); out.wheelAttackT = +m.attackT.toFixed(2); out.wheelMercy = FEEL.wheelMercy; // at the wheel you can dodge: a shorter breather (2.42)
     G.setpiece = undefined; return out;
   });
   // the crew's shell on the gun (6.4 s to come round) is kept for a piece that will hit: one that lands 18 m wide is let go
@@ -390,7 +391,7 @@ try {
     for (const def of STORMS) for (const stage of def.attacks.map((_, i) => i)) {
       G.setpiece = 'never'; G.startMission(def); const m = G.mission, s = m.storm; m.attackT = 99; m.stage = stage; m.attacks = 1;
       m.rig.place(s.x + def.zone * 0.7, s.z, -Math.PI / 2, G.world); m.rig.vx = -40; m.rig.speed = 40; for (let i = 0; i < 20; i++) await frame(); if (m.view !== 'gun') m.enterGun('auto'); for (let i = 0; i < 25; i++) await frame();
-      const run = (n) => { const seq = []; for (let i = 0; i < n; i++) { m.clearHazards(true); m.attackT = 99; const n0 = m.hz.length; m.attack(); const P = m.hz.slice(n0).filter((z) => z && z.state === 'fly'); if (P.length) seq.push({ aimed: P.filter((z) => !z.beside).length, hitNow: P.filter((z) => m.willHit(z)).length, wideHit: P.filter((z) => z.beside && m.willHit(z)).length, n: P.length }); } return seq; };
+      const run = (n) => { const seq = []; for (let i = 0; i < n; i++) { m.clearHazards(true); m.attackT = 99; const n0 = m.hz.length; m.attack(); if (m.seq) { const q = m.seq; m.seq = null; m.cr.stop(); q.go(); } /* (2.42: it winds up by hand first; the rules are applied at the release, played now) */ const P = m.hz.slice(n0).filter((z) => z && z.state === 'fly'); if (P.length) seq.push({ aimed: P.filter((z) => !z.beside).length, hitNow: P.filter((z) => m.willHit(z)).length, wideHit: P.filter((z) => z.beside && m.willHit(z)).length, n: P.length }); } return seq; };
       const gun = run(24); m.leaveGun(true); for (let i = 0; i < 30; i++) await frame(); const wheel = run(10); m.clearHazards(true);
       out.push({ id: def.id, stage, throws: gun.length, most: Math.max(...gun.map((a) => a.aimed)), twice: gun.filter((a, i) => i && a.aimed && gun[i - 1].aimed).length, aimedShare: +(gun.filter((a) => a.aimed).length / gun.length).toFixed(2), wideHit: gun.reduce((p, a) => p + a.wideHit, 0), wheelBeside: wheel.reduce((p, a) => p + (a.n - a.aimed), 0) });
     }
@@ -409,7 +410,8 @@ try {
   ok(fair.willHit[0] === true && fair.willHit[1] === false && fair.hitMarks === 1 && fair.ring[0] > 0 && fair.ring[0] < 1, `the piece that will hit is not the one marked (${JSON.stringify(fair.willHit)}, ${fair.hitMarks} marks, ring ${fair.ring})`);
   ok(/INCOMING/.test(fair.coach) && /bad/.test(fair.tone) && fair.clear, `a hit coming is not named on the coach line, or its mark is under the plates (${fair.coach}, ${fair.tone}, clear ${fair.clear})`);
   ok(Math.abs(fair.air - 0.3) < 0.01, `on the gun a thrown piece is not in the air ${0.3} s longer (${fair.air})`);
-  ok(fair.dmg === 16 && fair.attackT >= fair.mercy - 0.1 && fair.wheelAttackT <= 0.4, `a hit on the gun did not buy a breather, or one at the wheel did (gun ${fair.attackT} s, wheel ${fair.wheelAttackT} s, mercy ${fair.mercy})`);
+  // (2.42: a hit at the wheel buys a shorter one, FEEL.wheelMercy: a truck knocked to a stop was being pelted while it got going)
+  ok(fair.dmg === 16 && fair.attackT >= fair.mercy - 0.1 && fair.wheelAttackT >= fair.wheelMercy - 0.1 && fair.wheelAttackT < fair.mercy - 1, `a hit on the gun did not buy a breather, or the one at the wheel was not the shorter (gun ${fair.attackT} s, wheel ${fair.wheelAttackT} s, mercy ${fair.mercy})`);
   ok(fair.autoCrash === 0 && fair.wheelCrash === 8, `crash damage: on autodrive ${fair.autoCrash} (want 0), at the wheel ${fair.wheelCrash} (want 8)`);
 
   // the heart (2.28): one size for what scores a critical, the marker and the glow; and never smaller than the storm's `heart` degrees
@@ -419,7 +421,7 @@ try {
     for (const def of STORMS) {
       G.startMission(def); const m = G.mission, s = m.storm, g = m.gn, r = m.rig;
       const a = Math.atan2(r.x - s.x, r.z - s.z); r.x = s.x + Math.sin(a) * def.zone * 0.7; r.z = s.z + Math.cos(a) * def.zone * 0.7; // where the autodrive holds the gun
-      m.enterGun('manual'); for (let i = 0; i < 6; i++) await frame();
+      m.runDown = true; m.enterGun('manual'); for (let i = 0; i < 6; i++) await frame();
       // rounds across and up the heart, out past its edge: wherever one lands on the band, it is critical exactly when it lands inside the heart
       const B = g.bandGeo({}), d = Math.hypot(B.cx - r.x, B.cz - r.z), e = g.eye(g.weak.clone()), side = g.weak.clone().sub(e).cross({ x: 0, y: 1, z: 0 }).normalize(), up = { x: 0, y: 1, z: 0 };
       let shots = 0, crits = 0, wrong = 0, past = 0;

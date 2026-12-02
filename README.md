@@ -1,16 +1,18 @@
 # Tornado Hunter
 
-Chase super tornadoes at 140 mph in an overpowered storm truck. Drive in, take the turret, harpoon, Dorothy, kill shot.
+Chase super tornadoes at 140 mph in an overpowered storm truck. Run it down, weaken it, rope it, Dorothy, kill shot.
 
 An arcade chase-combat game in two seats (third person at the wheel, first person on the gun) for the phone in your pocket: one storm per sitting, a minute or two, no installs. Built with Three.js, runs in iPhone Safari and adds to the Home Screen.
 
 ## How it plays
 
-1. **Chase (you drive).** The storm is already running, and since 2.41 it runs from you: pressed, it sprints (up to about 130 mph fresh, faster than you off the road), throws at you from further out, and tires. The bar under its name is its **wind**: stay on it, keep to the roads, boost, cut it off, and dodge, until it is **run down**, and only then does the turret come up. Each band you tear off, it bolts and you run it down again. Dodge what it throws while the crew shoot wreckage out of the air. Get inside the danger zone. It decides its turns a few seconds early and shows you: a magenta line on the ground and a beam where it will be. Cut across and meet it there for an **intercept** (a boost, a rocket, and five seconds of extra damage on the gun). Dirt ramps turn up in the fields: hit one fast for airtime, and land it straight for another boost.
-2. **Guns (you shoot).** Crossing into the zone puts you on the turret, first person, and the truck drives itself. Machine gun on its glowing heart for critical hits (anywhere else on the funnel only glances); shoot down what the storm throws before it lands on you; rockets for cars, tractors and satellite twisters. DRIVE takes the wheel back whenever you want it. It fights in phases: tear it open and it roars, surges and bolts, and you are back at the wheel to outrun the debris wall. Critical hits charge **OVERDRIVE** (double rate, half again the damage, four seconds). Partway through a phase it **grabs** the truck and drags it toward the funnel: pour fire into its heart to break free, or take the hit and be flung.
-3. **Harpoon (Winch's truck).** The finale is a seat each: the camera swings across to Winch's harpoon truck. There is no lock: the harpoon flies where you aim it and drops, and the glow will not sit still, so lead it (a pip shows where it will be). Two shots. It is restrained, not tamed: it goes nowhere, but it fights the line, twisting and lunging, and every lunge that can reach you is telegraphed (it leans, the line goes taut, the ground is marked) before it comes.
-4. **DOROTHY (Doc's bus).** You have the wheel of the science bus. Drive it right to the foot of the harpooned funnel, past its lunges, into the green ring, and DOROTHY is set down. Hit DEPLOY when the needle is in the green, or she tumbles (two drums): a swarm of sensors is sucked in and swirls inside the funnel; the camera rides with them while the truck drives itself. The core goes critical.
-5. **Kill shot (Sparks' rocket truck).** The rocket flies straight. The core is walled shut and opens in beats: fire into the open wall, on the pip. Two rockets.
+**The creature (2.42).** The tornado is a villain with a face made of its own cloud (eyes burning out of dark sockets, a maw with debris for teeth, ten expressions from smug to panicking), two long arms of wind and debris that reach, grab, throw, swipe, slam, guard and haul, and a run: its funnel strides, leans and bobs, and it looks back over its shoulder at you. A hunt is five phases:
+
+1. **Chase (you drive).** It runs from you, and only tires while you stay on it (the nearer, the faster): fall away and it gets its wind back; land one on you and it laughs and gets some back; make it miss or cut it off on its painted turn and it loses some. It reaches into the plains for what it throws (cars, trees, cows, bales, signs) and winds up looking at you before it lets go; a fresh storm swipes at a truck on its tail. A first pursuit takes a minute or two. Dirt ramps, the forecast beam, intercepts and boost work as before.
+2. **Weaken (you drive and shoot).** Run down, it turns round and roars and comes at you at half its pace. **Hold FIRE** (the big button, Space or a mouse button) and keep driving: the turret tracks its heart. Its guard takes most of it; just after it attacks it is **open** (its heart flares, the button lights) and every round counts. In reach of its arms it swipes (its sweep marked by circles) and slams (both hands down in a circle where you would have been: brake, boost or swerve), and it grabs your truck (shoot it loose). Once it tries to break away, and each band you tear off it bolts: run it down again. **TURRET** (or F) puts you on the gun to aim it yourself, as before.
+3. **Restrain (you drive).** Weakened, it reels, and anchor posts stand round it (two for Skinny Pete, three for the rest). Drive into a post and press HARPOON while its guard is down (the post goes green): fired into its guard, it swats the harpoon away; in reach, it lashes out first. Every post with its line, it is restrained.
+4. **DOROTHY (Doc's bus).** Drive the science bus to the foot of the restrained funnel, past its lunges, and DEPLOY on the needle.
+5. **Kill shot (Sparks' rocket truck).** It rears back and roars, and the core is open while it does. One rocket, then it screams, its arms come apart, and it slumps into the sky with everything it was carrying coming down.
 
 **It is alive (2.40).** The tornado is a wild animal being hunted. It goes for the towns and farms, it feels you closing on it and turns away, it gives up a town that is too well guarded, it bolts when you tear it open, and it gets reckless when it is cornered. Every storm runs the same brain with its own temperament: Skinny Pete is skittish, Big Agnes is hard to turn and slow to give up, the Sisters run. Chasing it from behind pushes it into whatever is ahead; getting between it and a town turns it aside. The storm plate reads its path (the town it is going for, and how far) and what it has cost so far.
 
@@ -24,11 +26,11 @@ In about a third of chases a grain elevator stands beside the road ahead. The st
 
 Hail cores and lightning come and go over a fight: stones on the lens, a slick road, the distance closing in, and thunder that arrives when the distance says it should.
 
-**Touch, at the wheel:** hold the left half of the screen to drive, slide to steer, pull back to brake, pull back while steering to drift. Right thumb: BOOST, and one big button that is always the next step (GUNS, HARPOON, DOROTHY).
+**Touch, at the wheel:** hold the left half of the screen to drive, slide to steer, pull back to brake, pull back while steering to drift. Right thumb: BOOST, and one big button that is always the next step (FIRE, held, once it is run down; HARPOON at a post; DOROTHY); TURRET above them in the fight.
 
 **Touch, on the gun:** drag anywhere to aim, hold FIRE (the thumb on FIRE can slide to aim too). ROCKETS / GUN swaps weapon, OVERDRIVE fires when it is charged, DRIVE takes the wheel.
 
-**Keyboard and mouse:** WASD or arrows drive, Space takes the turret, Shift boost. On the gun: mouse or arrows aim, click or Space fires, Q swaps weapon, R fires OVERDRIVE, F takes the wheel. Esc or P pause.
+**Keyboard and mouse:** WASD or arrows drive, Space (held) or a mouse button fires at the wheel and is the action key, Shift boost, F takes the turret. On the gun: mouse or arrows aim, click or Space fires, Q swaps weapon, R fires OVERDRIVE, F takes the wheel. Esc or P pause.
 
 ## Run it
 
@@ -73,7 +75,8 @@ node tests/fullfight.mjs       # whole fights by the test aimer at three skills:
 |---|---|
 | `docs/GAME_DESIGN.md` | The design of record: the chase-combat loop, driving, arsenal, storms, what was cut |
 | `src/config.js` | Every tuning number, colour and data table |
-| `src/combat.js` | The mission: storm AI, wreckage, the two seats, DOROTHY, harpoon, surge |
+| `src/combat.js` | The mission: the five phases, wreckage, the two seats, FIRE at the wheel, the anchor posts, DOROTHY, surge |
+| `src/creature.js` | 2.42: the tornado as a creature: its face and expressions, arms and hands, the run, and its actions (grab, throw, swipe, slam, guard, roar, collapse) |
 | `src/instinct.js` | 2.40: the living tornado's brain: what it senses, wants, chooses and feels; its temperament dials are `TEMPER` in `config.js` |
 | `src/hunt.js` | 2.40: what the storm costs: the structures counted, the ledger, the unopposed run (potential damage) and the measure of a hunt |
 | `src/grade.js` | The grade for a fight, and the one line on what would have raised it |

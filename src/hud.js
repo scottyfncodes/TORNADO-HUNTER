@@ -11,6 +11,8 @@ const _v = new THREE.Vector3();
 const overlap = (a, b) => { const A = a.getBoundingClientRect(), B = b.getBoundingClientRect(); return A.left < B.right && B.left < A.right && A.top < B.bottom && B.top < A.bottom; };
 // hit markers: a tick for a hit, a wider amber one for a critical, a green burst when it comes apart, grey when it did nothing
 const SEAT = { harpoon: 'Winch · harpoon truck', rocket: 'Sparks · rocket truck' };
+// 2.42: the hunt's five phases (Mission.step)
+const PHASES = ['chase', 'weaken', 'restrain', 'dorothy', 'kill'], PHASE_NAME = { chase: 'Chase', weaken: 'Weaken', restrain: 'Restrain', dorothy: 'Dorothy', kill: 'Kill shot' };
 const MARK = { hit: [1.0, 0.82, 130], crit: [1.5, 1.0, 190], kill: [1.95, 1.2, 320], weak: [0.8, 0.7, 110], far: [0.8, 0.7, 110] };
 
 export class Hud {
@@ -69,8 +71,12 @@ export class Hud {
     // (2.41) while it runs from you the bar is its wind, draining as you stay on it; run down, it is its strength again
     const ph = m.phase, run = m.pursuit, mode = ph === 'kill' || ph === 'dorothy' ? 'stagger' : ph === 'stagger' || ph === 'rip' ? 'open' : run ? 'wind' : '';
     this.set('mode', mode, (v) => { const e = $('hud-storm'); e.classList.toggle('open', v === 'open'); e.classList.toggle('stagger', v === 'stagger'); e.classList.toggle('wind', v === 'wind'); });
-    this.set('stabLabel', ph === 'kill' ? 'Critical' : ph === 'dorothy' ? 'Dorothy' : ph === 'rip' ? 'Hooked' : ph === 'stagger' ? 'Weakened' : run ? 'Wind' : 'Strength', (v) => { $('stab-label').textContent = v; });
-    const fill = ph === 'won' ? 0 : ph === 'kill' ? m.killT / m.p.kill : ph === 'dorothy' ? 1 - m.phaseT / FEEL.dorothySeconds : ph === 'rip' ? m.hookT / m.p.hook : ph === 'stagger' ? m.staggerT / m.p.stagger : run ? m.ai.wind : m.shield;
+    // 2.42: the label is the phase you are in (the strip under the bar shows the five), and the bar is what that phase is about:
+    // its wind in the chase, its strength while you weaken it, the window for each step after
+    const step = m.step, idx = PHASES.indexOf(step);
+    this.set('stabLabel', step, (v) => { $('stab-label').textContent = PHASE_NAME[v] || v; });
+    this.set('track', idx + (m.result ? 10 : 0), () => { $('phase-track').querySelectorAll('i').forEach((e, i) => { e.className = m.result && m.result.won ? 'done' : i < idx ? 'done' : i === idx ? 'now' : ''; }); });
+    const fill = ph === 'won' ? 0 : ph === 'kill' ? m.killT / m.p.kill : ph === 'dorothy' ? 1 - m.phaseT / FEEL.dorothySeconds : ph === 'rip' ? m.hookT / m.p.hook : ph === 'stagger' ? m.staggerT / (m.staggerMax || m.p.stagger) : run ? m.ai.wind : m.shield;
     this.set('stab', Math.round(Math.max(0, Math.min(1, fill)) * 100), (v) => { $('stab-fill').style.transform = `scaleX(${v / 100})`; });
     this.set('stabHit', ph === 'chase' && s.hit > 0.3, (v) => $('stab-bar').classList.toggle('hit', v));
     this.set('zone', ph === 'chase' && m.inZone, (v) => $('hud-storm').classList.toggle('inzone', v));
@@ -88,6 +94,8 @@ export class Hud {
       this.set('ahint', a.hint || '', (v) => { $('action-hint').textContent = v; });
       this.set('aready', (a.ready ? 1 : 0) + (a.ready && a.danger ? 2 : 0) + (a.hot ? 4 : 0), (v) => { const b = $('btn-action'); b.classList.toggle('ready', (v & 3) === 1); b.classList.toggle('danger', (v & 3) === 3); b.classList.toggle('hot', v >= 4); if ((v & 3) === 3) this.onReady && this.onReady(); });
       this.set('afill', Math.round(a.fill * 20), (v) => { $('action-fill').style.transform = `scaleY(${v / 20})`; });
+      this.set('afiring', !!a.hold && m.firing > 0, (v) => $('btn-action').classList.toggle('firing', v)); // 2.42: held, it fires
+      this.set('turret', m.phase === 'chase' && m.runDown && !m.result && !m.home, (v) => $('btn-turret').classList.toggle('gone', !v));
       this.set('boost', Math.round(r.boostCharge * 20), (v) => { $('boost-fill').style.transform = `scaleY(${1 - v / 20})`; $('btn-boost').classList.toggle('ready', v >= 20); });
     }
     this.set('cine', !!m.cine, (v) => this.el.classList.toggle('cine', v));

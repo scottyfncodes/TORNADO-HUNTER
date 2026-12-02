@@ -220,7 +220,14 @@ b, .num { font-variant-numeric: tabular-nums; }
 .path.running > b { color: var(--signal); }
 .pips i { width: 14px; height: 14px; border-radius: 50%; border: 3px solid var(--primary); background: var(--primary); }
 .pips i.gone { border-color: rgba(237, 230, 211, 0.18); background: rgba(237, 230, 211, 0.18); }
-.stab { display: flex; align-items: center; gap: var(--s2); }
+.stab { display: flex; align-items: center; gap: var(--s2); position: relative; }
+/* 2.42: the hunt's five phases, a strip under the bar: done, now, to come. The label beside the bar names the one you are in */
+.track { position: absolute; left: calc(9ch + var(--s2)); right: 0; bottom: -5px; height: 3px; display: flex; gap: 3px; pointer-events: none; }
+.track i { flex: 1; background: rgba(237, 230, 211, 0.16); border-radius: 1px; }
+.track i.done { background: var(--primary); }
+.track i.now { background: var(--text); animation: track-now 1s steps(2) infinite; }
+@keyframes track-now { 50% { background: var(--primary); } }
+.stab .lbl { font-weight: 800; letter-spacing: 0.1em; }
 .stab .lbl { min-width: 9ch; }
 .stab-bar { flex: 1; height: 12px; background: rgba(237, 230, 211, 0.18); border-radius: 1px; overflow: hidden; }
 .stab-bar i { display: block; height: 100%; width: 100%; background: var(--primary); transform-origin: left; }
@@ -285,6 +292,8 @@ body:not(.playing) .pad, body:not(.playing) .coach { display: none; }
 .pad-fire.down { background: #fff1c2; border-color: var(--primary); color: var(--ink); }
 .pad-swap { right: 138px; bottom: 6px; width: 88px; height: 88px; color: var(--text); border-color: var(--wheat); }
 .pad-drive { right: 150px; bottom: 104px; width: 64px; height: 64px; color: var(--text); }
+.pad-turret { right: 150px; bottom: 104px; width: 64px; height: 64px; color: var(--text); border-color: var(--wheat); font-size: 12px; } /* 2.42: aim it yourself (the fight only) */
+.pad-action.firing { background: #fff1c2; border-color: var(--primary); color: var(--ink); transform: scale(0.96); }
 .pad-btn.off { opacity: 0.4; }
 .pad-btn.gone { visibility: hidden; }
 body:not(.gunning) .gun-only, body.gunning .drive-only { display: none; }
@@ -451,7 +460,7 @@ body:not(.playing) #lens { display: none; }
 @media (min-width: 621px) and (max-width: 900px) { .grid-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 /* the smallest landscape phones: slimmer plates so nothing touches */
 @media (min-width: 621px) and (max-width: 760px) { #hud .segs i { width: 6px; } #hud .hud-storm { width: min(280px, 38vw); padding-right: var(--s3); } .storm-mph { display: none; } .hud-data .lbl { display: none; } }
-@media (prefers-reduced-motion: reduce) { .screen { animation: none; } .pad-btn.ready, .pad-btn.danger, .marks i.urgent::before { animation: none; } .slab { transition: none; } .path .loss b.up { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .screen { animation: none; } .pad-btn.ready, .pad-btn.danger, .marks i.urgent::before, .track i.now { animation: none; } .slab { transition: none; } .path .loss b.up { animation: none; } }
 
 /* ==== 2.29 Storm Footage: the camcorder's overlay, the comic punch, and the new controls ==== */
 /* REC and the tape counter: on the title and in play, in the top corner the plates leave free */
@@ -474,9 +483,9 @@ body:not(.playing) #lens { display: none; }
 #burst::before { content: ""; position: absolute; z-index: -1; inset: -34% -18%; background: radial-gradient(circle, rgba(17, 21, 17, 0.55) 1.8px, transparent 2px) 0 0 / 7px 7px; -webkit-mask: radial-gradient(closest-side, #000 40%, transparent); mask: radial-gradient(closest-side, #000 40%, transparent); }
 #burst.go { animation: burst 900ms cubic-bezier(.2, 1.6, .4, 1) both; }
 @keyframes burst { 0% { opacity: 0; transform: translate(-50%, -50%) rotate(-9deg) scale(1.45); } 10% { opacity: 1; transform: translate(-50%, -50%) rotate(-5deg) scale(1); } 80% { opacity: 1; } 100% { opacity: 0; transform: translate(-50%, -50%) rotate(-5deg) scale(1.04); } }
-#burst[data-kind="grab"] b, #burst[data-kind="free"] b, #burst[data-kind="miss"] b, #burst[data-kind="wreck"] b { color: var(--accent); }
+#burst[data-kind="grab"] b, #burst[data-kind="escape"] b, #burst[data-kind="free"] b, #burst[data-kind="miss"] b, #burst[data-kind="wreck"] b { color: var(--accent); }
 #burst[data-kind="torn"] b, #burst[data-kind="broke"] b, #burst[data-kind="kill"] b { color: var(--text); text-shadow: 5px 5px 0 var(--accent); }
-#burst[data-kind="hooked"] b, #burst[data-kind="intercept"] b, #burst[data-kind="landing"] b { color: var(--signal); }
+#burst[data-kind="hooked"] b, #burst[data-kind="anchor"] b, #burst[data-kind="rundown"] b, #burst[data-kind="intercept"] b, #burst[data-kind="landing"] b { color: var(--signal); }
 .bursting #hud-callout { visibility: hidden; } /* one shout at a time: the burst is the call */
 .calm #burst.go { animation: burst-calm 900ms steps(1) both; }
 @keyframes burst-calm { 0% { opacity: 1; transform: translate(-50%, -50%); } 100% { opacity: 0; transform: translate(-50%, -50%); } }

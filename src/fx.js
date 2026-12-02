@@ -2,7 +2,7 @@
 // and what a hit looks like: sparks, flying debris, blast rings (all pooled, a draw call each).
 import * as THREE from '../vendor/three.module.min.js';
 import { PALETTE } from './config.js';
-import { box, cyl, merge, cowGeo } from './geo.js';
+import { box, cyl, blob, merge, cowGeo } from './geo.js';
 
 const F = 'assets/fx/';
 const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _c = new THREE.Vector3(), _d = new THREE.Vector3(), dummy = new THREE.Object3D(), _col = new THREE.Color();
@@ -117,6 +117,7 @@ export class Fx {
       door: merge([box(4.2, 0.3, 2.6, '#a3352b', 0, 0, 0), box(4.3, 0.34, 0.3, W, 0, 0, 0), box(0.3, 0.34, 2.7, W, 0, 0, 0)]),
       sign: merge([box(3.2, 2.2, 0.2, '#3f8f5a', 0, 0, 0), box(3.4, 0.3, 0.24, W, 0, 0.95, 0), box(0.25, 3.6, 0.25, '#aab3b4', 0, -2.6, 0)]),
       car: merge([box(2.2, 0.9, 4.8, '#3f7f86', 0, 0, 0), box(2.0, 0.8, 2.4, '#e9dfc4', 0, 0.8, -0.2), box(2.3, 0.3, 0.3, '#c9cdca', 0, -0.3, 2.4), cyl(0.5, 0.5, 2.5, K, 0, -0.5, 1.5, 8, 0, Math.PI / 2), cyl(0.5, 0.5, 2.5, K, 0, -0.5, -1.5, 8, 0, Math.PI / 2)]),
+      tree: merge([cyl(0.5, 0.75, 7, '#5a4330', 0, -2, 0, 6), cyl(0.12, 0.3, 3, '#4a3a2a', 0.6, -5.2, 0.3, 4), blob(3.6, '#4f7a35', 0, 2.6, 0), blob(2.6, '#62903f', 1.4, 3.6, 0.8), blob(2.4, '#3f6a2c', -1.3, 3.2, -0.9)]), // 2.42: uprooted, roots and all
       tractor: merge([box(1.8, 1.3, 3.6, '#3f8f3a', 0, 0.2, 0.3), box(1.7, 1.5, 1.6, '#3f8f3a', 0, 1.3, -1.0), box(1.5, 0.9, 1.4, '#16262a', 0, 1.5, -1.0), cyl(1.3, 1.3, 2.8, K, 0, -0.2, -1.1, 10, 0, Math.PI / 2), cyl(0.7, 0.7, 2.4, K, 0, -0.8, 1.6, 8, 0, Math.PI / 2), cyl(0.14, 0.14, 1.6, K, 0.5, 1.9, 1.2, 5), cyl(0.6, 0.6, 2.9, '#e8b21c', 0, -0.2, -1.1, 6, 0, Math.PI / 2)]),
     };
     // each piece has its own material so a hit can flash it and damage can char it
@@ -146,8 +147,8 @@ export class Fx {
     // data shards
     this.SH = 48; this.shardMesh = new THREE.InstancedMesh(new THREE.OctahedronGeometry(0.75), new THREE.MeshBasicMaterial({ color: PALETTE.signal, fog: false }), this.SH); this.shardMesh.frustumCulled = false; scene.add(this.shardMesh);
     this.shards = []; for (let i = 0; i < this.SH; i++) { this.shards.push({ on: false, p: new THREE.Vector3(), v: new THREE.Vector3(), t: 0 }); dummy.scale.setScalar(0); dummy.updateMatrix(); this.shardMesh.setMatrixAt(i, dummy.matrix); }
-    // cables (0: rig line, 1: anchor line)
-    this.cables = [0, 1].map(() => {
+    // cables (0: the harpoon in flight; 1 to 4: the anchor lines, 2.42)
+    this.cables = [0, 1, 2, 3, 4].map(() => {
       const SEG = 14, g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array((SEG + 1) * 6), 3));
       const idx = []; for (let i = 0; i < SEG; i++) { const a = i * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); } g.setIndex(idx);
       const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: PALETTE.primary, side: THREE.DoubleSide, fog: false })); m.frustumCulled = false; m.visible = false; m.renderOrder = 5; scene.add(m); return { m, SEG };
@@ -210,7 +211,7 @@ export class Fx {
   hazard(kind, from, to, dur) {
     const h = this.haz.find((e) => !e.on); if (!h) return null;
     Object.assign(h, { on: true, kind, t: 0, dur, fx: from.x, fy: from.y, fz: from.z, tx: to.x, ty: to.y, tz: to.z, x: from.x, y: from.y, z: from.z, landed: false, big: kind === 'car' || kind === 'tractor', spin: 3 + Math.random() * 5 });
-    h.m.geometry = this.hazGeo[kind]; h.m.visible = true; h.dmg = 0; h.hitFlash = 0; h.m.material.color.setScalar(1); h.m.material.emissive.setScalar(0); h.m.scale.setScalar(h.big ? 1.25 : 1.1); h.m.position.set(from.x, from.y, from.z); return h;
+    h.m.geometry = this.hazGeo[kind]; h.m.visible = true; h.dmg = 0; h.hitFlash = 0; h.m.material.color.setScalar(1); h.m.material.emissive.setScalar(0); h.s1 = h.big ? 1.25 : 1.1; h.s0 = h.s1; h.m.scale.setScalar(h.s1); h.m.position.set(from.x, from.y, from.z); return h;
   }
   freeHazard(h) { if (h) { h.on = false; h.m.visible = false; } }
   // hot streaks from a point; `scale` grows them so a hit 150 m away still reads
@@ -266,7 +267,7 @@ export class Fx {
   shardBurst(x, y, z, n, target, onGet) {
     for (let i = 0; i < n; i++) { const s = this.shards.find((e) => !e.on); if (!s) { onGet(i); continue; } const a = Math.random() * 6.283, v = 14 + Math.random() * 22; s.on = true; s.t = -i * 0.03; s.p.set(x, y, z); s.v.set(Math.cos(a) * v, 14 + Math.random() * 20, Math.sin(a) * v); s.target = target; s.onGet = onGet; s.i = i; }
   }
-  shockwave(x, z, radius) { this.wave.visible = true; this.wave.position.set(x, this.ground(x, z) + 1.2, z); this.waveT = 0; this.waveR = radius; }
+  shockwave(x, z, radius, secs = 0.42) { this.wave.visible = true; this.wave.position.set(x, this.ground(x, z) + 1.2, z); this.waveT = 0; this.waveR = radius; this.waveRate = 1 / secs; }
   anim(dur, step, done) { this.anims.push({ t: 0, dur, step, done }); }
 
   // probe pod: lobbed at the funnel, then spirals up it
@@ -312,14 +313,14 @@ export class Fx {
   }
 
   // cable i from a to b; tension <0 slack, 0..1 good, >1 over
-  setCable(i, a, b, tension, t) {
+  setCable(i, a, b, tension, t, w = 1) { // (w, 2.42: a heavier line, the anchors')
     const c = this.cables[i], pos = c.m.geometry.attributes.position, SEG = c.SEG; c.m.visible = true;
     const slack = tension < 0 ? Math.min(1, -tension) : 0, len = a.distanceTo(b), sag = slack * len * 0.16 + 1.5, vib = tension > 0 ? (tension > 1 ? 0.9 : 0.25) : 0;
     _d.subVectors(b, a).normalize();
     for (let s = 0; s <= SEG; s++) {
       const u = s / SEG; _c.lerpVectors(a, b, u); const arch = Math.sin(u * Math.PI); _c.y -= sag * arch; _c.y += Math.sin(u * 30 + t * 60) * vib * arch;
       const gy = this.ground(_c.x, _c.z) + 0.4; if (_c.y < gy) _c.y = gy;
-      _b.subVectors(this.camera.position, _c); _a.crossVectors(_d, _b).normalize().multiplyScalar(0.11 + u * 0.42 + (tension > 1 ? 0.12 : 0));
+      _b.subVectors(this.camera.position, _c); _a.crossVectors(_d, _b).normalize().multiplyScalar((0.11 + u * 0.42 + (tension > 1 ? 0.12 : 0)) * w);
       pos.setXYZ(s * 2, _c.x - _a.x, _c.y - _a.y, _c.z - _a.z); pos.setXYZ(s * 2 + 1, _c.x + _a.x, _c.y + _a.y, _c.z + _a.z);
     }
     pos.needsUpdate = true;
@@ -348,7 +349,7 @@ export class Fx {
     this.dustBatch.update(dt, this.camera);
     for (const h of this.haz) {
       if (!h.on) continue; h.t += dt;
-      if (!h.landed) { const k = Math.min(1, h.t / h.dur); h.x = h.fx + (h.tx - h.fx) * k; h.z = h.fz + (h.tz - h.fz) * k; h.y = h.fy + (h.ty - h.fy) * k + Math.sin(k * Math.PI) * (26 + h.dur * 12); h.m.rotation.x += dt * h.spin; h.m.rotation.z += dt * h.spin * 0.7; }
+      if (!h.landed) { const k = Math.min(1, h.t / h.dur); h.x = h.fx + (h.tx - h.fx) * k; h.z = h.fz + (h.tz - h.fz) * k; h.y = h.fy + (h.ty - h.fy) * k + Math.sin(k * Math.PI) * (26 + h.dur * 12); h.m.rotation.x += dt * h.spin; h.m.rotation.z += dt * h.spin * 0.7; if (h.s0 !== h.s1) h.m.scale.setScalar(h.s0 + (h.s1 - h.s0) * k); } // (2.42: thrown from its hand, drawn big and shrinking to its size as it comes down: you read it as it leaves)
       h.m.position.set(h.x, h.y, h.z);
       // damage you can read: a white flash on every hit, the paint chars, then it trails smoke and fire
       if (h.hitFlash > 0 || h.dmg > 0) {
@@ -420,10 +421,10 @@ export class Fx {
       dummy.position.copy(s.p); dummy.rotation.set(s.t * 5, s.t * 7, 0); dummy.scale.setScalar(s.t > 0 ? 1 : 0); dummy.updateMatrix(); this.shardMesh.setMatrixAt(i, dummy.matrix);
     }
     if (any || this.shardDirty) { this.shardMesh.instanceMatrix.needsUpdate = true; this.shardDirty = any; }
-    if (this.wave.visible) { this.waveT += dt * 2.4; const s = this.waveR * Math.min(1, this.waveT); this.wave.scale.setScalar(s); this.wave.material.opacity = 1 - this.waveT; if (this.waveT >= 1) this.wave.visible = false; }
+    if (this.wave.visible) { this.waveT += dt * (this.waveRate || 2.4); const s = this.waveR * Math.min(1, this.waveT); this.wave.scale.setScalar(s); this.wave.material.opacity = 1 - this.waveT; if (this.waveT >= 1) this.wave.visible = false; }
     for (let i = this.anims.length - 1; i >= 0; i--) { const a = this.anims[i]; a.t += dt; const k = Math.min(1, a.t / a.dur); a.step(k); if (k >= 1) { this.anims.splice(i, 1); a.done && a.done(); } }
     this.lightning.update(dt);
   }
 
-  reset() { this.shells.length = 0; this.clearTelegraphs(); this.hideCable(0); this.hideCable(1); this.hideRing(); this.setStake(false); this.anims.length = 0; this.pod.visible = this.bolt.visible = this.wave.visible = false; this.lightning.stop(); this.swarm = { on: false }; this.swarmMesh.visible = false; for (const h of this.haz) { h.on = false; h.m.visible = false; } for (const r of this.rockets) { r.on = false; r.shell = false; r.m.visible = false; } for (const f of this.flashes) { f.on = false; f.s.visible = false; } for (const t of this.tracers) t.on = false; for (const s of this.sparkList) s.on = false; for (const r of this.rings) { r.on = false; r.s.visible = false; } for (let i = 0; i < this.CH; i++) { this.chunks[i].on = false; dummy.scale.setScalar(0); dummy.updateMatrix(); this.chunkMesh.setMatrixAt(i, dummy.matrix); } this.chunkMesh.instanceMatrix.needsUpdate = true; for (const s of this.shards) s.on = false; for (let i = 0; i < this.SH; i++) { dummy.scale.setScalar(0); dummy.updateMatrix(); this.shardMesh.setMatrixAt(i, dummy.matrix); } this.shardMesh.instanceMatrix.needsUpdate = true; this.stopT = 0; this.slowT = 0; this.shakeAmt = 0; }
+  reset() { this.shells.length = 0; this.clearTelegraphs(); for (let i = 0; i < this.cables.length; i++) this.hideCable(i); this.hideRing(); this.setStake(false); this.anims.length = 0; this.pod.visible = this.bolt.visible = this.wave.visible = false; this.lightning.stop(); this.swarm = { on: false }; this.swarmMesh.visible = false; for (const h of this.haz) { h.on = false; h.m.visible = false; } for (const r of this.rockets) { r.on = false; r.shell = false; r.m.visible = false; } for (const f of this.flashes) { f.on = false; f.s.visible = false; } for (const t of this.tracers) t.on = false; for (const s of this.sparkList) s.on = false; for (const r of this.rings) { r.on = false; r.s.visible = false; } for (let i = 0; i < this.CH; i++) { this.chunks[i].on = false; dummy.scale.setScalar(0); dummy.updateMatrix(); this.chunkMesh.setMatrixAt(i, dummy.matrix); } this.chunkMesh.instanceMatrix.needsUpdate = true; for (const s of this.shards) s.on = false; for (let i = 0; i < this.SH; i++) { dummy.scale.setScalar(0); dummy.updateMatrix(); this.shardMesh.setMatrixAt(i, dummy.matrix); } this.shardMesh.instanceMatrix.needsUpdate = true; this.stopT = 0; this.slowT = 0; this.shakeAmt = 0; }
 }

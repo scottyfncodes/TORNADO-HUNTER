@@ -18,7 +18,7 @@ const INK = '#1b2224', STEEL = '#3a4648', GUNMETAL = '#8b9693', CHROME = '#c9cdc
 const HALF = WORLD.size / 2 - 40;
 export const TARGET = {
   cow: { name: 'COW', cols: ['#f1eee2', '#22292a', '#e8a0a8'] }, bale: { name: 'HAY BALE', cols: ['#d9b45a', '#b89a58', '#8a7340'] }, door: { name: 'BARN DOOR', cols: ['#a3352b', '#f3ecd8', '#6e2a22'] }, sign: { name: 'ROAD SIGN', cols: ['#3f8f5a', '#aab3b4', '#f3ecd8'] },
-  car: { name: 'CAR', cols: ['#3f7f86', '#e9dfc4', '#1b2224'] }, tractor: { name: 'TRACTOR', cols: ['#3f8f3a', '#e8b21c', '#1b2224'] },
+  car: { name: 'CAR', cols: ['#3f7f86', '#e9dfc4', '#1b2224'] }, tractor: { name: 'TRACTOR', cols: ['#3f8f3a', '#e8b21c', '#1b2224'] }, tree: { name: 'TREE', cols: ['#4f7a35', '#5a4330', '#62903f'] },
 };
 
 // ---- what you see of your own weapon (camera space: -Z is down the barrel) ----
@@ -338,7 +338,7 @@ export class Gunner {
     this.recoil = 1; this.kick += snd === 'cannon' ? 0.012 : 0.0045; this.flashT = 0.045; if (snd === 'cannon') fx.shake(2);
     const far = h.kind ? h.t : _o.distanceTo(h.point), k = Math.max(1, far * 0.028), P = h.point;
     if (!h.kind) { if (far < 400 && Math.random() < 0.5) fx.puff(P.x, P.y + 0.4, P.z, 1.5 * k, '#b89a58', 0.4, 2); return; }
-    const crit = h.crit, mul = (crit ? FEEL.gunCrit : 1) * (m.ambushT > 0 ? FEEL.ambushMul : 1) * (this.odT > 0 ? FEEL.overdriveMul : 1); // 2.29: the ambush after an intercept, and OVERDRIVE
+    const crit = h.crit, mul = (crit ? FEEL.gunCrit : 1) * (m.ambushT > 0 ? FEEL.ambushMul : 1) * (this.odT > 0 ? FEEL.overdriveMul : 1) * (h.kind === 'band' || h.kind === 'hide' ? (m.openT > 0 ? 1.15 : FEEL.turretGuard) : 1); // 2.29: the ambush after an intercept, and OVERDRIVE (2.42: and its guard)
     if (h.kind !== 'hide') { m.stats.fired++; m.rec.hits[m.stage] = (m.rec.hits[m.stage] || 0) + 1; } // a glancing round on its body is not one on something you can properly hurt
     if (h.kind === 'haz') {
       const z = h.ref, hz = z.h, T = TARGET[hz.kind]; z.hp -= m.p.mgDps * every * mul; hz.hitFlash = 1; hz.dmg = clamp(1 - z.hp / z.max, 0, 1);

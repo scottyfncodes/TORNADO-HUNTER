@@ -28,7 +28,7 @@ function counter(m) {
 export function parts(G) {
   const map = new Map(), m = G.mission, storm = m ? m.storm : G.attract, put = (o, k) => o && o.traverse((q) => map.set(q, k));
   put(G.sky && G.sky.wall, 'wall cloud'); put(G.sky && G.sky.rain, 'rain');
-  if (storm) { put(storm.funnel, 'funnel'); put(storm.skirt, 'skirt'); }
+  if (storm) { put(storm.funnel, 'funnel'); put(storm.skirt, 'skirt'); if (storm.creature) put(storm.creature.face, 'face'); } // (2.42: its face; its arms are opaque)
   if (m && m.sats) for (const s of m.sats) { put(s.storm.funnel, 'satellites'); put(s.mark, 'satellites'); } // the Sisters' small vortices and their rings
   put(G.weather && G.weather.stones, 'hail'); put(G.fx && G.fx.dustBatch && G.fx.dustBatch.mesh, 'dust');
   if (G.fx) for (const t of G.fx.tele) put(t.g, 'telegraphs');

@@ -57,6 +57,7 @@ export class Mind {
   // 2.41: the start of a band's pursuit, with `max` wind; and wind knocked out of it (cut off)
   rest(max) { this.windMax = max; this.wind = max; }
   blow(k) { this.wind = Math.max(0, this.wind - k); }
+  breathe(k) { this.wind = Math.min(this.windMax, this.wind + k); } // 2.42: it hit you: it gets some wind back
   // it tore up `v` ($k) of `id`: hunger eases, and that place tempts it less for a while
   feed(id, v) { this.hunger = Math.max(0, this.hunger - v / I.hunger[2]); this.fed.set(id, this.t); this.lastFed = this.t; }
 
@@ -79,8 +80,11 @@ export class Mind {
     // toward its run as its wind goes. Sprinting costs wind (all of it in T.stamina s flat out); left alone it gets it back
     this.pursuit = !!o.pursuit;
     if (this.pursuit) {
-      this.wind = clamp(this.wind + (this.flee > 0.15 ? -this.flee / this.T.stamina : I.recover) * dt, 0, this.windMax);
-      const sprint = (I.sprint - 1) * this.wind * this.flee; this.speed += (I.cruise + (1 - I.cruise) * this.arousal + sprint - this.speed) * Math.min(1, dt * I.arouseRate * 1.5);
+      // (2.42: with o.pressure, how hard the hunter is on it, 0..1, from the fight: that is what tires it, and nothing else does)
+      const P = o.pressure, drain = P === undefined ? (this.flee > 0.15 ? this.flee / this.T.stamina : 0) : P > 0.02 || this.flee > 0.15 ? (P + I.sprintCost * this.flee) / (this.T.stamina * I.chaseStamina) : 0; // (sprinting away costs it too, less)
+      this.wind = clamp(this.wind + (drain > 0 ? -drain : I.recover) * dt, 0, this.windMax);
+      const run = P === undefined ? this.flee : Math.max(this.flee, Math.min(1, P * 1.4));
+      const sprint = (I.sprint - 1) * this.wind * run; this.speed += (I.cruise + (1 - I.cruise) * Math.max(this.arousal, run) + sprint - this.speed) * Math.min(1, dt * I.arouseRate * 1.5);
     } else this.speed += ((I.cruise + (1 - I.cruise) * this.arousal) * (I.spent + (1 - I.spent) * this.wind) - this.speed) * Math.min(1, dt * I.arouseRate); // (run down, it is spent: slower until the band is torn off)
     return this;
   }

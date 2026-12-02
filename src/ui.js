@@ -40,7 +40,7 @@ export class UI {
   show(name) {
     for (const k in this.screens) this.screens[k].hidden = k !== name;
     document.body.classList.toggle('on-title', name === 'title'); // the camcorder's overlay (2.29)
-    if (name === 'title') { const first = save.firstRun(); $('btn-start').textContent = first ? 'Start the chase' : 'Play'; $('btn-hq').hidden = true; $('title-hint').textContent = first ? 'Hold to drive. Slide to steer. In range you take the turret: drag to aim, hold to fire.' : `${rankFor(save.s.bands)} · ${Math.round(save.s.data)} Data banked`; }
+    if (name === 'title') { const first = save.firstRun(); $('btn-start').textContent = first ? 'Start the chase' : 'Play'; $('btn-hq').hidden = true; $('title-hint').textContent = first ? 'Hold to drive. Slide to steer. Run it down, then hold FIRE and keep driving.' : `${rankFor(save.s.bands)} · ${Math.round(save.s.data)} Data banked`; }
     if (name === 'title') this.renderDaily();
     if (name === 'hq' && this.nextTab) { this.tab = this.nextTab; this.nextTab = null; } // a blueprint just recovered: open where it is built
     if (name === 'hq') { save.s.loadout.crew = crewOf(save.s.loadout.crew, CREW.map((c) => c.id)); if (!stormOpen(STORMS.find((s) => s.id === save.s.loadout.storm) || STORMS[0])) save.s.loadout.storm = 'pete'; this.renderHQ(); }
