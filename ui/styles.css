@@ -162,6 +162,16 @@ b, .num { font-variant-numeric: tabular-nums; }
 .res-hint { font-weight: 700; font-size: var(--t-sm); letter-spacing: 0.08em; text-transform: uppercase; color: var(--primary); }
 .res-hint:empty { display: none; }
 .tally dd small { font-size: var(--t-xs); font-weight: 600; color: var(--muted); margin-left: var(--s1); }
+/* 2.40: the hunt's measure. The bar is everything it would have torn up left alone: what it did is the red from the left,
+   what you saved the green after it */
+.saved { display: grid; gap: var(--s1); padding: var(--s2) var(--s3); background: var(--surface); border-left: 4px solid var(--signal); }
+.saved-head { display: flex; align-items: baseline; gap: var(--s2); flex-wrap: wrap; }
+.saved-head .lbl { flex-basis: 100%; }
+.saved-head b { font-family: var(--display); font-weight: 900; font-size: var(--t-xl); line-height: 0.95; color: var(--signal); font-variant-numeric: tabular-nums; }
+.saved-pct { font-family: var(--display); font-weight: 900; font-size: var(--t-lg); color: var(--text); font-variant-numeric: tabular-nums; }
+.saved-bar { height: 8px; background: var(--signal); position: relative; overflow: hidden; }
+.saved-bar i { position: absolute; left: 0; top: 0; bottom: 0; width: 0; background: var(--accent); }
+.saved-note { font-size: var(--t-xs); font-weight: 600; color: var(--muted); letter-spacing: 0.02em; }
 /* the title's Daily Storm: today's storm beside PLAY, and the streak under them */
 .title-actions { display: flex; flex-wrap: wrap; gap: var(--s3); align-items: stretch; }
 .daily-btn { display: inline-grid; justify-items: start; align-content: center; gap: 2px; min-height: 52px; padding: var(--s1) var(--s4); text-align: left; }
@@ -198,6 +208,16 @@ b, .num { font-variant-numeric: tabular-nums; }
 .storm-mph { font-size: var(--t-xs); font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
 .storm-mph b { color: var(--text); font-size: var(--t-sm); }
 .pips { display: inline-flex; gap: 3px; margin-left: auto; }
+/* 2.40: the storm's path and what it has cost */
+.path { display: flex; align-items: baseline; gap: var(--s2); white-space: nowrap; font-size: var(--t-xs); font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; min-width: 0; }
+.path .lbl { min-width: 0; }
+.path > b { color: var(--text); overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.path .loss { margin-left: auto; display: inline-flex; gap: var(--s1); align-items: baseline; }
+.path .loss b { color: var(--primary); }
+.path .loss b.up { animation: loss-up 0.9s ease-out; }
+@keyframes loss-up { 0%, 35% { color: var(--accent); text-shadow: 0 0 8px var(--accent); } 100% { color: var(--primary); text-shadow: none; } }
+.path.threat > b { color: var(--accent); }
+.path.running > b { color: var(--signal); }
 .pips i { width: 14px; height: 14px; border-radius: 50%; border: 3px solid var(--primary); background: var(--primary); }
 .pips i.gone { border-color: rgba(237, 230, 211, 0.18); background: rgba(237, 230, 211, 0.18); }
 .stab { display: flex; align-items: center; gap: var(--s2); }
@@ -359,18 +379,26 @@ body:not(.playing) #lens { display: none; }
   .slab { min-height: 46px; }
   .panel { padding: var(--s4); gap: var(--s2); }
   /* short landscape screens: results in two columns so the buttons are never below the fold */
-  .screen-results .panel { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: var(--s5); row-gap: var(--s2); width: min(100%, 660px); align-items: start; }
-  .screen-results .panel > .eyebrow, .screen-results .panel > .res-head, .screen-results .panel > .res-hint, .screen-results .panel > .unlock { grid-column: 1; }
-  .screen-results .panel > .tally { grid-column: 2; grid-row: 1 / span 3; padding: var(--s2) 0; }
-  .screen-results .panel > .btn-row { grid-column: 2; grid-row: 4; }
+  .screen-results .panel { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: auto auto auto auto 1fr; column-gap: var(--s5); row-gap: var(--s2); width: min(100%, 660px); align-items: start; }
+  /* 2.40: left, what happened: the title and letter, the hint, the damage prevented, the buttons at the foot (never below the
+     fold). Right, the tally, and under it a blueprint if one was recovered (its price is at headquarters; here it is the name) */
+  .screen-results .panel > .eyebrow { grid-column: 1; grid-row: 1; }
+  .screen-results .panel > .res-head { grid-column: 1; grid-row: 2; }
+  .screen-results .panel > .res-hint { grid-column: 1; grid-row: 3; }
+  .screen-results .panel > .saved { grid-column: 1; grid-row: 4; padding: var(--s1) var(--s2); }
+  .screen-results .panel > .btn-row { grid-column: 1; grid-row: 5; align-self: end; }
+  .screen-results .panel > .tally { grid-column: 2; grid-row: 1 / span 5; padding: var(--s2) 0; }
+  .screen-results .panel > .unlock { grid-column: 2; grid-row: 5; align-self: end; }
+  .screen-results .panel:has(> .unlock:not([hidden])) > .tally { grid-row: 1 / span 4; }
+  /* the Daily Storm's three buttons take the left column's foot: the damage prevented goes under the tally instead */
+  .screen-results .panel:has(#res-share:not([hidden])) > .saved { grid-column: 2; grid-row: 5; align-self: end; }
+  .screen-results .panel:has(#res-share:not([hidden])) > .tally { grid-row: 1 / span 4; }
+  .screen-results .panel:has(#res-share:not([hidden])) > .btn-row { grid-row: 4 / span 2; }
+  .saved-head .lbl { flex-basis: auto; } .saved-head b { font-size: var(--t-lg); } .saved-pct { font-size: var(--t-md); }
+  .unlock.has-rig { padding: var(--s1) var(--s2); } .unlock img { width: 96px; height: 60px; } .unlock .bp p { display: none; }
   .screen-results .panel h2 { font-size: 26px; }
   .grade { min-width: 68px; padding: var(--s1) var(--s2); } .grade b { font-size: 40px; }
-  /* the buttons go under the grade, where there is room: never below the fold */
-  .screen-results .panel > .btn-row { grid-column: 1; grid-row: 4; align-self: end; }
-  .screen-results .panel > .tally { grid-row: 1 / span 4; }
-  /* a blueprint recovered (2.25): beside the buttons, under the tally, where there is room */
-  .screen-results .panel > .unlock { grid-column: 2; grid-row: 4; align-self: end; }
-  .screen-results .panel:has(> .unlock:not([hidden])) > .tally { grid-row: 1 / span 3; }
+  .unlock.has-rig { padding: var(--s1) var(--s2); } .unlock img { width: 96px; height: 60px; }
   .screen-results .btn-row { gap: var(--s2); }
   .screen-results #res-share:not([hidden]) { flex-basis: 100%; }
   .btn-col { grid-template-columns: 1fr 1fr; }
@@ -397,8 +425,8 @@ body:not(.playing) #lens { display: none; }
 #hud .hud-data { min-height: 44px; padding: 2px var(--s2); }
 #hud .hud-data b { font-size: 24px; }
 #hud .icon-btn { width: 44px; height: 44px; }
-#hud .hud-bark { top: calc(106px + var(--st)); background: rgba(17, 21, 17, 0.7); border-left: 3px solid var(--primary); }
-.coach { top: calc(70px + var(--st)); background: none; padding: 2px var(--s2); font-weight: 800; letter-spacing: 0.14em; text-shadow: 0 0 2px var(--ink), 0 1px 0 var(--ink), 0 0 8px rgba(17, 21, 17, 0.95), 0 0 14px rgba(17, 21, 17, 0.7); }
+#hud .hud-bark { top: calc(126px + var(--st)); background: rgba(17, 21, 17, 0.7); border-left: 3px solid var(--primary); }
+.coach { top: calc(90px + var(--st)); background: none; padding: 2px var(--s2); font-weight: 800; letter-spacing: 0.14em; text-shadow: 0 0 2px var(--ink), 0 1px 0 var(--ink), 0 0 8px rgba(17, 21, 17, 0.95), 0 0 14px rgba(17, 21, 17, 0.7); }
 
 @media (max-width: 620px) {
   .grid-3, .grid-4, .grid-2, .storm-wrap { grid-template-columns: minmax(0, 1fr); }
@@ -414,14 +442,15 @@ body:not(.playing) #lens { display: none; }
   .tabs { overflow-x: auto; touch-action: pan-x; }
   .tab { padding: 0 var(--s3); }
   #hud .hud-storm { top: calc(84px + var(--st)); width: calc(100% - 24px); } /* (116 until 2.22: the plates above it are slimmer) */
-  #hud .hud-bark { top: calc(170px + var(--st)); max-width: 70vw; }
-  .coach { top: calc(140px + var(--st)); }
+  #hud .hud-bark { top: calc(190px + var(--st)); max-width: 70vw; } /* (2.40: 20 px lower each, under the storm plate's path row) */
+  .coach { top: calc(162px + var(--st)); }
   .callout { top: 40%; }
+  .gunning .callout { top: max(29%, calc(188px + var(--st))); } /* (2.40: under the coach line, which sits lower under the taller storm plate) */
 }
 @media (min-width: 621px) and (max-width: 900px) { .grid-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 /* the smallest landscape phones: slimmer plates so nothing touches */
 @media (min-width: 621px) and (max-width: 760px) { #hud .segs i { width: 6px; } #hud .hud-storm { width: min(280px, 38vw); padding-right: var(--s3); } .storm-mph { display: none; } .hud-data .lbl { display: none; } }
-@media (prefers-reduced-motion: reduce) { .screen { animation: none; } .pad-btn.ready, .pad-btn.danger, .marks i.urgent::before { animation: none; } .slab { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .screen { animation: none; } .pad-btn.ready, .pad-btn.danger, .marks i.urgent::before { animation: none; } .slab { transition: none; } .path .loss b.up { animation: none; } }
 
 /* ==== 2.29 Storm Footage: the camcorder's overlay, the comic punch, and the new controls ==== */
 /* REC and the tape counter: on the title and in play, in the top corner the plates leave free */

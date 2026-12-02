@@ -119,7 +119,7 @@ function bank(res) {
   const s = save.s, first = res.won && !s.kills[res.storm.id]; let unlock = null;
   // the grade, the best one per storm, and today's Daily Storm
   const g = grade(res); res.grade = g; res.bestBefore = s.grades[res.storm.id] || null; if (g.letter) s.grades[res.storm.id] = res.bestBefore ? better(g.letter, res.bestBefore) : g.letter;
-  if (res.daily === 'scored') { s.daily.result = { won: res.won, letter: g.letter, time: res.time, storm: res.storm.name, rows: res.rows }; s.streak = extendStreak(s.streak, s.daily.day); }
+  if (res.daily === 'scored') { s.daily.result = { won: res.won, letter: g.letter, time: res.time, storm: res.storm.name, rows: res.rows, saved: res.hunt ? +res.hunt.share.toFixed(3) : undefined }; s.streak = extendStreak(s.streak, s.daily.day); }
   s.data += res.data; s.bands += res.stats.snaps;
   if (res.won) {
     s.kills[res.storm.id] = (s.kills[res.storm.id] || 0) + 1; if (!s.best[res.storm.id] || res.time < s.best[res.storm.id]) s.best[res.storm.id] = Math.round(res.time);

@@ -12,6 +12,10 @@ An arcade chase-combat game in two seats (third person at the wheel, first perso
 4. **DOROTHY (Doc's bus).** You have the wheel of the science bus. Drive it right to the foot of the harpooned funnel, past its lunges, into the green ring, and DOROTHY is set down. Hit DEPLOY when the needle is in the green, or she tumbles (two drums): a swarm of sensors is sucked in and swirls inside the funnel; the camera rides with them while the truck drives itself. The core goes critical.
 5. **Kill shot (Sparks' rocket truck).** The rocket flies straight. The core is walled shut and opens in beats: fire into the open wall, on the pip. Two rockets.
 
+**It is alive (2.40).** The tornado is a wild animal being hunted. It goes for the towns and farms, it feels you closing on it and turns away, it gives up a town that is too well guarded, it bolts when you tear it open, and it gets reckless when it is cornered. Every storm runs the same brain with its own temperament: Skinny Pete is skittish, Big Agnes is hard to turn and slow to give up, the Sisters run. Chasing it from behind pushes it into whatever is ahead; getting between it and a town turns it aside. The storm plate reads its path (the town it is going for, and how far) and what it has cost so far.
+
+**Damage prevented.** A hunt is scored on the destruction it prevented, not on the storm it killed. At the start of every fight the same storm is run with nobody hunting it, from the same place and seed, for three minutes: that is its potential damage. What the storm you hunted actually tore up is counted as it goes. The results lead with the difference: damage prevented, its share of the potential, the structures and critical sites (churches, water towers, grain elevators) saved, and how long the hunt took. It is the heaviest part of the grade: a small storm killed in the fields beats a big one killed after it has been through a town.
+
 **It can get away.** Miss every harpoon, drum or rocket (or let a window run out) and the storm **tears free**: back to the chase with some of its strength back, to run it down again.
 
 Whenever the game changes your seat for you, the line under the storm says why, and how to take the wheel back. The DOROTHY ride and the kill-shot camera play in full the first time; after that a tap skips them.
@@ -49,7 +53,7 @@ Then open `http://localhost:8000`. Any static host works.
 Tests (Node 22, no dependencies; the browser test uses Playwright with Chromium):
 
 ```
-node --test tests/*.test.mjs   # the tether, the handling, the model files, the ?perf arithmetic, ?bench's frame pacing and the translucent-layer counts, the quality governor, the ground's detail patterns, the tree models, the windbreaks' layout and the way round them, saves (a real v1 save), grades, the Daily Storm and the score
+node --test tests/*.test.mjs   # the living tornado (herding works and tailing does not, it senses only what it can, it moves like weather, the forecast is honest, temperament matters), the damage ledger and the unopposed baseline, the tether, the handling, the model files, the ?perf arithmetic, ?bench's frame pacing and the translucent-layer counts, the quality governor, the ground's detail patterns, the tree models, the windbreaks' layout and the way round them, saves (a real v1 save), grades, the Daily Storm and the score
 node tests/e2e.mjs             # the finale on every storm; seat reasons; skipping cinematics; turret fairness; the Daily Storm; a v1 save loaded cold
 node tests/firstminute.mjs     # the first 60 s of every storm, every beat timed, every callout checked (AUDIT=1 for the timeline)
 node tests/layout.mjs          # 44 px targets, 12 px text, no overlaps at 667x375, 844x390, 390x844, and the ?perf readout clear of the HUD there and at 375x667 (SHOTS=dir to save them)
@@ -60,7 +64,7 @@ node tests/playtest/lifecycle.mjs  # developer tool: what each fight leaves behi
 node tests/windbreaks.mjs      # the windbreaks in play: your truck against one, the convoy and the autodrive through and round them, the storm tearing one up
 node tests/driving.probe.mjs   # what the handling numbers mean: corners, drifts, the cost of a tree
 node tests/modelshots.mjs      # the vehicles, looked at: a walk-round of each rig and each convoy vehicle, the chase camera at phone size, the convoy in formation (OUT=dir; it checks nothing, the pictures are the result)
-node tests/fullfight.mjs       # whole fights by the test aimer at three skills: what the grade sees (GRADE is calibrated from it)
+node tests/fullfight.mjs       # whole fights by the test aimer at three skills: what the grade sees (GRADE is calibrated from it); DRIVERS=chase,herd plays each fight chased and herded and compares the damage prevented
 ```
 
 ## Where things are
@@ -70,6 +74,8 @@ node tests/fullfight.mjs       # whole fights by the test aimer at three skills:
 | `docs/GAME_DESIGN.md` | The design of record: the chase-combat loop, driving, arsenal, storms, what was cut |
 | `src/config.js` | Every tuning number, colour and data table |
 | `src/combat.js` | The mission: storm AI, wreckage, the two seats, DOROTHY, harpoon, surge |
+| `src/instinct.js` | 2.40: the living tornado's brain: what it senses, wants, chooses and feels; its temperament dials are `TEMPER` in `config.js` |
+| `src/hunt.js` | 2.40: what the storm costs: the structures counted, the ledger, the unopposed run (potential damage) and the measure of a hunt |
 | `src/grade.js` | The grade for a fight, and the one line on what would have raised it |
 | `src/daily.js` | The Daily Storm: the day in Denver, its seed and streams, the streak, the share text |
 | `src/save.js` | The save (`tornado-hunter/v1`), and `migrate()` for every older one |
@@ -99,7 +105,7 @@ node tests/fullfight.mjs       # whole fights by the test aimer at three skills:
 | `vendor/` | Three.js r170 (MIT) |
 | `fonts/` | Alfa Slab One and Barlow Semi Condensed (SIL OFL 1.1) |
 
-**After every fight:** a grade (S to D) from time, hull, accuracy, crits and near misses, the best one per storm kept, and one line on what would have raised it.
+**After every fight:** the damage prevented, and a grade (S to D) from it (the heaviest part), time, hull, accuracy, crits and near misses, the best one per storm kept, and one line on what would have raised it.
 
 **Music:** a synthesised score that follows the fight, with its own switch (pause menu: Sound on / Sound on, music off / Sound off).
 

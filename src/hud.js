@@ -4,6 +4,7 @@
 // Writes to the DOM only when a value actually changes.
 import * as THREE from '../vendor/three.module.min.js';
 import { FEEL, CREW, efLabel } from './config.js';
+import { money } from './hunt.js';
 
 const $ = (id) => document.getElementById(id);
 const _v = new THREE.Vector3();
@@ -72,6 +73,13 @@ export class Hud {
     this.set('stab', Math.round(Math.max(0, Math.min(1, fill)) * 100), (v) => { $('stab-fill').style.transform = `scaleX(${v / 100})`; });
     this.set('stabHit', ph === 'chase' && s.hit > 0.3, (v) => $('stab-bar').classList.toggle('hit', v));
     this.set('zone', ph === 'chase' && m.inZone, (v) => $('hud-storm').classList.toggle('inzone', v));
+    // 2.40: where it is going, as a tracker reads it (the town it is after and how far it has to go, or that it is running, or
+    // cornered), and what it has cost so far. Magenta when a town is close and in its path
+    const ai = m.ai, f = ai.focus, fd = f ? Math.hypot(f.x - s.x, f.z - s.z) : 0, free = ph === 'chase' || ph === 'surge';
+    const path = !s.alive ? 'Gone' : !free ? 'Held' : ai.mood === 'cornered' ? 'Cornered' : ai.mood === 'fleeing' ? 'Running' : f && f.kind === 'town' ? `${f.name} ${Math.max(0, Math.round(fd / 50) * 50)} m` : f ? 'Farmland' : 'Open country';
+    this.set('path', path, (v) => { $('path-to').textContent = v; });
+    this.set('pathTone', ai.mood === 'cornered' || (free && f && f.kind === 'town' && fd < 700) ? 'threat' : ai.mood === 'fleeing' ? 'running' : '', (v) => { $('storm-path').className = 'path ' + v; });
+    this.set('loss', money(m.ledger.lost), (v) => { const e = $('hud-loss'); e.textContent = v; if (m.ledger.lost > 0) { e.classList.remove('up'); void e.offsetWidth; e.classList.add('up'); } }); // it flashes as it rises
     const gun = m.view === 'gun' && !m.cine, g = m.gn;
     if (!gun) { // at the wheel: BOOST, and one button that is always the next thing to do
       const a = m.actionState();

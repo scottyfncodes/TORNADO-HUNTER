@@ -259,6 +259,8 @@ export class World {
   // autodrive. A run the storm has torn more than half away is no longer a wall
   beltDetour(x, z, tx, tz, prev = null) { return beltDetour(this.belts, x, z, tx, tz, (cp) => { let up = 0; for (const t of cp.trees) if (!t.rec || t.rec.state === 0) up++; return up > cp.trees.length * 0.5; }, prev); }
   clear(x, z, d) { return gridDist(x) > d && gridDist(z) > d && hwDist(x, z) > d + 4; }
+  // 2.40: what the storm's damage is counted on (src/hunt.js): every building and pole, where it stands and how far it reaches
+  structures() { return this.placements.filter((p) => KIT[p.type] && KIT[p.type].solid).map((p) => ({ type: p.type, x: p.x, z: p.z, r: (KIT[p.type].r || 1) * p.scale })); }
 
   // ---- one ground texture: fields from the terrain masks, then roads and yards drawn on top ----
   bake(m, coast) {

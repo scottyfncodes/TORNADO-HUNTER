@@ -3,6 +3,8 @@
 import * as THREE from '../vendor/three.module.min.js';
 import { PALETTE } from './config.js';
 import { cowGeo } from './geo.js';
+import { glide } from './instinct.js';
+import { footOf } from './hunt.js';
 
 // the same spine and radius maths runs here (JS) and in the shaders (GLSL): keep them in step
 const SPINE_GLSL = `
@@ -129,7 +131,7 @@ export class Storm {
   dispose() { this.scene.remove(this.group); this.mat.dispose(); if (this.skirtMat) this.skirtMat.dispose(); this.debris.material.dispose(); this.debris.geometry.dispose(); }
   get band() { return this.bands.find((b) => !b.gone) || null; }
   get bandsLeft() { let n = 0; for (const b of this.bands) if (!b.gone) n++; return n; }
-  get eatRadius() { return this.def.r0 * this.thin * 1.5 + 6; }
+  get eatRadius() { return footOf(this.def, this.thin); } // (2.40: the hunt's ledger reads the same foot, src/hunt.js)
   get killRadius() { return this.def.killR * (0.55 + 0.45 * this.thin); }
   get shadowR() { return this.def.r0 * 2 + 40; }
   get wallR() { return this.def.r1 * 3.4; }
@@ -147,17 +149,15 @@ export class Storm {
   update(dt, t) {
     this.t = t; const u = this.mat.uniforms;
     // movement: ease toward the commanded velocity, lean into it
-    const tx = this.moveX * this.moveSpeed, tz = this.moveZ * this.moveSpeed, k = Math.min(1, dt * (this.tug ? 4 : 1.8)); // the line bites: it stops quickly
-    this.vx += (tx - this.vx) * k; this.vz += (tz - this.vz) * k;
     const tg = this.alive ? this.tug : null, lim = this.world ? 1440 : 1e9;
-    if (tg) { // on the line: the anchor travels (slowly), the funnel fights around it
+    if (tg) { // on the line: the anchor travels (slowly), the funnel fights around it. The line bites: it stops quickly
+      const k = Math.min(1, dt * 4); this.vx += (this.moveX * this.moveSpeed - this.vx) * k; this.vz += (this.moveZ * this.moveSpeed - this.vz) * k;
       this.ax = Math.max(-lim, Math.min(lim, this.ax + this.vx * dt)); this.az = Math.max(-lim, Math.min(lim, this.az + this.vz * dt));
       this.x = this.ax + tg.ox; this.z = this.az + tg.oz;
-    } else if (this.alive) {
+    } else if (this.alive) { // free: the same body physics as the storm nobody hunts (src/hunt.js simulate), 2.40
       this.thrashX = Math.sin(t * 2.3) * this.thrash; this.thrashZ = Math.cos(t * 1.7) * this.thrash;
-      this.x += (this.vx + this.thrashX) * dt; this.z += (this.vz + this.thrashZ) * dt;
-      this.x = Math.max(-lim, Math.min(lim, this.x)); this.z = Math.max(-lim, Math.min(lim, this.z)); this.ax = this.x; this.az = this.z;
-    }
+      glide(this, dt, lim); this.ax = this.x; this.az = this.z;
+    } else { const k = Math.min(1, dt * 1.8); this.vx += (this.moveX * this.moveSpeed - this.vx) * k; this.vz += (this.moveZ * this.moveSpeed - this.vz) * k; }
     this.groundY = this.world.heightAt(this.x, this.z);
     this.writhe += ((tg ? tg.writhe : 0) - this.writhe) * Math.min(1, dt * 8);
     const lr = Math.min(1, dt * (tg ? 5 : 1.2)); // on the line it leans into what it is about to do, not just where it is going
@@ -179,7 +179,7 @@ export class Storm {
       this.veinT -= dt; if (this.veinT <= 0 && this.alive) { this.vein = 1; this.veinT = (2.4 + Math.random() * 3.5) / (1 + 1.5 * this.rage); }
       this.vein = Math.max(0, this.vein - dt * 4.5); this.tear = Math.max(0, this.tear - dt * 0.55);
       const f = this.vein > 0 ? this.vein * (0.55 + 0.45 * Math.sin(t * 61)) : 0;
-      u.uVein.value = f * this.fade; u.uRage.value += (this.rage - u.uRage.value) * Math.min(1, dt * 2); u.uWound.value += (Math.min(1, this.wound + (this.hit || 0) * 0.25) - u.uWound.value) * Math.min(1, dt * 6);
+      u.uVein.value = f * this.fade; u.uRage.value += (Math.max(this.rage, 0.8 * (this.fury || 0)) - u.uRage.value) * Math.min(1, dt * 2); /* (2.40: fury, a cornered storm's desperation) */ u.uWound.value += (Math.min(1, this.wound + (this.hit || 0) * 0.25) - u.uWound.value) * Math.min(1, dt * 6);
       u.uHeart.value.copy(this.heart); u.uHeartR.value = this.heartR; u.uHeartK.value += ((this.alive ? this.heartK : 0) * this.fade - u.uHeartK.value) * Math.min(1, dt * 5); u.uTear.value.set(this.x + this.tearAt.x, this.groundY + this.tearAt.y, this.z + this.tearAt.z, this.tear); // it moves with the storm
     }
   }

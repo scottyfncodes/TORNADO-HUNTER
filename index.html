@@ -42,6 +42,7 @@
   <div class="plate hud-storm" id="hud-storm">
     <div class="row"><span class="storm-name" id="storm-name">Skinny Pete</span><span class="ef" id="storm-ef">EF1</span><span class="storm-mph"><b id="storm-mph">0</b> mph</span><span class="pips" id="band-pips"></span></div>
     <div class="stab"><span class="lbl" id="stab-label">Strength</span><div class="stab-bar" id="stab-bar"><i id="stab-fill"></i></div></div>
+    <div class="path" id="storm-path"><span class="lbl">Path</span><b id="path-to">Open country</b><span class="loss"><span class="lbl">Loss</span><b id="hud-loss">$0K</b></span></div>
   </div>
   <div class="hud-right">
     <div class="plate hud-data"><span class="lbl">Data</span><b id="hud-data">0</b></div>
@@ -116,6 +117,11 @@
       <div class="grade" id="res-grade"><b id="res-letter"></b><span id="res-best"></span></div>
     </div>
     <p class="res-hint" id="res-hint"></p>
+    <div class="saved" id="res-saved" hidden>
+      <div class="saved-head"><span class="lbl">Damage prevented</span><b id="saved-amt"></b><span class="saved-pct" id="saved-pct"></span></div>
+      <div class="saved-bar" id="saved-bar" role="img"><i id="saved-lost"></i></div>
+      <p class="saved-note" id="saved-note"></p>
+    </div>
     <dl class="tally" id="res-tally"></dl>
     <div class="unlock" id="res-unlock" hidden></div>
     <div class="btn-row"><button class="slab slab-primary" id="res-share" hidden>Share</button><button class="slab slab-primary" id="res-primary"></button><button class="slab slab-quiet" id="res-secondary"></button></div>

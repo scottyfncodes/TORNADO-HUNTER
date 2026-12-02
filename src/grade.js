@@ -1,4 +1,4 @@
-// A letter for a fight, and the one thing that would have raised it. Pure: no DOM, no three.js (tests/grade.test.mjs).
+// A letter for a fight, and the one thing that would have raised it. Since 2.40 the heaviest part is the damage it prevented. Pure: no DOM, no three.js (tests/grade.test.mjs).
 // The weights and targets are GRADE in config.js. A grade is earned by destroying the storm; a wreck has none.
 import { GRADE } from './config.js';
 
@@ -14,6 +14,7 @@ export function line(res) {
     time: res.time, hull: res.hull, hullMax: res.hullMax,
     acc: st.rounds ? st.fired / st.rounds : 0, rounds: st.rounds, fired: st.fired,
     crits: st.crits, crit: st.rounds ? st.crits / st.rounds : 0, close: st.close, // crit: the share of turret rounds that were critical, whatever the gun's rate of fire
+    saved: res.hunt ? res.hunt.share : 1, // 2.40: the share of its potential damage the hunt prevented (a result from before 2.40 has none: it counts as all)
   };
 }
 
@@ -26,6 +27,7 @@ function parts(L, id) {
     acc: clamp01((L.acc - g.accZero) / (g.accFull - g.accZero)),
     crits: clamp01(L.crit / g.crit[id]),
     close: clamp01(L.close / g.close),
+    saved: clamp01((L.saved - g.savedZero) / (g.savedFull - g.savedZero)),
   };
 }
 const total = (p) => Object.keys(GRADE.weights).reduce((s, k) => s + GRADE.weights[k] * p[k], 0) * 100;
@@ -39,6 +41,7 @@ const UNIT = {
   acc: (L, id, want) => { const a = GRADE.accZero + want * (GRADE.accFull - GRADE.accZero); return [Math.max(1, Math.ceil((a - L.acc) * 100)), (n) => `${n}% more accuracy`]; },
   crits: (L, id, want) => [Math.max(1, Math.ceil((want * GRADE.crit[id] - L.crit) * 100)), (n) => `${n}% more crits`],
   close: (L, id, want) => [Math.max(1, Math.ceil(want * GRADE.close - L.close)), (n) => `${n} more near miss${n === 1 ? '' : 'es'}`],
+  saved: (L, id, want) => { const v = GRADE.savedZero + want * (GRADE.savedFull - GRADE.savedZero); return [Math.max(1, Math.ceil((v - L.saved) * 100)), (n) => `${n}% more damage prevented`]; },
 };
 function nudge(L, id, score, next) {
   const need = (GRADE.letters.find(([l]) => l === next)[1] - score) / 100, p = parts(L, id), w = GRADE.weights, keys = Object.keys(w);
@@ -50,11 +53,19 @@ function nudge(L, id, score, next) {
     if (k === 'close') return `${n} near miss${n === 1 ? '' : 'es'} short of ${next}`;
     return `${say(n)} for ${next}`;
   }
-  // two together: the part with the most to give first, then whatever the second has to make up
-  const room = keys.map((k) => [k, (1 - p[k]) * w[k]]).sort((a, b) => b[1] - a[1]), [k1, g1] = room[0], [k2] = room[1], rest = need - g1;
-  const second = p[k2] + rest / w[k2]; if (second > 1 + 1e-9) return `Faster, cleaner and sharper for ${next}`;
-  const [n1, s1] = UNIT[k1](L, id, 1), [n2, s2] = UNIT[k2](L, id, second);
-  return `${s1(n1)} and ${s2(n2)} for ${next}`;
+  // two together: one part taken all the way, and whatever a second has to make up. Of every pair that reaches it, the one that
+  // asks least of the second (2.40: with six parts, the two with the most room are not always a pair that can do it)
+  let pick = null;
+  for (const k1 of keys) for (const k2 of keys) {
+    if (k1 === k2) continue; const rest = need - (1 - p[k1]) * w[k1], second = p[k2] + Math.max(0, rest) / w[k2];
+    if (second > 1 + 1e-9) continue; const cost = (1 - p[k1]) + (second - p[k2]); if (!pick || cost < pick.cost) pick = { k1, k2, second, cost };
+  }
+  if (pick) { const [n1, s1] = UNIT[pick.k1](L, id, 1), [n2, s2] = UNIT[pick.k2](L, id, pick.second); return `${s1(n1)} and ${s2(n2)} for ${next}`; }
+  // three: the two with the most room taken all the way, and the third making up the rest
+  const room = keys.map((k) => [k, (1 - p[k]) * w[k]]).sort((a, b) => b[1] - a[1]), [[k1, g1], [k2, g2], [k3]] = room, third = p[k3] + Math.max(0, need - g1 - g2) / w[k3];
+  if (third > 1 + 1e-9) return `Faster, cleaner and sharper for ${next}`;
+  const [n1, s1] = UNIT[k1](L, id, 1), [n2, s2] = UNIT[k2](L, id, 1), [n3, s3] = UNIT[k3](L, id, third);
+  return `${s1(n1)}, ${s2(n2)} and ${s3(n3)} for ${next}`;
 }
 
 export function grade(res) {
