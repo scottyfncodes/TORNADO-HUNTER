@@ -49,20 +49,36 @@ test('the letters are in order and the best is kept', () => {
 });
 test("every hint names one thing, in the player's own units, and doing it does raise the grade", () => {
   let n = 0;
-  for (const s of STORMS) for (const t of [1.1, 1.4, 1.7]) for (const hull of [20, 60, 95]) for (const acc of [0.25, 0.45]) for (const crits of [0.2, 0.7]) for (const close of [0, 3]) {
-    const f = fightOf(s.id, { time: GRADE.par[s.id] * t, hull, stats: { rounds: 1000, fired: Math.round(acc * 1000), crits: Math.round(crits * GRADE.crit[s.id] * 1000), close } }), g = grade(f);
+  for (const s of STORMS) for (const t of [1.1, 1.4, 1.7]) for (const hull of [20, 60, 95]) for (const acc of [0.25, 0.45]) for (const crits of [0.2, 0.7]) for (const close of [0, 3]) for (const saved of [0.3, 0.65, 1]) {
+    const f = fightOf(s.id, { time: GRADE.par[s.id] * t, hull, stats: { rounds: 1000, fired: Math.round(acc * 1000), crits: Math.round(crits * GRADE.crit[s.id] * 1000), close }, hunt: { share: saved } }), g = grade(f);
     if (g.letter === 'S') continue; const next = LETTERS[LETTERS.indexOf(g.letter) - 1];
-    // "6 s faster for A", "3 near misses short of A", or two of them: "6 s faster and 4% more crits for A"
+    // "6 s faster for A", "3 near misses short of A", or two of them: "6 s faster and 4% more crits for A" (2.40: or, with six parts
+    // to the grade, three: "20 more hull, 6 s faster and 12% more damage prevented for S")
     const m = g.hint.match(/^(.+?) (?:for|short of) ([SABCD])$/); assert.ok(m, `"${g.hint}"`); assert.equal(m[2], next, g.hint);
     const b = structuredClone(f); b.storm = f.storm;
-    for (const part of m[1].split(' and ')) { // do exactly what it says
-      const q = part.match(/^(\d+)(?: s faster|% more accuracy|% more crits| more hull| (?:more )?near miss(?:es)?)$/); assert.ok(q, `"${part}" in "${g.hint}"`); const k = +q[1];
-      if (/faster/.test(part)) b.time -= k; else if (/hull/.test(part)) b.hull += k; else if (/accuracy/.test(part)) b.stats.fired += Math.ceil(k * b.stats.rounds / 100); else if (/crit/.test(part)) b.stats.crits += Math.ceil(k * b.stats.rounds / 100); else b.stats.close += k;
+    const parts = m[1].split(/, | and /);
+    for (const part of parts) { // do exactly what it says
+      const q = part.match(/^(\d+)(?: s faster|% more accuracy|% more crits| more hull| (?:more )?near miss(?:es)?|% more damage prevented)$/); assert.ok(q, `"${part}" in "${g.hint}"`); const k = +q[1];
+      if (/faster/.test(part)) b.time -= k; else if (/hull/.test(part)) b.hull += k; else if (/accuracy/.test(part)) b.stats.fired += Math.ceil(k * b.stats.rounds / 100); else if (/crit/.test(part)) b.stats.crits += Math.ceil(k * b.stats.rounds / 100); else if (/prevented/.test(part)) b.hunt.share += k / 100; else b.stats.close += k;
     }
-    assert.ok(m[1].split(' and ').length <= 2, g.hint);
+    assert.ok(parts.length <= 3, g.hint);
     assert.ok(rankOf(grade(b).letter) <= rankOf(next), `${s.id}: "${g.hint}" did not reach ${next} (${grade(b).letter})`); n++;
   }
   assert.ok(n > 100);
+});
+// ---- 2.40: the hunt is scored on the damage it prevented ----
+test('preventing more of its damage grades higher, and it is the heaviest part of the grade', () => {
+  for (const s of STORMS) {
+    const at = (share, o = {}) => grade(fightOf(s.id, { time: GRADE.par[s.id] * 1.3, hull: 70, hunt: { share }, ...o })).score;
+    assert.ok(at(0.9) > at(0.6) && at(0.6) > at(0.3), `${s.id}: more prevented did not grade higher`);
+    // a quick kill after it has been through a town grades below a slower one that turned it away
+    assert.ok(at(0.85, { time: GRADE.par[s.id] * 1.6 }) > at(0.35, { time: GRADE.par[s.id] }), `${s.id}: a fast kill that let it feed beat a slower one that saved the town`);
+  }
+  const w = GRADE.weights; assert.ok(Object.keys(w).every((k) => w.saved >= w[k]), 'damage prevented is not the heaviest part');
+  assert.ok(Math.abs(Object.values(w).reduce((a, b) => a + b, 0) - 1) < 1e-9, 'the weights do not add up to 1');
+});
+test('a result from before 2.40 (no hunt) still grades, as if nothing was lost', () => {
+  const f = fightOf('pete'); delete f.hunt; assert.equal(grade(f).letter, 'S');
 });
 
 // ---- crits are precision, not volume (2.13): until then the grade counted them, and a faster gun counted more of them ----

@@ -70,10 +70,9 @@ export class Chase {
   // ---- the forecast: called by Mission.drive when the storm decides a turn ----
   decided(ang, lead) {
     const m = this.m, s = m.storm; if (m.dist > FEEL.forecastRange || m.phase !== 'chase') return;
-    const sp = Math.max(18, Math.hypot(s.vx, s.vz)), cur = Math.atan2(m.ai.hz, m.ai.hx), pts = [];
-    let x = s.x, z = s.z;
-    for (let i = 0; i <= 10; i++) { pts.push([x, z]); x += Math.cos(cur) * sp * lead / 10; z += Math.sin(cur) * sp * lead / 10; } // it runs on as it is, then turns
-    for (let i = 1; i <= 10; i++) { x += Math.cos(ang) * sp * 0.32; z += Math.sin(ang) * sp * 0.32; pts.push([x, z]); }
+    const sp = Math.max(18, Math.hypot(s.vx, s.vz)), cur = m.ai.h;
+    // it runs on as it is, then swings round at its own rate (2.40: the arc it will really make, src/instinct.js Mind.path)
+    const pts = m.ai.path(s.x, s.z, ang, lead, lead + 3.2, sp, 20);
     this.forecast = { on: true, t: lead + 0.6, pts, ang, side: Math.sign(wrap(ang - cur)) || 1 };
     const r = m.rig, toR = Math.atan2(r.z - s.z, r.x - s.x), across = Math.abs(wrap(ang - toR)) < 1.3; // turning toward the side you are on: cut it off
     if (m.view === 'drive') m.call(across ? `IT TURNS ${this.turnWord()}: CUT ACROSS` : `IT TURNS ${this.turnWord()}`, 'warn', 1.3, 1);

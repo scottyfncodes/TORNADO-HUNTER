@@ -139,7 +139,7 @@ try {
       ok(L.result && L.result.won && L.result.reason === 'destroyed' && !L.result.tug && !L.result.tether, `${tag}: no victory`);
       const D = L.data || {};
       ok(D.atEnd === D.live && D.hud === D.atEnd && D.shown === '+' + D.atEnd && D.banked === D.atEnd && D.owed === 0, `${tag}: the data does not agree: result ${D.atEnd}, after the shards ${D.live}, HUD ${D.hud}, results ${D.shown}, banked ${D.banked}`);
-      ok(['Time', 'Hull left', 'Accuracy', 'Critical hits', 'Driving'].every((k) => (D.rows || []).includes(k)), `${tag}: the results do not read back every number the grade reads (${(D.rows || []).join(', ')})`);
+      ok(['Structures saved', 'Hunt', 'Hull left', 'Accuracy', 'Critical hits', 'Driving'].every((k) => (D.rows || []).includes(k)), `${tag}: the results do not read back every number the grade reads (${(D.rows || []).join(', ')})`);
       ok(D.atEnd >= D.floor, `${tag}: ${D.atEnd} data banked, less than the bands and the win pay (${D.floor}): a band's shards went missing`);
       ok(D.after === D.banked, `${tag}: a second completion paid again (${D.banked} then ${D.after})`);
       if (driver === 'attentive') ok(lungeHits.length === 0, `${tag}: an attentive driver was bitten by a telegraphed lunge ${JSON.stringify(lungeHits)}`);

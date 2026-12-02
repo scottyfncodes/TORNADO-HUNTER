@@ -3,6 +3,7 @@ import { STORMS, RIGS, CREW, GADGETS, UPGRADES, PALETTE, FEEL, rankFor, upgradeF
 import { TOWNS } from './world.js';
 import { save, crewOf, tapCrew, CREW_LEADS } from './save.js';
 import { dayKey, dailyFor, liveStreak, shareText, clock } from './daily.js';
+import { money } from './hunt.js';
 
 const $ = (id) => document.getElementById(id);
 function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; }
@@ -166,7 +167,7 @@ export class UI {
   // the share text goes to the system share sheet, or the clipboard: it never leaves the device any other way
   async share() {
     const r = this.lastRes, s = save.s, b = $('res-share'); if (!r || !r.daily) return;
-    const text = shareText({ day: s.daily.day, storm: r.storm.name, letter: r.grade && r.grade.letter, time: r.time, won: r.won, rows: r.rows });
+    const text = shareText({ day: s.daily.day, storm: r.storm.name, letter: r.grade && r.grade.letter, time: r.time, won: r.won, rows: r.rows, saved: r.hunt ? r.hunt.share : undefined });
     const say = (t) => { b.textContent = t; clearTimeout(this.shareT); this.shareT = setTimeout(() => { b.textContent = 'Share'; }, 1800); };
     try { if (navigator.share && (!navigator.canShare || navigator.canShare({ text }))) { await navigator.share({ text }); return; } }
     catch (e) { if (e && e.name === 'AbortError') return; } // the player closed the sheet: nothing to say
@@ -188,12 +189,25 @@ export class UI {
     gb.hidden = !g.letter; if (g.letter) { $('res-letter').textContent = g.letter; gb.dataset.l = g.letter; gb.classList.toggle('new', fresh && !!res.bestBefore); $('res-best').textContent = fresh && res.bestBefore ? 'New best' : `Best ${best}`; gb.setAttribute('aria-label', `Grade ${g.letter}, best ${best}`); }
     $('res-hint').textContent = g.letter ? g.hint : '';
     if (g.letter) this.G.audio.grade(g.letter, fresh && !!res.bestBefore); // the letter is heard as it is read
+    // 2.40: the measure of the hunt first: what it would have done left alone, what it did, and what that saved
+    const H = res.hunt, sv = $('res-saved'); sv.hidden = !H;
+    if (H) {
+      $('saved-amt').textContent = money(H.prevented); $('saved-pct').textContent = `${Math.round(H.share * 100)}%`;
+      const lost = H.potential > 0 ? Math.min(1, H.actual / H.potential) : H.actual > 0 ? 1 : 0; $('saved-lost').style.width = `${(lost * 100).toFixed(1)}%`;
+      $('saved-bar').setAttribute('aria-label', `${money(H.actual)} of damage done, of ${money(H.potential)} it would have done unopposed`);
+      $('saved-note').textContent = H.potential <= 0 ? 'Nothing stood in its path' : H.actual > H.potential ? `It did ${money(H.actual - H.potential)} more than it would have alone` : H.projected ? `${money(H.actual)} done, counting what it went on to do · ${money(H.potential)} unopposed` : `${money(H.actual)} done · ${money(H.potential)} if nobody had hunted it`;
+    }
     // the numbers the grade read, then the data
     const t = $('res-tally'); t.textContent = '';
     const row = (k, v, small) => { t.appendChild(el('dt', '', k)); const d = el('dd', '', v); if (small) d.appendChild(el('small', '', small)); t.appendChild(d); };
-    row('Time', clock(res.time)); if (res.won) row('Hull left', Math.round(100 * res.hull / res.hullMax) + '%');
+    if (H) { // what was in its path and is still standing
+      // the structures in its unopposed path that are still standing, and of those the critical sites (a church, a water tower, a
+      // grain elevator); lost counts everything it did tear up, in its path or not
+      const C = H.critical; row('Structures saved', H.structures.inPath ? `${H.structures.saved}/${H.structures.inPath}` : '-', C.inPath ? `${C.saved}/${C.inPath} critical${C.lost.length ? ` · ${C.lost.length} lost` : ''}` : C.lost.length ? `${C.lost.length} critical lost` : '');
+    }
+    row('Hunt', clock(res.time)); if (res.won) row('Hull left', Math.round(100 * res.hull / res.hullMax) + '%');
     row('Accuracy', st.rounds ? Math.round(100 * st.fired / st.rounds) + '%' : '-', st.rounds ? `${st.fired}/${st.rounds}` : ''); row('Critical hits', st.rounds ? Math.round(100 * st.crits / st.rounds) + '%' : '-', st.rounds ? `${st.crits}/${st.rounds}` : ''); /* a share of rounds, as the grade reads it */
-    row('Driving', `${st.intercepts || 0} cut-off${st.intercepts === 1 ? '' : 's'}`, `${(st.airtime || 0).toFixed(1)} s air · ${st.close} near miss${st.close === 1 ? '' : 'es'}`); // 2.29: how you drove it
+    row('Driving', `${st.intercepts || 0} cut-off${st.intercepts === 1 ? '' : 's'}`, `${st.turned ? `${st.turned} turned away · ` : ''}${(st.airtime || 0).toFixed(1)} s air · ${st.close} near miss${st.close === 1 ? '' : 'es'}`); // 2.29: how you drove it (2.40: and the towns it gave up because you were in the way)
     t.appendChild(el('dt', 'total', res.won ? 'Data banked' : 'Data salvaged')); t.appendChild(el('dd', 'total', '+' + res.data));
     // what a first win opens (2.25): the blueprint, with the rig itself, and the storm that is next
     const u = $('res-unlock'), un = unlockText; u.hidden = !un; u.textContent = ''; u.classList.toggle('has-rig', !!(un && un.rig)); this.nextTab = null;

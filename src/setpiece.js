@@ -106,7 +106,7 @@ export class SetPiece {
       this.wires = new THREE.LineSegments(g, WIRE); this.wires.frustumCulled = false; this.wires.userData.own = true; this.root.add(this.wires); this.string();
     }
     // the storm goes for it: a juke onto the elevator
-    const gx = O.x + N.x * K.pass, gz = O.z + N.z * K.pass; m.ai.pending = { ang: Math.atan2(gz - s.z, gx - s.x), t: 0.5 }; // past it, on its own side of the road: the elevator falls toward it
+    const gx = O.x + N.x * K.pass, gz = O.z + N.z * K.pass; m.ai.steer(Math.atan2(gz - s.z, gx - s.x), 0.5, 6); /* (2.40: and it makes no other decision until it is past) */ // past it, on its own side of the road: the elevator falls toward it
     this.state = 'armed'; this.armT = 0; this.hit = false; this.at = m.time; return true;
   }
   // hang the wires from wherever the crossarms are now

@@ -174,7 +174,10 @@ export const FEEL = {
 // or two it is an A. A thumb fitted to the real-input fights (70% accuracy) grades A or B; a rougher one that never touches
 // the rockets, B or C. Three real first wins of Skinny Pete (68 to 112 s, 12 to 52 hull left) graded C, D, D on the 2.10 scale.
 export const GRADE = {
-  weights: { time: 0.35, hull: 0.25, acc: 0.15, crits: 0.15, close: 0.1 },
+  // 2.40: the hunt is scored on the damage it prevented (src/hunt.js), and that is the heaviest part: a storm killed after it has been
+  // through a town grades below one turned away from it. (Until 2.40: time 0.35, hull 0.25, acc 0.15, crits 0.15, close 0.1)
+  weights: { saved: 0.4, time: 0.15, hull: 0.15, acc: 0.1, crits: 0.12, close: 0.08 },
+  savedZero: 0.2, savedFull: 0.9,           // share of the potential damage prevented: nothing for this part below the first, full marks at the second
   par: { pete: 45, agnes: 78, sisters: 80, midnight: 76 }, // s: full marks for time at par (a clean fight by a gunner who never misses), none at timeZero times par. (40, 72, 75 until 2.11: measured on a test clock that ran wreckage ahead of the truck; no played fight reached them)
   timeZero: 3,                              // (2.2 until 2.11: a 90-second first win of Skinny Pete scored nothing for time)
   accZero: 0.2, accFull: 0.85,              // share of turret rounds that hit something you can hurt (nothing below 0.3 until 2.11)
@@ -262,15 +265,62 @@ export const TETHER = {
 };
 
 // north (2.37): -z, up on the headquarters map, so west is -x. Fixed here because the windbreaks are planted against it
+// ---- 2.40: the living tornado (src/instinct.js). The weather is the physics; this is the animal deciding where it goes ----
+// Its temperament: every storm runs the same brain, and these are the dials (0..1). A storm's `temper` overrides any of them.
+//   aggression     how hard prey pulls it, and how little a hunter in the way puts it off while it is strong
+//   preservation   how much more it fears the hunters the weaker it gets (and how long it remembers where they were)
+//   evasion        how much a hunter closing on it bends its course at all
+//   persistence    how hard it holds a course and a target once chosen
+//   opportunism    how much it prefers what is near to what is big (a farm on the way to a town)
+//   predictability how early it commits to a turn (the forecast's lead), and how little noise is in its choices
+//   risk           how much a guarded town still tempts it, and how far desperation makes it ignore the guns
+//   agility        how fast it can swing round, in rad/s (a rope is quick, a wedge is not)
+export const TEMPER = { aggression: 0.5, preservation: 0.5, evasion: 0.6, persistence: 0.5, opportunism: 0.5, predictability: 0.6, risk: 0.4, agility: 0.75 };
+export const INSTINCT = {
+  think: 0.5,              // s between decisions
+  firstThink: 3,           // s it runs on as it is before its first decision (the rolling start's first beats: the boost, the zone)
+  fearRun: 0.35,           // fear under this bends its course but does not quicken it
+  dirs: 24,                // headings it weighs at each
+  senseHunters: 520,       // m: a vehicle inside this is felt; outside it, only remembered where it was last felt
+  memory: [2.5, 7],        // s it remembers a hunter that has left its senses: careless to careful (preservation)
+  sensePrey: 1400,         // m: the land it knows. Nothing further off pulls it; it rides the steering flow
+  reach: 380,              // m: prey this far off pulls half as hard as prey at its foot (opportunism shortens it)
+  townValue: 15600,        // $k: a whole town, the unit of how hard prey pulls (it pulls as value^0.6: a farm about 0.15 of a town)
+  guardR: 260,             // m: a hunter this close to a town stands guard over it (the town pulls less, by how bold the storm is)
+  danger: 2.2,             // how much a hunter dead ahead and close weighs against prey dead ahead
+  turnMin: 0.3,            // rad: a change of course bigger than this is a decision (committed early, forecast); smaller ones it drifts into
+  hysteresis: 0.05,        // how much better a new course must look than the one it is on
+  maxTurn: [1.6, 2.3],     // rad one decision may turn it: calm, desperate
+  minLead: 1.4,            // s: the least warning any turn gets (FEEL.telegraphMin plus a margin)
+  lateral: 26,             // m/s^2 the most it can corner with: flat out it swings wide, prowling it can turn on its agility
+  cruise: 0.72,            // share of its `run` it prowls at; fear, desperation and the pounce take it to all of it
+  arouseRate: 0.8,         // 1/s it speeds up or eases off: no unnatural acceleration
+  hunger: [0.6, 1 / 60, 4000], // where hunger starts, what it gains a second, and $k fed that takes one whole hunger away
+  boredom: 40,             // s a town or farm it has fed on stays less tempting (so it moves on rather than circling it)
+  flow: 0.1,               // how much the steering winds lean its choices; the flow comes from the south-west (to the north-east, -z), give or take 0.6 rad a fight
+  edge: 260,               // m it looks ahead for the edge of the map
+};
+// ---- 2.40: what the storm costs the plains, and what the hunt saved (src/hunt.js) ----
+// value: $k to rebuild each kind of structure (towns and farms; soft things, trees and cattle are not counted). critical: what a
+// town cannot do without. life: s the storm would live with nobody hunting it: the horizon of the unopposed run it is measured
+// against (and longer if the hunt is). feedHeal: share of a band's strength it takes back per $1M it tears up, in a chase.
+export const HUNT = {
+  value: { house: 260, shop: 420, church: 1400, tower: 1800, elevator: 3200, barn: 180, silo: 90, windmill: 25, pole: 12 },
+  critical: { church: 'church', tower: 'water tower', elevator: 'grain elevator' },
+  life: 180, dt: 1 / 20, feedHeal: 0.05,
+};
+
 export const WORLD = { scale: 3, size: 3072, yScale: 1.6, roadSpacing: 512, roadOffset: 256, roadHalf: 6.5, highwayHalf: 9, north: { x: 0, z: -1 } };
 
-// Super tornadoes: a temperament each, not a bigger number. `run` is ground speed in m/s.
+// Super tornadoes: a temperament each, not a bigger number. `run` is ground speed in m/s. `temper` (2.40) is how it behaves as
+// an animal: what it overrides of TEMPER, below; the same brain (src/instinct.js) runs every one of them.
 export const STORMS = [
   {
     id: 'pete', name: 'Skinny Pete', ef: 1, type: 'Rope', bands: 2, stageHp: 230, zone: 185,
     blurb: 'A hundred miles an hour and never in a straight line.',
     habit: 'Jukes hard. Throws whatever it just ate. Crosswinds.',
-    pay: 60, run: 45, juke: [4.5, 7.5], jukeAngle: [0.55, 1.5],
+    pay: 60, run: 45,
+    temper: { evasion: 0.7, aggression: 0.4, persistence: 0.35, opportunism: 0.6, predictability: 0.7, agility: 1.0 }, // 2.40: skittish and quick to turn, and it says so early: the teacher
     r0: 11, r1: 74, height: 310, suckR: 115, suck: 12, killR: 15, dorothyRange: 135,
     attackEvery: [2.8, 2.2], attacks: [['debris', 'debris', 'crosswind', 'big'], ['debris', 'big', 'lightning', 'crosswind', 'debris']],
     volley: [1, 2], unlocks: 'bulldog', // (2.23: blueprints come one storm sooner, so each rig has fights left to be used in)
@@ -283,7 +333,8 @@ export const STORMS = [
     id: 'agnes', name: 'Big Agnes', ef: 3, type: 'Wedge', bands: 3, stageHp: 300, zone: 240,
     blurb: 'Half a mile wide. Turns like a continent. Everything ends up inside her.',
     habit: 'Whole debris fields at once. Suction that grabs from a block away.',
-    pay: 110, run: 40, juke: [8, 12], jukeAngle: [0.3, 0.8], lead: 430, // her zone is 240 m: start her further out so the chase still lasts five seconds
+    pay: 110, run: 40, lead: 430, // her zone is 240 m: start her further out so the chase still lasts five seconds
+    temper: { evasion: 0.5, aggression: 0.75, preservation: 0.35, persistence: 0.8, risk: 0.65, predictability: 0.8, agility: 0.42 }, // 2.40: hard to turn aside and slow to give up; she turns like a continent
     r0: 30, r1: 150, height: 340, suckR: 200, suck: 17, killR: 36, dorothyRange: 175,
     attackEvery: [2.7, 2.3, 1.9], attacks: [['field', 'big', 'debris'], ['field', 'big', 'lightning', 'field'], ['field', 'field', 'big', 'lightning']],
     volley: [2, 2, 3], unlocks: 'whippet',
@@ -294,7 +345,8 @@ export const STORMS = [
     id: 'sisters', name: 'The Sisters', ef: 4, type: 'Multi-vortex', bands: 3, stageHp: 240, zone: 215,
     blurb: 'Never travels alone. They split, they close, they cut you off.',
     habit: 'Satellite twisters sweep the ground around her. Fast.',
-    pay: 180, run: 54, juke: [3.5, 6], jukeAngle: [0.6, 1.6],
+    pay: 180, run: 54,
+    temper: { evasion: 0.75, aggression: 0.6, opportunism: 0.8, predictability: 0.4, agility: 0.9 }, // 2.40: slippery and greedy: the nearest thing standing
     r0: 16, r1: 96, height: 320, suckR: 130, suck: 13, killR: 20, dorothyRange: 145,
     attackEvery: [2.9, 2.5, 2.1], attacks: [['debris', 'lightning', 'crosswind'], ['debris', 'big', 'lightning', 'crosswind'], ['field', 'big', 'lightning', 'debris']],
     volley: [2, 2, 3], satellites: [3, 4, 5], unlocks: null,
@@ -308,7 +360,8 @@ export const STORMS = [
     id: 'midnight', name: 'Old Midnight', ef: 5, type: 'Rain-wrapped', bands: 3, stageHp: 270, zone: 225, night: 1, bolts: 0.4, daily: false, pow: 1.45, wob: 9,
     blurb: 'Comes after dark, wrapped in rain. You see it when the lightning does.',
     habit: 'Lightning every few seconds. What it throws comes out of the dark: trust the rings.',
-    pay: 200, run: 48, juke: [5, 8.5], jukeAngle: [0.45, 1.25], lead: 400,
+    pay: 200, run: 48, lead: 400,
+    temper: { aggression: 0.7, persistence: 0.65, risk: 0.55, predictability: 0.45, agility: 0.7 }, // 2.40: bold, and hard to read in the dark
     r0: 22, r1: 118, height: 335, suckR: 160, suck: 15, killR: 27, dorothyRange: 160,
     attackEvery: [2.6, 2.2, 1.85], attacks: [['debris', 'lightning', 'big', 'debris'], ['lightning', 'debris', 'big', 'lightning', 'crosswind'], ['lightning', 'field', 'big', 'debris', 'lightning']],
     volley: [2, 3, 3], unlocks: null,

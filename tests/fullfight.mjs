@@ -8,6 +8,8 @@
 // sloppy (the 2.7 model: sights wander 12 m; kept for comparison). AIM=deg,delay,rest overrides thumb and novice;
 // TUNE=name:value,... overrides FEEL numbers for the run.
 // The driver follows the coach line and runs from the debris wall; it does not dodge. SKILLS=sharp,novice ONLY=pete pick.
+// DRIVERS=chase,herd (2.40) plays each fight twice, once at the storm and once herding it off the town it is going for, and checks
+// the herder prevents more of its damage.
 // It prints what the results screen would: time, hull, accuracy, crits, near misses, the grade and its hint, and the share
 // rows. GRADE in config.js is calibrated from this; the checks keep the grades in order (sharp above sloppy).
 // RIGS=mule,bulldog,whippet plays each fight on each rig, same seeds (default the Mule alone), and checks the crit share the grade
@@ -21,6 +23,7 @@ const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const PORT = 8000 + Math.floor(Math.random() * 900), URL = `http://127.0.0.1:${PORT}/`;
+const DRIVERS = (process.env.DRIVERS || 'chase').split(','); // 2.40: chase (at the storm, as ever), herd (between it and its town)
 const RIGS = (process.env.RIGS || 'mule').split(','), RUNS = +(process.env.RUNS || 2), SKILLS = (process.env.SKILLS || 'sharp,thumb,novice').split(','), FAST = +(process.env.FAST || 6);
 const server = spawn('python3', ['-m', 'http.server', String(PORT), '--bind', '127.0.0.1'], { cwd: ROOT, stdio: 'ignore' });
 const AIM = { thumb: { deg: 3.5, delay: 0.4, rest: -0.7 }, novice: { deg: 5, delay: 0.5, rest: -0.6 } }; // degrees off, seconds to swing onto a new target, how often it is off the trigger (-1 never, 1 always)
@@ -30,8 +33,8 @@ const CRIT_SPREAD = 1.5; // the most one rig's mean crit share may be over anoth
 const fails = []; let checks = 0;
 const ok = (cond, msg) => { checks++; if (!cond) { fails.push(msg); console.log('  FAIL', msg); } };
 
-export async function fight(page, { id, skill, seed, daily, rig = 'mule', fast = FAST }) {
-  return page.evaluate(async ({ id, skill, seed, daily, rig, fast, AIM, TUNE }) => {
+export async function fight(page, { id, skill, seed, daily, rig = 'mule', fast = FAST, driver = 'chase' }) {
+  return page.evaluate(async ({ id, skill, seed, daily, rig, fast, AIM, TUNE, driver }) => {
     const { STORMS, FEEL } = await import('/src/config.js'); const { grade } = await import('/src/grade.js'); Object.assign(FEEL, TUNE); window.__G.save.s.loadout.rig = rig;
     let x = seed >>> 0; const R = Math.random; Math.random = () => { x = (x + 0x6d2b79f5) >>> 0; let t = x; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
     const G = window.__G, frame = () => new Promise((r) => requestAnimationFrame(() => r()));
@@ -39,25 +42,34 @@ export async function fight(page, { id, skill, seed, daily, rig = 'mule', fast =
     if (daily) G.startDaily('practice', daily); else G.startMission(STORMS.find((s) => s.id === id));
     G.fast = fast; const m = G.mission, s = m.storm, trail = { jukes: [], attacks: [] };
     const jr = m.rj, ra = m.ra; m.rj = () => { const v = jr(); trail.jukes.push(+v.toFixed(6)); return v; }; m.ra = () => { const v = ra(); trail.attacks.push(+v.toFixed(6)); return v; };
+    // 2.40, DRIVERS=herd: the herder reads the storm plate's path, and when a town is next it drives to a point 150 m out from the
+    // storm toward that town; on the gun, when the coach line says a town is next, it takes the wheel to head it off, and takes the
+    // turret back once it is between them
+    const herdPoint = () => { const f = m.ai.focus; if (!f || f.kind !== 'town' || (m.phase !== 'chase' && m.phase !== 'surge')) return null; const l = Math.hypot(f.x - s.x, f.z - s.z) || 1; return l > 900 ? null : [s.x + (f.x - s.x) / l * 150, s.z + (f.z - s.z) / l * 150]; };
     const axes0 = G.input.axes, steer = (r, tx, tz) => { const dx = tx - r.x, dz = tz - r.z, l = Math.hypot(dx, dz) || 1, hx = Math.sin(r.heading), hz = Math.cos(r.heading); return Math.max(-1, Math.min(1, (hx * dz / l - hz * dx / l) * 3)); };
     G.input.axes = () => {
       const r = m.rig; if (m.view !== 'drive') return { steer: 0, throttle: 0 };
       if (m.phase === 'rip' && m.home) { const d = m.ringDist - m.dropR; return { steer: steer(r, s.ax, s.az), throttle: d > 30 ? 1 : 0.55 }; }
       if (m.surge) return { steer: steer(r, r.x + (r.x - m.surge.x), r.z + (r.z - m.surge.z)), throttle: 1 }; // OUTRUN THE WALL
+      const h = driver === 'herd' && herdPoint(); if (h) return { steer: steer(r, h[0], h[1]), throttle: 1 }; // 2.40: between it and the town it is going for
       return { steer: steer(r, s.x + s.vx * 1.2, s.z + s.vz * 1.2), throttle: 1 };
     };
     try {
       while (!m.result && m.time < 300) {
         if (m.view === 'drive' && /BOOST/.test(m.coachLine()) && m.rig.boostCharge >= 1 && m.rig.boost()) G.audio.boost();
         if (m.phase === 'rip' && m.dropped && m.deploySweet()) m.act(); // 2.29: DEPLOY on the needle's green
+        if (driver === 'herd' && m.phase === 'chase' && !m.result) {
+          if (m.view === 'gun' && !m.gn.mount && m.threatened() && m.time - m.seatT > 3) m.leaveGun(true);
+          else if (m.view === 'drive' && m.inZone && !m.threatened() && m.autoHold <= 0 && m.time - m.seatT > 1.5) m.act();
+        }
         await frame();
       }
       for (let i = 0; i < 4; i++) await frame();
     } finally { G.input.axes = axes0; G.bot = false; G.botLag = 0; G.botAim = null; G.botGunOnly = false; G.setpiece = undefined; G.fast = 1; Math.random = R; }
     const res = m.result; if (!res) return { timeout: true, phase: m.phase, time: m.time };
     const g = grade(res), st = res.stats;
-    return { won: res.won, data: res.data, hits: st.hits, shot: st.shot, time: +res.time.toFixed(1), hull: Math.round(res.hull), hullMax: res.hullMax, acc: st.rounds ? +(st.fired / st.rounds).toFixed(2) : 0, rounds: st.rounds, crits: st.crits, crit: st.rounds ? +(st.crits / st.rounds).toFixed(3) : 0, close: st.close, letter: g.letter, score: g.score, hint: g.hint, rows: res.rows, storm: res.storm.id, trail: { jukes: trail.jukes.slice(0, 12), attacks: trail.attacks.slice(0, 24) } };
-  }, { id, skill, seed, daily, rig, fast, AIM, TUNE });
+    return { driver, saved: res.hunt ? +res.hunt.share.toFixed(3) : null, potential: res.hunt && Math.round(res.hunt.potential), actual: res.hunt && Math.round(res.hunt.actual), turned: st.turned || 0, won: res.won, data: res.data, hits: st.hits, shot: st.shot, time: +res.time.toFixed(1), hull: Math.round(res.hull), hullMax: res.hullMax, acc: st.rounds ? +(st.fired / st.rounds).toFixed(2) : 0, rounds: st.rounds, crits: st.crits, crit: st.rounds ? +(st.crits / st.rounds).toFixed(3) : 0, close: st.close, letter: g.letter, score: g.score, hint: g.hint, rows: res.rows, storm: res.storm.id, trail: { jukes: trail.jukes.slice(0, 12), attacks: trail.attacks.slice(0, 24) } };
+  }, { id, skill, seed, daily, rig, fast, AIM, TUNE, driver });
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
@@ -67,10 +79,10 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     const errors = []; page.on('pageerror', (e) => errors.push(String(e)));
     await page.goto(URL); await page.waitForFunction(() => window.__G && window.__G.ui && document.getElementById('loading').hidden, null, { timeout: 60000 });
     const rows = [];
-    for (const id of (process.env.ONLY || 'pete,agnes,sisters,midnight').split(',')) for (const skill of SKILLS) for (const rig of RIGS) for (let seed = 1; seed <= RUNS; seed++) {
-      const F = await fight(page, { id, skill, seed, rig }); rows.push({ id, skill, rig, ...F });
+    for (const id of (process.env.ONLY || 'pete,agnes,sisters,midnight').split(',')) for (const skill of SKILLS) for (const rig of RIGS) for (let seed = 1; seed <= RUNS; seed++) for (const driver of DRIVERS) {
+      const F = await fight(page, { id, skill, seed, rig, driver }); rows.push({ id, skill, rig, ...F });
       const r = F.rows ? Object.entries(F.rows).map(([k, v]) => `${k} ${v.join('')}`).join(' ') : '';
-      console.log(`${id.padEnd(8)} ${skill.padEnd(6)} ${RIGS.length > 1 ? rig.padEnd(8) : ''}${seed}: ${F.won ? 'won ' : 'LOST'} ${String(F.time).padStart(6)} s  hull ${String(F.hull).padStart(3)}/${F.hullMax}  acc ${F.acc}  crits ${String(F.crits).padStart(4)} (${Math.round(F.crit * 100)}%)  close ${F.close}  hits ${F.hits} shot ${F.shot}  data ${F.data}  -> ${F.letter || '-'} (${F.score})  "${F.hint}"  ${r}`);
+      console.log(`${id.padEnd(8)} ${skill.padEnd(6)} ${RIGS.length > 1 ? rig.padEnd(8) : ''}${DRIVERS.length > 1 ? driver.padEnd(6) : ''}${seed}: ${F.won ? 'won ' : 'LOST'} saved ${F.saved === null ? '-' : Math.round(F.saved * 100) + '%'} (${F.turned} turned) ${String(F.time).padStart(6)} s  hull ${String(F.hull).padStart(3)}/${F.hullMax}  acc ${F.acc}  crits ${String(F.crits).padStart(4)} (${Math.round(F.crit * 100)}%)  close ${F.close}  hits ${F.hits} shot ${F.shot}  data ${F.data}  -> ${F.letter || '-'} (${F.score})  "${F.hint}"  ${r}`);
       ok(!F.timeout, `${id}/${skill}/${seed}: the fight did not finish (${F.phase} at ${F.time})`);
     }
     // the table the tuning is read from: wins, and the median hull left in a win, per storm and gunner
@@ -79,6 +91,12 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     for (const id of ['pete', 'agnes', 'sisters', 'midnight']) {
       const sc = (k) => rows.filter((r) => r.id === id && r.skill === k && r.won).map((r) => r.score), mean = (a) => a.reduce((p, q) => p + q, 0) / (a.length || 1);
       const low = SKILLS.find((k) => k !== 'sharp'); if (low && sc('sharp').length && sc(low).length) ok(mean(sc('sharp')) > mean(sc(low)), `${id}: a sharp gunner does not grade above a ${low} one`);
+    }
+    // 2.40: the same fights, chased and herded: getting between the storm and the town it is going for prevents more of its damage
+    if (DRIVERS.includes('herd') && DRIVERS.includes('chase')) {
+      const share = (d) => { const R = rows.filter((r) => r.driver === d && r.saved !== null); return R.reduce((a, r) => a + r.saved, 0) / (R.length || 1); };
+      console.log(`  damage prevented, mean share: chase ${(share('chase') * 100).toFixed(0)}%  herd ${(share('herd') * 100).toFixed(0)}%`);
+      ok(share('herd') > share('chase'), `herding prevented no more than chasing (${(share('herd') * 100).toFixed(0)}% against ${(share('chase') * 100).toFixed(0)}%)`);
     }
     // the same gunner on every rig: the crit share the grade reads comes out about the same, where the count it read until 2.13
     // ran about 1.4 times the Mule's on the Bulldog and half of it on the Whippet

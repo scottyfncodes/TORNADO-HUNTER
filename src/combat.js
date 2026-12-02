@@ -8,7 +8,7 @@
 //   5 KILL SHOT the turret again: lock the launcher on the critical core, one rocket
 // Storms with more than one band shed the outer ones to gunfire first (a debris wall, a bolt, chase again).
 import * as THREE from '../vendor/three.module.min.js';
-import { FEEL, PALETTE, CREW, BUS, TETHER, GRADE, upgradeFx } from './config.js';
+import { FEEL, PALETTE, CREW, BUS, TETHER, GRADE, HUNT, INSTINCT, upgradeFx } from './config.js';
 import { Rig } from './rig.js';
 import { box, cyl, merge } from './geo.js';
 import { Storm } from './tornado.js';
@@ -18,13 +18,15 @@ import { Tether } from './tether.js';
 import { stream } from './daily.js';
 import { SetPiece } from './setpiece.js';
 import { Chase } from './chase.js';
+import { Mind } from './instinct.js';
+import { assetsOf, Ledger, simulate, report, startBody } from './hunt.js';
+import { TOWNS } from './world.js';
 
 const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _c = new THREE.Vector3();
 const _hb = {}; // the band the heart is on (centre, radius, height), for its size
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const rand = (a, b) => a + Math.random() * (b - a);
 const SAT_RING = new THREE.RingGeometry(7, 8.6, 28), SAT_MAT = new THREE.MeshBasicMaterial({ color: PALETTE.accent, transparent: true, opacity: 0.85, depthWrite: false, fog: false, side: THREE.DoubleSide });
-const BOUND = 1120;
 // rolling starts: rig on a road at speed, storm already running ahead of it
 const STARTS = { pete: [768, -1100, 0], agnes: [-1050, 768, Math.PI / 2], sisters: [256, 1050, Math.PI], midnight: [-768, -1100, 0] };
 const SEATS = { harpoon: 'harpoon', kill: 'rocket' };
@@ -36,12 +38,16 @@ const DOROTHY_GEO = merge([cyl(0.95, 1.05, 1.5, '#c9cdca', 0, 0.75, 0, 10), cyl(
   ...[0.08, 1.7].flatMap((y) => [box(2.32, 0.1, 0.1, '#e8b21c', 0, y, 1.1), box(2.32, 0.1, 0.1, '#e8b21c', 0, y, -1.1), box(0.1, 0.1, 2.32, '#e8b21c', 1.1, y, 0), box(0.1, 0.1, 2.32, '#e8b21c', -1.1, y, 0)])]);
 const _sat = new THREE.Vector3();
 const SMALL = ['cow', 'bale', 'cow', 'door', 'cow', 'sign'], BIG = ['car', 'tractor'];
+const NONE = [];
 
 export class Mission {
   constructor(G, def, loadout, upgrades, opts = {}) {
     this.G = G; this.def = def; this.coach = !!opts.coach; this.daily = opts.daily || null; this.seed = opts.seed ?? null; // daily: 'scored' or 'practice'
     // the decisions that make a fight this fight, each from its own stream: seeded (the Daily Storm) the same for everyone
-    const S = (name) => (this.seed === null ? Math.random : stream(this.seed, name)); this.rj = S('juke'); this.ra = S('attack'); this.rt = S('tether'); this.rs = S('setpiece'); this.ef = def.ef + (opts.rematch || 0); this.rematch = opts.rematch || 0;
+    const S = (name) => (this.seed === null ? Math.random : stream(this.seed, name));
+    // 2.40: the storm's mind draws from its own seeded stream in every fight (the Daily Storm's is the day's), so the unopposed run it is
+    // measured against (src/hunt.js) can be the same storm: the same seed, the same start, nobody chasing it
+    this.mindSeed = this.seed ?? ((Math.random() * 4294967296) >>> 0); this.rj = stream(this.mindSeed, 'juke'); this.ra = S('attack'); this.rt = S('tether'); this.rs = S('setpiece'); this.ef = def.ef + (opts.rematch || 0); this.rematch = opts.rematch || 0;
     const has = (id) => loadout.crew.includes(id), up = upgradeFx(upgrades);
     this.crew = loadout.crew.map((id) => CREW.find((c) => c.id === id)).filter(Boolean); // none, one or two lead
     this.p = {
@@ -51,8 +57,14 @@ export class Mission {
     };
     this.zone = def.zone; this.pay = def.pay; this.stageMax = def.stageHp * (1 + this.rematch * 0.3); this.hp = this.stageMax;
     const w = G.world, [rx, rz, hd] = STARTS[def.id] || STARTS.pete, fx = Math.sin(hd), fz = Math.cos(hd), lead = def.lead || FEEL.startLead;
-    this.storm = new Storm(G.scene, G.sky.uniforms, def, w, { low: !!G.low }); this.storm.place(rx + fx * lead + fz * 40, rz + fz * lead - fx * 40);
-    this.ai = { hx: fx, hz: fz, jukeT: this.jr(3.5, 5), pending: null, edgeCd: 0 };
+    const sx = rx + fx * lead + fz * 40, sz = rz + fz * lead - fx * 40, heading = Math.atan2(fz, fx);
+    this.storm = new Storm(G.scene, G.sky.uniforms, def, w, { low: !!G.low }); this.storm.place(sx, sz);
+    // 2.40: the storm is an animal now (src/instinct.js): it hunts the towns and farms, and evades you. The steering winds it rides
+    // come from the south-west, give or take, each fight. Its ledger counts what it tears up; the unopposed run is what it would have
+    const plains = w.hunt || (w.hunt = assetsOf(w.structures(), TOWNS, w.farms)); this.flow = -Math.PI / 4 + (stream(this.mindSeed, 'weather')() - 0.5) * 1.2;
+    Object.assign(this.storm, startBody({ x: sx, z: sz, heading }, def, this.rematch)); // already running, as the unopposed one starts
+    this.ai = new Mind({ def, rng: () => this.rj(), heading, flow: this.flow }); this.ledger = new Ledger(plains); this.got = []; this.hitT = {}; this.feedT = -9; this.moodT = {};
+    this.base = simulate({ def, seed: this.mindSeed, start: { x: sx, z: sz, heading }, assets: plains, until: HUNT.life, flow: this.flow, rematch: this.rematch });
     this.rig = G.makeRig(); const gun = this.rig.def.gun, gk = (has('june') ? 1.3 : 1); this.gun = gun;
     // wreckRange: how far out your turret reaches wreckage (the rig's gun); mgRange: the crew's cover at the wheel
     Object.assign(this.p, { wreckRange: FEEL.gunWreckRange * gun.range * gk, /* (2.23: June's reach on the turret too, as her card says) */ mgRange: FEEL.mgRange * gun.range * gk, mgDps: FEEL.mgDebrisDps * gun.dps * gk, gunStorm: FEEL.gunStormDps * gun.dps * gk * up.gun });
@@ -63,7 +75,7 @@ export class Mission {
     this.staggerT = 0; this.hookT = 0; this.tether = null; this.tetherSeed = 0; this.mercyT = 0; this.taughtLunge = false; this.home = null; this.busUnit = null; this.dropped = false; this.line = null; this.surge = null; this.wind = null; this.windWait = 0; this.hz = []; this.sats = []; this.attackT = 3.2;
     this.dist = lead; this.tension = null; this.bark = null; this.barkT = 0; this.callout = null; this.calloutT = 0; this.calloutUp = 0; this.callQ = []; this.far = 0;
     this.seatT = -9; this.attacks = 0; this.lastAttack = ''; this.lastAimed = false; this.pipT = 0; this.seatWhy = ''; this.seatNote = null; this.skipped = false;
-    this.stats = { snaps: 0, shot: 0, rockets: 0, direct: 0, hits: 0, close: 0, dorothys: 0, fired: 0, rounds: 0, crits: 0, sats: 0, intercepts: 0, airtime: 0, jumps: 0, grabs: 0, freed: 0 }; // fired: turret rounds that hit something, rounds: all of them
+    this.stats = { snaps: 0, shot: 0, rockets: 0, direct: 0, hits: 0, close: 0, dorothys: 0, fired: 0, rounds: 0, crits: 0, sats: 0, intercepts: 0, airtime: 0, jumps: 0, grabs: 0, freed: 0, turned: 0 }; // turned (2.40): towns it gave up because you were in the way // fired: turret rounds that hit something, rounds: all of them
     // how each phase went, for the share text: hull lost at the wheel and the turret's rounds per band, each window of the finale
     this.rec = { wheel: [], rounds: [], hits: [], harpoon: [], dorothy: [], kill: [], busHits: 0 };
     this.gn = new Gunner(this, upgrades);
@@ -72,7 +84,6 @@ export class Mission {
   }
   dispose() { this.chase.dispose(); this.sp.dispose(); this.leaveBus(); this.G.scene.remove(this.dorothy); this.dorothy.material.dispose(); this.gn.dispose(); this.storm.dispose(); this.convoy.dispose(); for (const s of this.sats) { s.storm.dispose(); this.G.scene.remove(s.mark); } this.rig.dispose(); this.G.fx.reset(); }
 
-  jr(a, b) { return a + this.rj() * (b - a); } // a juke draw
   ar(a, b) { return a + this.ra() * (b - a); } // an attack draw
   say(key, who) { const c = who || this.crew[(Math.random() * this.crew.length) | 0]; if (!c) return; this.bark = { name: c.name, text: c.barks[key] }; this.barkT = 3.4; }
   // one callout at a time, and everything that matters gets read. pri: 4 a turn in the fight (BAND SHOT OFF, WEAKENED: they
@@ -432,7 +443,7 @@ export class Mission {
     if (s.bandsLeft === 0) { this.end(true, 'destroyed'); return; }
     // it does not take that quietly: a wall of debris rolls out from where it stood, and it bolts
     this.phase = 'surge'; this.phaseT = 0; this.surge = { x: s.x, z: s.z, r: 24, hit: false }; this.hp = this.stageMax; this.attackT = 4.5;
-    const a = Math.atan2(s.z - r.z, s.x - r.x) + this.jr(-0.9, 0.9); this.ai.hx = Math.cos(a); this.ai.hz = Math.sin(a); this.ai.pending = null; this.ai.jukeT = this.jr(3, 4.5);
+    this.ai.startle(); // (2.40: which way it bolts is its own choice: away from you, and toward whatever it can still reach)
     const n = this.gn.resupply(); this.call(n ? `GET CLEAR  ·  +${n} ROCKETS` : 'GET CLEAR', 'bad', 1.6, 3, true); G.audio.warn(); r.immune = Math.max(r.immune, 0.4);
   }
   end(won, reason) {
@@ -447,31 +458,78 @@ export class Mission {
       for (let i = 0; i < 4; i++) fx.anim(0.25 + i * 0.3, () => {}, () => { fx.explode(s.x + rand(-20, 20), s.groundY + 20 + i * 28, s.z + rand(-20, 20), 22); this.G.audio.boom(0.8); fx.shake(8); });
       fx.shardBurst(s.x, s.groundY + 14, s.z, 20, this.rig, (i) => this.G.audio.pickup(i));
     } else { this.G.audio.fail(); this.rig.dead = true; this.G.hud.burst('wreck', 'WRECKED!', reason === 'wrecked' ? 'THE HULL IS GONE' : '', 1700); /* it holds until the results come up */ fx.shake(14); fx.flash(0.6, PALETTE.accent); const d = this.dist || 1; this.rig.fling((this.rig.x - s.x) / d, (this.rig.z - s.z) / d, 24, 13); fx.explode(this.rig.x, this.rig.y + 2, this.rig.z, 14); this.G.audio.boom(0.9); }
-    this.result = { won, reason, storm: this.def, data: Math.round(this.data), lines, time: this.time, stats: this.stats, rematch: this.rematch, hull: Math.max(0, this.rig.hull), hullMax: this.rig.hullMax, rows: this.rows(), daily: this.daily };
+    this.result = { won, reason, storm: this.def, data: Math.round(this.data), lines, time: this.time, stats: this.stats, rematch: this.rematch, hull: Math.max(0, this.rig.hull), hullMax: this.rig.hullMax, rows: this.rows(), daily: this.daily, hunt: this.measure(won) };
   }
 
-  // ---- the storm has somewhere to be ----
-  drive(dt, t, over) {
-    const s = this.storm, a = this.ai, d = this.dist; a.jukeT -= dt; a.edgeCd -= dt;
-    const out = (Math.abs(s.x) > BOUND && s.x * a.hx > 0) || (Math.abs(s.z) > BOUND && s.z * a.hz > 0);
-    if (a.pending) { a.pending.t -= dt; if (a.pending.t <= 0) { a.hx = Math.cos(a.pending.ang); a.hz = Math.sin(a.pending.ang); a.pending = null; } }
-    else if ((this.phase === 'chase' || this.phase === 'surge') && (out ? a.edgeCd <= 0 : a.jukeT <= 0 && this.phase === 'chase')) {
-      const cur = Math.atan2(a.hz, a.hx); let ang;
-      if (out) { ang = Math.atan2(-s.z, -s.x) + this.jr(-0.6, 0.6); a.edgeCd = 2.5; }
-      else { ang = cur + (this.rj() < 0.5 ? 1 : -1) * this.jr(this.def.jukeAngle[0], this.def.jukeAngle[1]); const fx2 = s.x + Math.cos(ang) * 420, fz2 = s.z + Math.sin(ang) * 420; if (Math.abs(fx2) > BOUND || Math.abs(fz2) > BOUND) ang = Math.atan2(-s.z, -s.x) + this.jr(-0.7, 0.7); }
-      const lead = out || this.phase !== 'chase' || d > FEEL.forecastRange ? (out ? 0.3 : 0.75) : FEEL.forecastLead; // 2.29: in reach, it decides a turn well ahead and the turn is painted on the ground
-      a.pending = { ang, t: lead }; a.jukeT = this.jr(this.def.juke[0], this.def.juke[1]) * (1 - 0.1 * this.stage); // (a pending turn holds the next decision back: turns keep the storm's own rhythm)
-      if (!out && lead === FEEL.forecastLead) this.chase.decided(ang, lead);
-      if (d < 420 && !out) { let turn = ang - cur; turn = Math.atan2(Math.sin(turn), Math.cos(turn)); if (Math.abs(turn) > 0.5 && this.view === 'drive' && this.coach && !this.taughtDrift) { this.taughtDrift = true; this.call('BRAKE + STEER = DRIFT', 'good', 2.2); } }
+  // ---- 2.40: what the storm feels, what it is told, and what it costs ----
+  // itself: where it is and how strong (its bands left, and this band's strength), 0..1
+  sense() { const s = this.storm, me = this.me || (this.me = {}), n = s.bands.length || 1; me.x = s.x; me.z = s.z; me.vx = s.vx; me.vz = s.vz; me.strength = Math.max(0, s.bandsLeft - 1 + (this.phase === 'chase' ? this.hp / this.stageMax : 1)) / n; return me; }
+  // the hunters: your truck (or Doc's bus, while you drive it) and the crew's vehicles, which weigh less (src/instinct.js sorts out
+  // which it can feel)
+  hunters() {
+    const L = this.hs || (this.hs = [{ id: 'you', w: 1 }, ...this.convoy.units.map((u) => ({ id: u.role, w: 0.25, u }))]), r = this.rig;
+    L[0].x = r.x; L[0].z = r.z; L[0].vx = r.vx; L[0].vz = r.vz;
+    for (let i = 1; i < L.length; i++) { const h = L[i], u = h.u; h.x = u.x; h.z = u.z; h.vx = Math.sin(u.heading) * u.speed; h.vz = Math.cos(u.heading) * u.speed; }
+    return L;
+  }
+  // what it decided, as the player gets it: the turn painted on the ground, the town it is going for, the town it gave up on
+  instinct(e) {
+    const G = this.G, s = this.storm;
+    if (e.kind === 'turn') {
+      if (this.phase === 'chase') this.chase.decided(e.ang, e.lead);
+      const turn = Math.atan2(Math.sin(e.ang - this.ai.h), Math.cos(e.ang - this.ai.h)); if (this.dist < 420 && Math.abs(turn) > 0.5 && this.view === 'drive' && this.coach && !this.taughtDrift) { this.taughtDrift = true; this.call('BRAKE + STEER = DRIFT', 'good', 2.2); }
+      return;
     }
-    let sp = this.def.run * (1 + this.rematch * 0.1) * (1 + 0.06 * this.stage);
-    // rubber band: it never simply leaves, and it never lets you sit on it
-    sp *= d > 430 ? 0.5 : d > 230 ? 0.5 + 0.5 * (430 - d) / 200 : d < 100 ? 1.1 : 1;
+    if (this.result || (this.phase !== 'chase' && this.phase !== 'surge')) return;
+    const town = e.c && e.c.kind === 'town', NAME = town ? e.c.name.toUpperCase() : '';
+    if (e.kind === 'focus' && town && Math.hypot(e.c.x - s.x, e.c.z - s.z) < 1000 && this.time - (this.moodT[NAME] || -99) > 8) { this.moodT[NAME] = this.time; this.call(`IT IS GOING FOR ${NAME}`, 'bad', 1.6, 1); } // (chatter: the storm plate's path says it all the time)
+    else if (e.kind === 'abandon' && town) {
+      // you were in its way and it gave up: the herding paid. Once a town in a while, so it cannot be farmed
+      if (this.time - (this.moodT['off:' + NAME] || -99) < 20) return; this.moodT['off:' + NAME] = this.time; this.stats.turned++; this.earn(8); this.rig.addBoost(0.3);
+      this.call(`IT BROKE OFF ${NAME}`, 'good', 1.4, 3); G.hud.burst('turned', 'TURNED AWAY!', `${NAME} IS SAFE FOR NOW`); G.audio.ping && G.audio.ping();
+    } else if (e.kind === 'mood' && e.mood === 'cornered' && this.time - (this.moodT.cornered || -99) > 10) { this.moodT.cornered = this.time; this.call('IT IS CORNERED', 'bad', 1.2, 1); G.audio.roar(0.5); } // (the roar, its fury and the path say it too)
+    else if (e.kind === 'mood' && e.mood === 'fleeing' && this.view === 'drive' && this.time - (this.moodT.flee || -99) > 8) { this.moodT.flee = this.time; this.call('IT IS RUNNING', 'good', 0.9, 1); }
+  }
+  // the storm's foot has just torn these up: it is fed (hunger eases, and in a chase it takes back some of the band's strength),
+  // and the places hit are named
+  fed(list) {
+    // one call for it, the most that matters: a critical site down, a town newly hit, or (chatter) that it is getting stronger
+    let v = 0, say = null;
+    for (const [id, val] of Ledger.byCluster(list)) {
+      this.ai.feed(id, val); v += val; const c = this.ledger.clusters.get(id);
+      if (c.kind === 'town' && this.time - (this.hitT[id] ?? -99) > 10) { this.hitT[id] = this.time; say = say || [`${c.name.toUpperCase()} IS HIT`, 2]; }
+    }
+    const crit = list.find((a) => a.critical); if (crit) say = [`${crit.critical.toUpperCase()} IS DOWN`, 2];
+    if (this.phase === 'chase' && !this.grab) {
+      const was = this.hp; this.hp = Math.min(this.stageMax, this.hp + this.stageMax * HUNT.feedHeal * v / 1000);
+      if (this.hp - was > this.stageMax * 0.02 && this.time - this.feedT > 6) { this.feedT = this.time; say = say || ['IT IS FEEDING: STRONGER', 1]; }
+    }
+    if (say) this.call(say[0], 'bad', 1.4, say[1]);
+  }
+  // the hunt's measure, when it ends: the unopposed run carried to the horizon, and after a wreck the storm you were hunting
+  // carried on unopposed from where it is (src/hunt.js)
+  measure(won) {
+    const T = this.time, H = Math.max(HUNT.life, T), s = this.storm;
+    if (this.base.t < H) this.base = simulate({ def: this.def, resume: this.base, until: H, rematch: this.rematch });
+    if (!won && T < H) simulate({ def: this.def, seed: (this.mindSeed ^ 0x5bd1e995) >>> 0, until: H, rematch: this.rematch, from: { mind: this.ai, body: { x: s.x, z: s.z, vx: s.vx, vz: s.vz, moveX: this.ai.hx, moveZ: this.ai.hz, moveSpeed: 0 }, ledger: this.ledger, t: T, thin: s.thin, stage: this.stage, strength: this.sense().strength } });
+    return report(this.base, this.ledger, T, H, !won && T < H);
+  }
+
+  // ---- the storm has somewhere to be (2.40: src/instinct.js decides where; this is the weather carrying it there) ----
+  drive(dt, t, over) {
+    const s = this.storm, a = this.ai, d = this.dist, free = !over && (this.phase === 'chase' || this.phase === 'surge');
+    // it chooses only while it is free (a chase, a bolt); staggered or on the line it carries on as it was going
+    a.step(dt, this.sense(), free ? this.hunters() : NONE, this.ledger.prey(), { think: free });
+    for (const e of a.events) this.instinct(e);
+    // how fast: it prowls at INSTINCT.cruise of its run, and fear, desperation or a pounce take it to all of it (no rubber band:
+    // a storm nobody is near goes as fast as the storm nobody hunts)
+    let sp = this.def.run * (1 + this.rematch * 0.1) * (1 + 0.06 * this.stage) * a.speed;
     // whatever the storm, it never outruns your rig across open country until you are on top of it
     if (d > 170) sp = Math.min(sp, FEEL.rigTopSpeedField * this.rig.def.speed * 0.94);
-    if (this.phase === 'stagger') sp *= 0.7; else if (this.phase === 'rip' || this.phase === 'dorothy' || this.phase === 'kill') sp *= FEEL.hookedSpeed; // pinned on the line else if (this.phase === 'surge') sp = this.def.run * 1.35;
+    // weakened, it staggers: whatever it feels, it cannot run (2.40); hooked, it is pinned on the line
+    if (this.phase === 'stagger') sp = this.def.run * (1 + this.rematch * 0.1) * INSTINCT.cruise * 0.6; else if (this.phase === 'rip' || this.phase === 'dorothy' || this.phase === 'kill') sp *= FEEL.hookedSpeed; // pinned on the line else if (this.phase === 'surge') sp = this.def.run * 1.35;
     if (over) sp = this.phase === 'won' ? 0 : sp * 0.5;
-    s.moveX = a.hx; s.moveZ = a.hz; s.moveSpeed = sp; s.thrash = this.phase === 'stagger' ? 10 : 0;
+    s.moveX = a.hx; s.moveZ = a.hz; s.moveSpeed = sp; s.thrash = this.phase === 'stagger' ? 10 : 0; s.fury = free ? a.desp : 0; // cornered, it shows it: darker, its heart racing
     // on the line the anchor creeps at that speed (what the HUD reads) and the tether does the fighting on top of it
     if (this.tether && this.line && s.alive && (this.phase === 'rip' || this.phase === 'dorothy' || this.phase === 'kill')) this.restrain(dt); else { s.tug = null; this.tether = null; }
     s.update(dt, t);
@@ -501,6 +559,8 @@ export class Mission {
 
     // ---- the storm moves ----
     this.drive(dt, t, over);
+    // what its foot tears up is counted (2.40, src/hunt.js): the same test as the world's, so what you see go is what is counted
+    if (s.alive && s.eats && !this.result && this.ledger.sweep(s.x, s.z, s.eatRadius, this.got).length) this.fed(this.got);
     // the harpoon window is yours to aim in: it does not run down while Winch's truck is still closing to range (FEEL.harpoonCloseMax at most)
     if (this.phase === 'stagger') { if (!this.canFire && this.view === 'gun' && this.closeT < FEEL.harpoonCloseMax) this.closeT += dt; else this.staggerT -= dt; if (this.staggerT <= 0 && !this.harpoonBusy) this.tearFree('harpoon', FEEL.staggerRecover); }
 
@@ -600,7 +660,7 @@ export class Mission {
     if (!over && s.alive && this.phase === 'chase' && dist < 360) {
       // a piece that will land on the truck is heard as well as ringed: pings that close up as it comes down
       if (this.view === 'gun') { let hot = null; for (const z of this.hz) if (this.willHit(z) && (!hot || z.h.dur - z.h.t < hot.h.dur - hot.h.t)) hot = z; if (!hot) this.pipT = 0; else if ((this.pipT -= dt) <= 0) { const left = hot.h.dur - hot.h.t; G.audio.incoming(clamp(1 - left / 2.2, 0, 1), hot.big); this.pipT = clamp(left * 0.28, 0.11, 0.5); } }
-      this.attackT -= dt * (this.inZone ? 1.1 : 1); if (this.attackT <= 0 && this.time - this.seatT >= FEEL.seatQuiet && !this.sp.busy && !this.grab) { const ev = this.def.attackEvery[Math.min(this.stage, this.def.attackEvery.length - 1)]; this.attackT = ev * this.ar(0.8, 1.2) * this.p.tele * (this.view === 'gun' ? FEEL.gunnerBreather : 1); this.attack(); }
+      this.attackT -= dt * (this.inZone ? 1.1 : 1) * (1 + 0.5 * this.ai.desp); if (this.attackT <= 0 && this.time - this.seatT >= FEEL.seatQuiet && !this.sp.busy && !this.grab) { const ev = this.def.attackEvery[Math.min(this.stage, this.def.attackEvery.length - 1)]; this.attackT = ev * this.ar(0.8, 1.2) * this.p.tele * (this.view === 'gun' ? FEEL.gunnerBreather : 1); this.attack(); }
     }
 
     // ---- cable, the monster, what the storm ate ----
@@ -646,6 +706,14 @@ export class Mission {
     G.fx.flashAt(_a.x, _a.y, _a.z, 8, '#fff1c4', 0.1); G.audio.shotgun(); G.fx.shake(5); this.dropHazard(z, 'shotgun'); this.call('BOOM', 'good', 0.5, 1);
   }
 
+  // 2.40: the town it is going for, close, with nobody between them: its name, or ''. Between: inside a 35-degree cone from the
+  // storm toward the town, and nearer the storm than the town is
+  threatened() {
+    const f = this.ai.focus, s = this.storm, r = this.rig; if (!f || f.kind !== 'town' || (this.phase !== 'chase' && this.phase !== 'surge')) return '';
+    const td = Math.hypot(f.x - s.x, f.z - s.z); if (td > 700) return '';
+    const a = Math.atan2(f.z - s.z, f.x - s.x) - Math.atan2(r.z - s.z, r.x - s.x), off = Math.abs(Math.atan2(Math.sin(a), Math.cos(a)));
+    return off < 0.6 && this.dist < td + 40 ? '' : f.name.toUpperCase();
+  }
   // the one line of coaching for this moment
   coachLine() {
     const ph = this.phase, d = this.dist;
@@ -658,12 +726,14 @@ export class Mission {
         if (this.grab) return 'IT HAS YOU: SHOOT THE HEART TO BREAK FREE';
         if (this.gn.weapon === 'rocket') return 'ROCKETS: HOLD ON TARGET TO LOCK';
         if (this.gn.od >= 1 && this.gn.odT <= 0) return this.G.input.usingTouch ? 'OVERDRIVE READY: TAP IT' : 'OVERDRIVE READY: SHIFT';
+        const t = this.threatened(); if (t && this.time - this.seatT > 3) return `${t} IS NEXT: ${this.G.input.usingTouch ? 'TAP DRIVE' : 'F'} TO HEAD IT OFF`; // 2.40: herding outranks the heart
         if (d > this.zone) return `AUTODRIVE IS CLOSING IN: ${Math.round((d - this.zone) / 5) * 5} M`;
         return 'SHOOT ITS GLOWING HEART';
       }
       if (this.chase.forecast.on && d > this.zone) return 'DRIVE FOR THE BEAM: MEET IT THERE';
       if (this.far > 2.5) return 'CATCH IT: ROADS ARE FASTER';
       if (d > 250 && this.rig.boostCharge >= 1) return 'BOOST TO CLOSE IN';
+      const town = this.threatened(); if (town) return `${town} IS NEXT: GET BETWEEN THEM`;
       if (d > this.zone) return `GET INSIDE THE DANGER ZONE: ${Math.round((d - this.zone) / 5) * 5} M`;
       return 'IN RANGE: TAP GUNS TO TAKE THE TURRET';
     }
