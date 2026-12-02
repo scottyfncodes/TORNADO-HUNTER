@@ -232,14 +232,24 @@ The position of your truck is a force on the storm, at the wheel and on the gun 
 
 | Damage done | Nobody | Tailing it | Screening it (between it and its target) | Guarding the town |
 |---|---|---|---|---|
-| Skinny Pete | $8.3M | $8.2M | $2.5M | **$2.3M** |
-| Big Agnes | $4.8M | $6.7M | $5.0M | **$3.7M** |
-| The Sisters | $11M | $12M | $7.0M | **$6.4M** |
-| Old Midnight | $14M | $15M | $11M | **$9.9M** |
+| Skinny Pete | $7.8M | $7.6M | **$1.3M** | $2.4M |
+| Big Agnes | $4.2M | $4.2M | $5.6M | **$1.7M** |
+| The Sisters | $6.8M | $7.9M | $5.2M | **$4.3M** |
+| Old Midnight | $13M | $14M | $9.8M | **$9.7M** |
 
-**Chasing it from behind never helps** (it pushes the storm on into whatever is ahead of it); **getting in its way always does**, and which way works best is the storm's temperament: skittish Pete turns aside from a truck in his path; Agnes, slow to turn and slow to give up, has to be met in front of the town; the Sisters run. The emergent strategies: **intercept** its projected path (the forecast), **cut it off** from a town (screen), **guard** what matters (a truck near a town makes it less tempting), **flank** it (a truck to one side bends it away from that side, which is how the autodrive herds while you shoot), **pressure it toward empty country**, and make it **abandon** prey (rewarded: 8 data and a third of a boost, once a town every 20 s, and counted on the results). True encirclement needs more than one hunter: the crew's vehicles count as hunters but follow you; giving them positions of their own is the next step (*The wingman*, Roadmap).
+**Chasing it from behind never helps** (it pushes the storm on into whatever is ahead of it); **getting in its way does**, and which way works best is the storm's temperament: skittish Pete turns aside from a truck in his path; Agnes, slow to turn and slow to give up, shrugs off a truck in her path (screening her can make it worse) and has to be met in front of the town; the Sisters and Old Midnight give ground to either. The emergent strategies: **intercept** its projected path (the forecast), **cut it off** from a town (screen), **guard** what matters (a truck near a town makes it less tempting), **flank** it (a truck to one side bends it away from that side, which is how the autodrive herds while you shoot), **pressure it toward empty country**, and make it **abandon** prey (rewarded: 8 data and a third of a boost, once a town every 20 s, and counted on the results). True encirclement needs more than one hunter: the crew's vehicles count as hunters but follow you; giving them positions of their own is the next step (*The wingman*, Roadmap).
 
 At the wheel the coach line says when a town is next and you are not between them (HADLEY IS NEXT: GET BETWEEN THEM); on the gun, HADLEY IS NEXT: TAP DRIVE TO HEAD IT OFF. The storm plate reads its **path** (the town and how far, magenta inside 700 m; *Running*; *Cornered*; *Farmland*; *Open country*) and its **loss** so far. The crew call what it does: IT IS GOING FOR COLDWATER, COLDWATER IS HIT, COLDWATER'S GRAIN ELEVATOR IS DOWN, IT BROKE OFF COLDWATER (and TURNED AWAY!), IT IS RUNNING, IT IS CORNERED.
+
+**In whole fights** (`DRIVERS=chase,herd SKILLS=thumb RUNS=3 ONLY=agnes,sisters,midnight node tests/fullfight.mjs`, against the 2.39 build on the same seeds; the thumb gunner, a driver who never dodges; *herd* drives for a point between the storm and its town whenever it has the wheel, and is otherwise the same):
+
+| Thumb gunner | 2.39: won, median time | 2.40: won, median time | Damage prevented: chase / herd |
+|---|---|---|---|
+| Big Agnes | 2 of 3, 91 s | 6 of 6, 103 s | 54% / 33% |
+| The Sisters | 3 of 3, 114 s | 5 of 6, 124 s | 46% / 53% |
+| Old Midnight | 3 of 3, 99 s | 6 of 6, 123 s | 31% / 61% |
+
+The wins held; fights on the big storms run 10 to 25% longer, because it runs and it feeds (feeding heals 3% of a band per $1M; a storm running from the guns is held to 86% of the rig's field speed so the autodrive keeps it in range). Herding beats chasing overall (49% to 43%) and doubles what is saved against Old Midnight; a driver that only screens loses against Big Agnes, as the headless table says. A driver that leaves the turret every time a town is threatened (*herd+*) loses on every storm (38% to 53% on the first run): position bought with all your time on the gun is a bad trade. Skinny Pete on the sharp gunner: 4 of 4 in 45 s median, grades S S S B.
 
 ### Damage prevented: the measure of a hunt
 

@@ -64,7 +64,7 @@ node tests/playtest/lifecycle.mjs  # developer tool: what each fight leaves behi
 node tests/windbreaks.mjs      # the windbreaks in play: your truck against one, the convoy and the autodrive through and round them, the storm tearing one up
 node tests/driving.probe.mjs   # what the handling numbers mean: corners, drifts, the cost of a tree
 node tests/modelshots.mjs      # the vehicles, looked at: a walk-round of each rig and each convoy vehicle, the chase camera at phone size, the convoy in formation (OUT=dir; it checks nothing, the pictures are the result)
-node tests/fullfight.mjs       # whole fights by the test aimer at three skills: what the grade sees (GRADE is calibrated from it)
+node tests/fullfight.mjs       # whole fights by the test aimer at three skills: what the grade sees (GRADE is calibrated from it); DRIVERS=chase,herd plays each fight chased and herded and compares the damage prevented
 ```
 
 ## Where things are
