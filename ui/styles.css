@@ -214,6 +214,8 @@ b, .num { font-variant-numeric: tabular-nums; }
 .path > b { color: var(--text); overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 .path .loss { margin-left: auto; display: inline-flex; gap: var(--s1); align-items: baseline; }
 .path .loss b { color: var(--primary); }
+.path .loss b.up { animation: loss-up 0.9s ease-out; }
+@keyframes loss-up { 0%, 35% { color: var(--accent); text-shadow: 0 0 8px var(--accent); } 100% { color: var(--primary); text-shadow: none; } }
 .path.threat > b { color: var(--accent); }
 .path.running > b { color: var(--signal); }
 .pips i { width: 14px; height: 14px; border-radius: 50%; border: 3px solid var(--primary); background: var(--primary); }
@@ -448,7 +450,7 @@ body:not(.playing) #lens { display: none; }
 @media (min-width: 621px) and (max-width: 900px) { .grid-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 /* the smallest landscape phones: slimmer plates so nothing touches */
 @media (min-width: 621px) and (max-width: 760px) { #hud .segs i { width: 6px; } #hud .hud-storm { width: min(280px, 38vw); padding-right: var(--s3); } .storm-mph { display: none; } .hud-data .lbl { display: none; } }
-@media (prefers-reduced-motion: reduce) { .screen { animation: none; } .pad-btn.ready, .pad-btn.danger, .marks i.urgent::before { animation: none; } .slab { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .screen { animation: none; } .pad-btn.ready, .pad-btn.danger, .marks i.urgent::before { animation: none; } .slab { transition: none; } .path .loss b.up { animation: none; } }
 
 /* ==== 2.29 Storm Footage: the camcorder's overlay, the comic punch, and the new controls ==== */
 /* REC and the tape counter: on the title and in play, in the top corner the plates leave free */

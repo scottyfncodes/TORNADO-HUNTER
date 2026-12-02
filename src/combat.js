@@ -486,20 +486,21 @@ export class Mission {
     else if (e.kind === 'abandon' && town) {
       // you were in its way and it gave up: the herding paid. Once a town in a while, so it cannot be farmed
       if (this.time - (this.moodT['off:' + NAME] || -99) < 20) return; this.moodT['off:' + NAME] = this.time; this.stats.turned++; this.earn(8); this.rig.addBoost(0.3);
-      this.call(`IT BROKE OFF ${NAME}`, 'good', 1.4, 3); G.hud.burst('turned', 'TURNED AWAY!', `${NAME} IS SAFE FOR NOW`); G.audio.ping && G.audio.ping();
+      this.call(`IT BROKE OFF ${NAME}`, 'good', 1.4, 1); // (chatter: TURNED AWAY! says it louder) G.hud.burst('turned', 'TURNED AWAY!', `${NAME} IS SAFE FOR NOW`); G.audio.ping && G.audio.ping();
     } else if (e.kind === 'mood' && e.mood === 'cornered' && this.time - (this.moodT.cornered || -99) > 10) { this.moodT.cornered = this.time; this.call('IT IS CORNERED', 'bad', 1.2, 1); G.audio.roar(0.5); } // (the roar, its fury and the path say it too)
     else if (e.kind === 'mood' && e.mood === 'fleeing' && this.view === 'drive' && this.time - (this.moodT.flee || -99) > 8) { this.moodT.flee = this.time; this.call('IT IS RUNNING', 'good', 0.9, 1); }
   }
   // the storm's foot has just torn these up: it is fed (hunger eases, and in a chase it takes back some of the band's strength),
   // and the places hit are named
   fed(list) {
-    // one call for it, the most that matters: a critical site down, a town newly hit, or (chatter) that it is getting stronger
+    // one call for it, the most that matters: a critical site down, a town newly hit, or that it is getting stronger. Chatter: the
+    // storm plate's loss flashes as it rises, so the fight's beats are never held up for it
     let v = 0, say = null;
     for (const [id, val] of Ledger.byCluster(list)) {
       this.ai.feed(id, val); v += val; const c = this.ledger.clusters.get(id);
-      if (c.kind === 'town' && this.time - (this.hitT[id] ?? -99) > 10) { this.hitT[id] = this.time; say = say || [`${c.name.toUpperCase()} IS HIT`, 2]; }
+      if (c.kind === 'town' && this.time - (this.hitT[id] ?? -99) > 10) { this.hitT[id] = this.time; say = say || [`${c.name.toUpperCase()} IS HIT`, 1]; }
     }
-    const crit = list.find((a) => a.critical); if (crit) say = [`${crit.critical.toUpperCase()} IS DOWN`, 2];
+    const crit = list.find((a) => a.critical); if (crit) say = [`${crit.critical.toUpperCase()} IS DOWN`, 1];
     if (this.phase === 'chase' && !this.grab) {
       const was = this.hp; this.hp = Math.min(this.stageMax, this.hp + this.stageMax * HUNT.feedHeal * v / 1000);
       if (this.hp - was > this.stageMax * 0.02 && this.time - this.feedT > 6) { this.feedT = this.time; say = say || ['IT IS FEEDING: STRONGER', 1]; }

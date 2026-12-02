@@ -79,7 +79,7 @@ export class Hud {
     const path = !s.alive ? 'Gone' : !free ? 'Held' : ai.mood === 'cornered' ? 'Cornered' : ai.mood === 'fleeing' ? 'Running' : f && f.kind === 'town' ? `${f.name} ${Math.max(0, Math.round(fd / 50) * 50)} m` : f ? 'Farmland' : 'Open country';
     this.set('path', path, (v) => { $('path-to').textContent = v; });
     this.set('pathTone', ai.mood === 'cornered' || (free && f && f.kind === 'town' && fd < 700) ? 'threat' : ai.mood === 'fleeing' ? 'running' : '', (v) => { $('storm-path').className = 'path ' + v; });
-    this.set('loss', money(m.ledger.lost), (v) => { $('hud-loss').textContent = v; });
+    this.set('loss', money(m.ledger.lost), (v) => { const e = $('hud-loss'); e.textContent = v; if (m.ledger.lost > 0) { e.classList.remove('up'); void e.offsetWidth; e.classList.add('up'); } }); // it flashes as it rises
     const gun = m.view === 'gun' && !m.cine, g = m.gn;
     if (!gun) { // at the wheel: BOOST, and one button that is always the next thing to do
       const a = m.actionState();
