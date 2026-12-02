@@ -4,7 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { ASSETS, TOWNS, startOf, storm } from './hunt.lib.mjs';
 import { Ledger, simulate, report, money, footOf, startBody } from '../src/hunt.js';
-import { STORMS, HUNT } from '../src/config.js';
+import { STORMS, HUNT, INSTINCT } from '../src/config.js';
 
 test('the plains are counted: every town and farm building, the power line, each critical site named', () => {
   const towns = Object.values(TOWNS).map((t) => t.name), L = new Ledger(ASSETS), C = [...L.clusters.values()];
@@ -35,7 +35,7 @@ test('the unopposed run is deterministic, can be carried on, and always finds so
     const half = go(3, HUNT.life / 2), rest = simulate({ def: s, resume: half, until: HUNT.life }); assert.equal(rest.ledger.lost, a.ledger.lost, `${s.id}: carried on in two parts it did something else`);
     let hits = 0; for (let seed = 1; seed <= 10; seed++) { const r = go(seed, HUNT.life); assert.ok(r.ledger.lost > 0, `${s.id}/${seed}: unopposed, it destroyed nothing`); if ([...r.ledger.clusters.values()].some((c) => c.kind === 'town' && c.lost > 0)) hits++; }
     assert.ok(hits >= 8, `${s.id}: unopposed, it reached a town in only ${hits} of 10`);
-    const sb = startBody(st, s); assert.ok(Math.abs(Math.hypot(sb.vx, sb.vz) - s.run * 0.72) < 1e-9, 'it does not start at its prowl');
+    const sb = startBody(st, s); assert.ok(Math.abs(Math.hypot(sb.vx, sb.vz) - s.run * INSTINCT.cruise) < 1e-9, 'it does not start at its prowl');
   }
 });
 

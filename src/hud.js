@@ -66,10 +66,11 @@ export class Hud {
     this.set('lunge', !!(m.tether && m.tether.dangerous), (v) => $('hud-storm').classList.toggle('lunge', v)); // and the lunges on top of it
     this.set('pips', s.bands.map((b) => (b.gone ? 'gone' : '')).join(','), (v) => v.split(',').forEach((c, i) => { this.pips[i].className = c; }));
     // one bar: the storm's strength while the guns work on it, then the window for whichever step comes next
-    const ph = m.phase, mode = ph === 'kill' || ph === 'dorothy' ? 'stagger' : ph === 'stagger' || ph === 'rip' ? 'open' : '';
-    this.set('mode', mode, (v) => { const e = $('hud-storm'); e.classList.toggle('open', v === 'open'); e.classList.toggle('stagger', v === 'stagger'); });
-    this.set('stabLabel', ph === 'kill' ? 'Critical' : ph === 'dorothy' ? 'Dorothy' : ph === 'rip' ? 'Hooked' : ph === 'stagger' ? 'Weakened' : 'Strength', (v) => { $('stab-label').textContent = v; });
-    const fill = ph === 'won' ? 0 : ph === 'kill' ? m.killT / m.p.kill : ph === 'dorothy' ? 1 - m.phaseT / FEEL.dorothySeconds : ph === 'rip' ? m.hookT / m.p.hook : ph === 'stagger' ? m.staggerT / m.p.stagger : m.shield;
+    // (2.41) while it runs from you the bar is its wind, draining as you stay on it; run down, it is its strength again
+    const ph = m.phase, run = m.pursuit, mode = ph === 'kill' || ph === 'dorothy' ? 'stagger' : ph === 'stagger' || ph === 'rip' ? 'open' : run ? 'wind' : '';
+    this.set('mode', mode, (v) => { const e = $('hud-storm'); e.classList.toggle('open', v === 'open'); e.classList.toggle('stagger', v === 'stagger'); e.classList.toggle('wind', v === 'wind'); });
+    this.set('stabLabel', ph === 'kill' ? 'Critical' : ph === 'dorothy' ? 'Dorothy' : ph === 'rip' ? 'Hooked' : ph === 'stagger' ? 'Weakened' : run ? 'Wind' : 'Strength', (v) => { $('stab-label').textContent = v; });
+    const fill = ph === 'won' ? 0 : ph === 'kill' ? m.killT / m.p.kill : ph === 'dorothy' ? 1 - m.phaseT / FEEL.dorothySeconds : ph === 'rip' ? m.hookT / m.p.hook : ph === 'stagger' ? m.staggerT / m.p.stagger : run ? m.ai.wind : m.shield;
     this.set('stab', Math.round(Math.max(0, Math.min(1, fill)) * 100), (v) => { $('stab-fill').style.transform = `scaleX(${v / 100})`; });
     this.set('stabHit', ph === 'chase' && s.hit > 0.3, (v) => $('stab-bar').classList.toggle('hit', v));
     this.set('zone', ph === 'chase' && m.inZone, (v) => $('hud-storm').classList.toggle('inzone', v));

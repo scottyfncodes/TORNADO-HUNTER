@@ -230,6 +230,7 @@ b, .num { font-variant-numeric: tabular-nums; }
 .hud-storm.stagger { border-color: var(--accent); }
 .hud-storm.stagger .stab .lbl { color: var(--accent); }
 .hud-storm.stagger .stab-bar i { background: var(--accent); }
+.hud-storm.wind .stab-bar i { background: var(--text); } .hud-storm.wind .stab .lbl { color: var(--text); } /* 2.41: its wind, while it runs */
 /* a harpooned storm lunging: the plate flashes the storm's magenta; the number stays its ground speed, the anchor's creep */
 .hud-storm.lunge { border-color: var(--accent); } .hud-storm.lunge .storm-mph, .hud-storm.lunge .storm-mph b { color: var(--accent); }
 .hud-right { right: calc(var(--s3) + var(--sr)); top: calc(var(--s3) + var(--st)); display: flex; gap: var(--s2); align-items: stretch; }

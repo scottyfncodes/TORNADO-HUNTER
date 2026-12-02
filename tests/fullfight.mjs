@@ -7,7 +7,7 @@
 // the rockets; it shoots almost no wreckage down, so it measures what the storm does to a player who only works the seam);
 // sloppy (the 2.7 model: sights wander 12 m; kept for comparison). AIM=deg,delay,rest overrides thumb and novice;
 // TUNE=name:value,... overrides FEEL numbers for the run.
-// The driver follows the coach line and runs from the debris wall; it does not dodge. SKILLS=sharp,novice ONLY=pete pick.
+// The driver follows the coach line, runs from the debris wall and (2.41) steers off anything marked to land on it. SKILLS=sharp,novice ONLY=pete pick.
 // DRIVERS=chase,herd (2.40) plays each fight twice, once at the storm and once herding it off the town it is going for, and checks
 // the herder prevents more of its damage.
 // It prints what the results screen would: time, hull, accuracy, crits, near misses, the grade and its hint, and the share
@@ -46,12 +46,15 @@ export async function fight(page, { id, skill, seed, daily, rig = 'mule', fast =
     // town is next, it drives to a point 150 m out from the storm toward that town. herd+ also leaves the turret when the coach line
     // says a town is next, to head it off, and takes the turret back once it is between them (position bought with time on the gun)
     const herdPoint = () => { const f = m.ai.focus; if (!f || f.kind !== 'town' || (m.phase !== 'chase' && m.phase !== 'surge')) return null; const l = Math.hypot(f.x - s.x, f.z - s.z) || 1; return l > 900 ? null : [s.x + (f.x - s.x) / l * 150, s.z + (f.z - s.z) / l * 150]; };
+    const dodge = (r) => { const z = m.hz.find((q) => q && q.state === 'fly' && m.willHit(q)); if (!z) return null; const hx = Math.sin(r.heading), hz = Math.cos(r.heading), side = hx * (z.h.tz - r.z) - hz * (z.h.tx - r.x); return { steer: side > 0 ? -1 : 1, throttle: 1 }; }; // 2.41: it dodges what is marked to land on it, as a player does
     const axes0 = G.input.axes, steer = (r, tx, tz) => { const dx = tx - r.x, dz = tz - r.z, l = Math.hypot(dx, dz) || 1, hx = Math.sin(r.heading), hz = Math.cos(r.heading); return Math.max(-1, Math.min(1, (hx * dz / l - hz * dx / l) * 3)); };
     G.input.axes = () => {
       const r = m.rig; if (m.view !== 'drive') return { steer: 0, throttle: 0 };
       if (m.phase === 'rip' && m.home) { const d = m.ringDist - m.dropR; return { steer: steer(r, s.ax, s.az), throttle: d > 30 ? 1 : 0.55 }; }
       if (m.surge) return { steer: steer(r, r.x + (r.x - m.surge.x), r.z + (r.z - m.surge.z)), throttle: 1 }; // OUTRUN THE WALL
+      const dg = dodge(r); if (dg) return dg;
       const h = driver.startsWith('herd') && herdPoint(); if (h) return { steer: steer(r, h[0], h[1]), throttle: 1 }; // 2.40: between it and the town it is going for
+      const d = Math.hypot(r.x - s.x, r.z - s.z) || 1; if (m.pursuit && d < 170) return { steer: steer(r, s.x + (r.x - s.x) / d * 110, s.z + (r.z - s.z) / d * 110), throttle: 1 }; // 2.41: on it in the pursuit, 110 m off, not into the funnel
       return { steer: steer(r, s.x + s.vx * 1.2, s.z + s.vz * 1.2), throttle: 1 };
     };
     try {

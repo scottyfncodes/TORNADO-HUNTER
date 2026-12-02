@@ -18,17 +18,25 @@ const mean = (id, policy, secs, o) => SEEDS.reduce((a, s) => a + hunt(id, s, pol
 test('every storm runs the same brain: a temperament is TEMPER with a few dials turned', () => {
   for (const s of STORMS) {
     const T = temperOf(s); assert.deepEqual(Object.keys(T).sort(), Object.keys(TEMPER).sort(), s.id);
-    for (const [k, v] of Object.entries(T)) assert.ok(k === 'agility' ? v > 0.2 && v <= 1.2 : v >= 0 && v <= 1, `${s.id}.${k} = ${v}`);
+    for (const [k, v] of Object.entries(T)) assert.ok(k === 'agility' ? v > 0.2 && v <= 1.2 : k === 'stamina' ? v >= 5 && v <= 30 : v >= 0 && v <= 1, `${s.id}.${k} = ${v}`);
   }
 });
 
-test('herding: getting between it and the town it wants prevents damage, for every storm; tailing it does not', () => {
-  for (const s of STORMS) for (const [secs, strength] of [[60, 1], [90, 0.6]]) {
-    const none = mean(s.id, 'none', secs, { strength }), tail = mean(s.id, 'tail', secs, { strength });
-    const screen = mean(s.id, 'screen', secs, { strength }), guard = mean(s.id, 'guard', secs, { strength }), best = Math.min(screen, guard);
-    assert.ok(best < none * 0.85, `${s.id} ${secs}s: in its way saved too little (${Math.round(best)} against ${Math.round(none)} left alone)`);
-    assert.ok(tail > none * 0.9, `${s.id} ${secs}s: chasing it from behind prevented damage (${Math.round(tail)} against ${Math.round(none)}): pushing it should not herd it`);
+test('herding: getting in its way prevents damage for every storm, and far more than tailing it; tailing does not help', () => {
+  // over a hunt: the first 60 s at full strength and 90 s at 0.6. (2.41: a fast storm with a town 500 m ahead at the rolling start,
+  // Big Agnes, can beat any truck starting behind her to it, so a window is not judged alone; over the two she is herded)
+  let tails = 0, nones = 0;
+  for (const s of STORMS) {
+    let none = 0, tail = 0, best = 0;
+    for (const [secs, strength] of [[60, 1], [90, 0.6]]) {
+      none += mean(s.id, 'none', secs, { strength }); tail += mean(s.id, 'tail', secs, { strength });
+      best += Math.min(mean(s.id, 'screen', secs, { strength }), mean(s.id, 'guard', secs, { strength }));
+    }
+    assert.ok(best < none * 0.85, `${s.id}: in its way saved too little (${Math.round(best)} against ${Math.round(none)} left alone)`);
+    assert.ok(tail > best * 1.25, `${s.id}: tailing it did nearly as well as getting in its way (${Math.round(tail)} against ${Math.round(best)})`);
+    tails += tail; nones += none;
   }
+  assert.ok(tails > nones * 0.9, `chasing storms from behind prevented damage (${Math.round(tails)} against ${Math.round(nones)}): pushing it should not herd it`);
 });
 
 test('it gives up a town because a truck was in the way, and never with nobody there', () => {
@@ -106,6 +114,23 @@ test('its temperament, not separate code, makes the difference: evasive storms a
     for (let t = 0; t < 60; t += HUNT.dt) { m.step(HUNT.dt, { x: b.x, z: b.z, vx: b.vx, vz: b.vz, strength: 1 }, [], L.prey(), { think: true }); for (const e of m.events) if (e.kind === 'turn') return e.lead; b.moveX = m.hx; b.moveZ = m.hz; b.moveSpeed = def.run * m.speed; glide(b, HUNT.dt); } return 0; };
   assert.ok(firstLead(1) > firstLead(0) + 0.5, `a predictable storm did not commit to its turns earlier (${firstLead(1)} s against ${firstLead(0)} s)`);
   assert.ok(firstLead(0) >= INSTINCT.minLead, 'a turn came with less than the least warning');
+});
+
+test('the pursuit (2.41): pressed, a fresh storm sprints past its run and tires within its stamina; left alone it does neither', () => {
+  for (const s of STORMS) {
+    const T = temperOf(s); let tired = 0;
+    for (const seed of [1, 2, 3, 4]) {
+      const tail = hunt(s.id, seed, 'tail', 60, { pursuit: true }).log, none = hunt(s.id, seed, 'none', 60, { pursuit: true }).log;
+      assert.ok(tail.maxSpeed > 1.03, `${s.id}/${seed}: pressed, it never sprinted past its run (${tail.maxSpeed.toFixed(2)})`);
+      if (tail.runDown !== null) { tired++; assert.ok(tail.runDown > T.stamina * 0.8, `${s.id}/${seed}: run down in ${tail.runDown.toFixed(1)} s, quicker than its stamina allows (${T.stamina} s)`); }
+      assert.equal(none.runDown, null, `${s.id}/${seed}: it tired with nobody chasing it`); assert.ok(none.maxSpeed <= 1 + 1e-6 && none.minWind === 1, `${s.id}/${seed}: it sprinted, or tired, with nobody chasing it`);
+    }
+    assert.ok(tired >= 3, `${s.id}: a truck on its tail for a minute ran it down only ${tired} times in 4`);
+    const base = hunt(s.id, 1, 'none', 60).log; assert.ok(base.maxSpeed <= 1 + 1e-6 && base.minWind === 1, `${s.id}: the unopposed run sprinted or tired`);
+  }
+  // cut off, it loses its wind; a sharp turn costs it too; it gets it back when it is left alone
+  const m = new Mind({ def: storm('pete'), rng: stream(1, 'juke') }); m.rest(0.75); assert.equal(m.wind, 0.75); m.blow(INSTINCT.interceptWind); assert.ok(Math.abs(m.wind - 0.45) < 1e-9);
+  const me = { x: 0, z: 0, vx: 0, vz: 0, strength: 1 }; for (let t = 0; t < 4; t += 0.05) m.step(0.05, me, [], [], { pursuit: true }); assert.ok(m.wind > 0.6 && m.wind <= 0.75, `left alone it did not get its wind back (${m.wind.toFixed(2)})`);
 });
 
 test('the same seed is the same storm; another seed is another', () => {

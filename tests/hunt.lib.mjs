@@ -21,16 +21,17 @@ export const storm = (id) => STORMS.find((s) => s.id === id);
 //   tail:   chase it from behind (where it has been)
 //   screen: get between it and the town it is going for (the HUD names it), 160 m out from the storm
 //   guard:  stand in front of the town it is going for (or the nearest), between it and the storm
-//   none:   stay home (the unopposed storm, run step by step the same way)
+//   none:   stay home
+// o.pursuit (2.41): the storm is hunted and not yet run down: pressed, it sprints and tires (the unopposed storm, run step by step the same way)
 import { Mind, glide, temperOf } from '../src/instinct.js';
 import { Ledger, footOf, startBody } from '../src/hunt.js';
 import { stream } from '../src/daily.js';
-import { HUNT } from '../src/config.js';
+import { HUNT, INSTINCT } from '../src/config.js';
 export function hunt(id, seed, policy, secs = 60, o = {}) {
   const def = storm(id), st = startOf(def), dt = HUNT.dt, ledger = new Ledger(ASSETS), rng = stream(seed, 'juke');
   const mind = new Mind({ temper: o.temper || temperOf(def), rng, heading: st.heading, flow: -Math.PI / 4 });
   const b = startBody(st, def), h = { x: st.rig.x, z: st.rig.z, hd: st.rig.hd, sp: 40 };
-  const me = { x: 0, z: 0, vx: 0, vz: 0, strength: o.strength ?? 1 }, H = [{ id: 'you', w: 1, x: 0, z: 0, vx: 0, vz: 0 }], got = [], log = { moods: {}, turns: 0, abandons: [], maxRate: 0, maxAcc: 0, minD: 1e9, desp: 0 };
+  const me = { x: 0, z: 0, vx: 0, vz: 0, strength: o.strength ?? 1 }, H = [{ id: 'you', w: 1, x: 0, z: 0, vx: 0, vz: 0 }], got = [], log = { moods: {}, turns: 0, abandons: [], maxRate: 0, maxAcc: 0, minD: 1e9, desp: 0, minWind: 1, runDown: null, maxSpeed: 0 };
   let t = 0, lastH = mind.h, lastSp = 0;
   while (t < secs) {
     me.x = b.x; me.z = b.z; me.vx = b.vx; me.vz = b.vz;
@@ -48,10 +49,11 @@ export function hunt(id, seed, policy, secs = 60, o = {}) {
       h.x += Math.sin(h.hd) * h.sp * dt; h.z += Math.cos(h.hd) * h.sp * dt;
     }
     H[0].x = h.x; H[0].z = h.z; H[0].vx = Math.sin(h.hd) * h.sp; H[0].vz = Math.cos(h.hd) * h.sp;
-    mind.step(dt, me, policy === 'none' ? [] : H, ledger.prey(), { think: true });
+    mind.step(dt, me, policy === 'none' ? [] : H, ledger.prey(), { think: true, pursuit: !!o.pursuit });
+    log.minWind = Math.min(log.minWind, mind.wind); if (o.pursuit && log.runDown === null && mind.wind <= INSTINCT.winded) log.runDown = t; log.maxSpeed = Math.max(log.maxSpeed, mind.speed);
     for (const e of mind.events) { if (e.kind === 'turn') log.turns++; if (e.kind === 'abandon') log.abandons.push(e.c.name); }
     log.moods[mind.mood] = (log.moods[mind.mood] || 0) + dt; log.desp = Math.max(log.desp, mind.desp);
-    b.moveX = mind.hx; b.moveZ = mind.hz; b.moveSpeed = def.run * mind.speed; if (sd > 170) b.moveSpeed = Math.min(b.moveSpeed, 53 * 0.94);
+    b.moveX = mind.hx; b.moveZ = mind.hz; b.moveSpeed = def.run * mind.speed; if (o.pursuit) b.moveSpeed = Math.min(b.moveSpeed, 64 * INSTINCT.sprintCap); else if (sd > 170) b.moveSpeed = Math.min(b.moveSpeed, 53 * 0.86); // (src/combat.js drive)
     const vx0 = b.vx, vz0 = b.vz; glide(b, dt);
     log.maxRate = Math.max(log.maxRate, Math.abs(Math.atan2(Math.sin(mind.h - lastH), Math.cos(mind.h - lastH))) / dt); lastH = mind.h;
     log.maxAcc = Math.max(log.maxAcc, Math.hypot(b.vx - vx0, b.vz - vz0) / dt); log.minD = Math.min(log.minD, sd);

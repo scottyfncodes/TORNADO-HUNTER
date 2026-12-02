@@ -275,7 +275,8 @@ export const TETHER = {
 //   predictability how early it commits to a turn (the forecast's lead), and how little noise is in its choices
 //   risk           how much a guarded town still tempts it, and how far desperation makes it ignore the guns
 //   agility        how fast it can swing round, in rad/s (a rope is quick, a wedge is not)
-export const TEMPER = { aggression: 0.5, preservation: 0.5, evasion: 0.6, persistence: 0.5, opportunism: 0.5, predictability: 0.6, risk: 0.4, agility: 0.75 };
+//   stamina        2.41: seconds it can sprint flat out with you on it before it is run down (short-winded storms tire sooner)
+export const TEMPER = { aggression: 0.5, preservation: 0.5, evasion: 0.6, persistence: 0.5, opportunism: 0.5, predictability: 0.6, risk: 0.4, agility: 0.75, stamina: 14 };
 export const INSTINCT = {
   think: 0.5,              // s between decisions
   firstThink: 3,           // s it runs on as it is before its first decision (the rolling start's first beats: the boost, the zone)
@@ -293,7 +294,18 @@ export const INSTINCT = {
   maxTurn: [1.6, 2.3],     // rad one decision may turn it: calm, desperate
   minLead: 1.4,            // s: the least warning any turn gets (FEEL.telegraphMin plus a margin)
   lateral: 26,             // m/s^2 the most it can corner with: flat out it swings wide, prowling it can turn on its agility
-  cruise: 0.72,            // share of its `run` it prowls at; fear, desperation and the pounce take it to all of it
+  cruise: 0.78,            // share of its `run` it prowls at; fear, desperation and the pounce take it to all of it (0.72 in 2.40)
+  // ---- 2.41: the pursuit. Until it is run down, a hunted storm sprints from whoever is on it, and the turret waits ----
+  sprint: 1.4,             // share of its `run` it sprints at, fresh and pressed hard: it falls toward `run` as its wind goes
+  sprintCap: 0.92,         // and never faster than this share of your rig's top speed on a road: off the road a fresh one outruns you
+  recover: 1 / 20,         // wind it gets back a second while nobody is pressing it
+  turnCost: 0.05,          // wind a sharp change of course costs it, a radian
+  interceptWind: 0.3,      // wind it loses when you cut it off (an intercept, src/chase.js)
+  tiring: 0.5,             // wind under which it is tiring (said once a band)
+  winded: 0.12,            // wind under which it is run down: it slows, and the guns come up
+  spent: 0.8,              // share of its speed a storm with no wind left keeps (one never hunted has all its wind)
+  windBands: [1, 0.75, 0.6], // the wind it has at the start of each band (it bolts fresh after you tear one off, but less so)
+  pursuitThrow: 480,       // m it throws from while it is running from you (360 otherwise), and it throws 15% more often
   arouseRate: 0.8,         // 1/s it speeds up or eases off: no unnatural acceleration
   hunger: [0.6, 1 / 60, 4000], // where hunger starts, what it gains a second, and $k fed that takes one whole hunger away
   boredom: 40,             // s a town or farm it has fed on stays less tempting (so it moves on rather than circling it)
@@ -320,7 +332,7 @@ export const STORMS = [
     blurb: 'A hundred miles an hour and never in a straight line.',
     habit: 'Jukes hard. Throws whatever it just ate. Crosswinds.',
     pay: 60, run: 45,
-    temper: { evasion: 0.7, aggression: 0.4, persistence: 0.35, opportunism: 0.6, predictability: 0.7, agility: 1.0 }, // 2.40: skittish and quick to turn, and it says so early: the teacher
+    temper: { evasion: 0.7, aggression: 0.4, persistence: 0.35, opportunism: 0.6, predictability: 0.7, agility: 1.0, stamina: 11 }, // 2.40: skittish and quick to turn, and it says so early: the teacher
     r0: 11, r1: 74, height: 310, suckR: 115, suck: 12, killR: 15, dorothyRange: 135,
     attackEvery: [2.8, 2.2], attacks: [['debris', 'debris', 'crosswind', 'big'], ['debris', 'big', 'lightning', 'crosswind', 'debris']],
     volley: [1, 2], unlocks: 'bulldog', // (2.23: blueprints come one storm sooner, so each rig has fights left to be used in)
@@ -334,7 +346,7 @@ export const STORMS = [
     blurb: 'Half a mile wide. Turns like a continent. Everything ends up inside her.',
     habit: 'Whole debris fields at once. Suction that grabs from a block away.',
     pay: 110, run: 40, lead: 430, // her zone is 240 m: start her further out so the chase still lasts five seconds
-    temper: { evasion: 0.5, aggression: 0.75, preservation: 0.35, persistence: 0.8, risk: 0.65, predictability: 0.8, agility: 0.42 }, // 2.40: hard to turn aside and slow to give up; she turns like a continent
+    temper: { evasion: 0.5, aggression: 0.75, preservation: 0.35, persistence: 0.8, risk: 0.65, predictability: 0.8, agility: 0.42, stamina: 16 }, // 2.40: hard to turn aside and slow to give up; she turns like a continent
     r0: 30, r1: 150, height: 340, suckR: 200, suck: 17, killR: 36, dorothyRange: 175,
     attackEvery: [2.7, 2.3, 1.9], attacks: [['field', 'big', 'debris'], ['field', 'big', 'lightning', 'field'], ['field', 'field', 'big', 'lightning']],
     volley: [2, 2, 3], unlocks: 'whippet',
@@ -346,7 +358,7 @@ export const STORMS = [
     blurb: 'Never travels alone. They split, they close, they cut you off.',
     habit: 'Satellite twisters sweep the ground around her. Fast.',
     pay: 180, run: 54,
-    temper: { evasion: 0.75, aggression: 0.6, opportunism: 0.8, predictability: 0.4, agility: 0.9 }, // 2.40: slippery and greedy: the nearest thing standing
+    temper: { evasion: 0.75, aggression: 0.6, opportunism: 0.8, predictability: 0.4, agility: 0.9, stamina: 13 }, // 2.40: slippery and greedy: the nearest thing standing
     r0: 16, r1: 96, height: 320, suckR: 130, suck: 13, killR: 20, dorothyRange: 145,
     attackEvery: [2.9, 2.5, 2.1], attacks: [['debris', 'lightning', 'crosswind'], ['debris', 'big', 'lightning', 'crosswind'], ['field', 'big', 'lightning', 'debris']],
     volley: [2, 2, 3], satellites: [3, 4, 5], unlocks: null,
@@ -361,7 +373,7 @@ export const STORMS = [
     blurb: 'Comes after dark, wrapped in rain. You see it when the lightning does.',
     habit: 'Lightning every few seconds. What it throws comes out of the dark: trust the rings.',
     pay: 200, run: 48, lead: 400,
-    temper: { aggression: 0.7, persistence: 0.65, risk: 0.55, predictability: 0.45, agility: 0.7 }, // 2.40: bold, and hard to read in the dark
+    temper: { aggression: 0.7, persistence: 0.65, risk: 0.55, predictability: 0.45, agility: 0.7, stamina: 15 }, // 2.40: bold, and hard to read in the dark
     r0: 22, r1: 118, height: 335, suckR: 160, suck: 15, killR: 27, dorothyRange: 160,
     attackEvery: [2.6, 2.2, 1.85], attacks: [['debris', 'lightning', 'big', 'debris'], ['lightning', 'debris', 'big', 'lightning', 'crosswind'], ['lightning', 'field', 'big', 'debris', 'lightning']],
     volley: [2, 3, 3], unlocks: null,
