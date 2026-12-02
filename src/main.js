@@ -115,6 +115,12 @@ function spawnAttract() {
   G.attract.rage = 0.5; // on the title it is already angry
 }
 
+// 2.42: on the title it plays to the camera: it watches you, sneers, laughs, beckons, and now and then roars
+function attractActs(s, t) {
+  const c = s.creature; if (!c) return; c.lookAt(camera.position.x, camera.position.z);
+  const beat = Math.floor(t / 4.5); if (beat === G.attractBeat) return; G.attractBeat = beat;
+  const k = beat % 4; c.mood = k === 1 ? 'amused' : 'arrogant'; if (k === 2) c.act('taunt'); else if (k === 3) c.act('roar', { on: { impact: () => G.fx.shake(2) } }); else if (k === 0 && c.action) c.release();
+}
 function bank(res) {
   const s = save.s, first = res.won && !s.kills[res.storm.id]; let unlock = null;
   // the grade, the best one per storm, and today's Daily Storm
@@ -151,7 +157,7 @@ function missionCamera(dt, m) {
   camState.dist += (wantD - camState.dist) * Math.min(1, dt * 2.5); camState.height += (wantH - camState.height) * Math.min(1, dt * 2.5);
   _p.set(r.x - camState.dir.x * camState.dist, r.y + camState.height, r.z - camState.dir.z * camState.dist);
   const gy = G.world.heightAt(_p.x, _p.z) + 1.6; if (_p.y < gy) _p.y = gy;
-  const ahead = 26 + sp * 16, lift = won ? 13 : 3 + near * 7 + (hooked ? 4 : 0);
+  const ahead = 26 + sp * 16, lift = won ? 13 : 3 + near * 12 + (hooked ? 4 : 0); // (2.42: 7 until 2.41: tilted up as you close, to keep its face in the picture)
   _l.set(r.x + camState.dir.x * ahead, r.y + lift, r.z + camState.dir.z * ahead);
   if (!camState.init) { camState.pos.copy(_p); camState.look.copy(_l); camState.init = true; }
   camState.pos.lerp(_p, Math.min(1, dt * 11)); camState.look.lerp(_l, Math.min(1, dt * 7));
@@ -262,9 +268,9 @@ function frame(now) {
     const g = window.__game; g.state = m.result ? 'over' : 'playing'; g.score = Math.round(m.data); g.data = g.score; g.time = +m.time.toFixed(2); g.phase = m.phase; g.hull = Math.round(m.rig.hull); g.stability = +m.stability.toFixed(3); g.stage = m.stage; g.bands = storm.bandsLeft; g.dist = Math.round(m.dist); g.speed = +Math.hypot(m.rig.vx, m.rig.vz).toFixed(1); g.mph = m.rig.mph; g.stormMph = m.stormMph; g.inZone = !!m.inZone; g.cine = !!m.cine; g.boost = +m.rig.boostCharge.toFixed(2); g.shot = m.stats.shot; g.close = m.stats.close; g.view = m.view; g.seat = m.gn.seatId; g.weapon = m.gn.weapon; g.rockets = m.gn.rockets; g.crits = m.stats.crits; g.locked = m.gn.locked; g.aim = m.gn.aim.kind; g.hail = +G.weather.hail.toFixed(2); g.x = Math.round(m.rig.x); g.z = Math.round(m.rig.z);
     G.rigVel = m.rig;
   } else if (G.attract) {
-    const s = G.attract, t = TOWNS.pete, a = simT * 0.05; s.moveX = Math.cos(a); s.moveZ = Math.sin(a); s.moveSpeed = 9; if (dt > 0) { s.setHeart(camera.position.x, camera.position.z, s.bands[0].v, 0.85, 14); s.wound = 0.35 + 0.25 * Math.sin(simT * 0.4); s.update(dt, simT); G.world.update(dt, s); G.world.events.length = 0; }
+    const s = G.attract, t = TOWNS.pete, a = simT * 0.05; s.moveX = Math.cos(a); s.moveZ = Math.sin(a); s.moveSpeed = 9; if (dt > 0) { s.setHeart(camera.position.x, camera.position.z, s.bands[0].v, 0.85, 14); s.wound = 0.35 + 0.25 * Math.sin(simT * 0.4); attractActs(s, simT); s.update(dt, simT); G.world.update(dt, s); G.world.events.length = 0; }
     if (Math.hypot(s.x - t.x, s.z - t.z) > 700) s.place(t.x + 420, t.z + 360);
-    storm = s; prox = 0.35; attractCamera(dtBase, simT); audio.beds({ prox: 0.12, storm: 1 }); audio.score({ scene: 'title', run: 0 });
+    storm = s; prox = 0.35; attractCamera(dtBase, simT); if (G.camHook) G.camHook(camera, s); /* (tests: a close look) */ audio.beds({ prox: 0.12, storm: 1 }); audio.score({ scene: 'title', run: 0 });
     const g = window.__game; g.state = G.state === 'over' ? 'over' : 'title'; g.phase = G.state;
   }
   if (dt > 0) fx.update(dt, simT);
@@ -290,7 +296,7 @@ async function boot() {
   G.film = new Film(renderer, !!G.low);
   G.hud = new Hud(); G.fx.flashCb = (s, c) => G.hud.flash(s, c); G.fx.calm = save.s.settings.calm || window.matchMedia('(prefers-reduced-motion: reduce)').matches; document.body.classList.toggle('calm', G.fx.calm);
   G.hud.onReady = () => audio.ready_();
-  input.init({ view: canvas, zone: $('stick-zone'), aim: $('aim-zone'), base: $('stick-base'), nub: $('stick-nub'), action: $('btn-action'), boost: $('btn-boost'), fire: $('btn-fire'), swap: $('btn-swap'), drive: $('btn-drive'), od: $('btn-od') });
+  input.init({ view: canvas, zone: $('stick-zone'), aim: $('aim-zone'), base: $('stick-base'), nub: $('stick-nub'), action: $('btn-action'), boost: $('btn-boost'), fire: $('btn-fire'), swap: $('btn-swap'), drive: $('btn-drive'), od: $('btn-od'), turret: $('btn-turret') });
   audio.setMuted(save.s.settings.mute); audio.setMusic(save.s.settings.music);
   G.ui = new UI(G); spawnAttract(); G.ui.show('title');
   window.addEventListener('pointerdown', () => audio.unlock(), { once: false, passive: true });

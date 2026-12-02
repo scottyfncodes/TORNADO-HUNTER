@@ -11,6 +11,7 @@ let now = 0, touchSeen = false, els = null, enabled = false, mode = 'drive', mod
 const STICK_R = 56, GUARD = FEEL.gunGuard;
 const aim = { dx: 0, dy: 0, ptrs: new Map() }; // pixels dragged since the last read
 const fire = { ptrs: new Set(), mouse: false, key: false, stale: new Set() };
+const hold = { ptrs: new Set(), key: false, mouse: false }; // 2.42: the action button held at the wheel (FIRE, once the storm is run down)
 const guarded = () => now - modeAt < GUARD;
 
 function latch(name) { pressed[name] = now || 0.0001; }
@@ -18,14 +19,14 @@ function latch(name) { pressed[name] = now || 0.0001; }
 function onKey(e, down) {
   const k = e.code;
   if (down && !e.repeat) {
-    if (k === 'Space' || k === 'Enter') { latch('skip'); if (mode === 'gun') { if (!guarded()) fire.key = true; } else latch('action'); }
+    if (k === 'Space' || k === 'Enter') { latch('skip'); if (mode === 'gun') { if (!guarded()) fire.key = true; } else { latch('action'); hold.key = true; } }
     if (k === 'ShiftLeft' || k === 'ShiftRight') latch('boost');
     if (k === 'KeyF' || k === 'KeyE') latch('mode');
     if (k === 'KeyQ' || k === 'Tab') latch('swap');
     if (k === 'KeyR') latch('overdrive'); // 2.29 (Shift fires it too, on the gun)
     if (k === 'Escape' || k === 'KeyP') latch('pause');
   }
-  if (!down) { if (k === 'Space' || k === 'Enter') fire.key = false; fire.stale.delete(k); }
+  if (!down) { if (k === 'Space' || k === 'Enter') { fire.key = false; hold.key = false; } fire.stale.delete(k); }
   if (down) keys.add(k); else keys.delete(k);
   if (enabled && ['Space', 'Tab', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(k)) e.preventDefault();
 }
@@ -37,6 +38,7 @@ function placeStick(x, y) {
 }
 
 function stickDown(e) {
+  if (enabled && mode === 'drive' && e.pointerType === 'mouse') { if (e.button === 0) hold.mouse = true; e.preventDefault(); return; } // 2.42: a mouse at the wheel holds FIRE (the keys drive)
   if (!enabled || mode !== 'drive' || stickId !== null) return;
   touchSeen = touchSeen || e.pointerType === 'touch';
   stickId = e.pointerId; stickOrigin = { x: e.clientX, y: e.clientY };
@@ -64,6 +66,7 @@ function stickUp(e) {
 
 // ---- aiming: every finger on the glass (or on FIRE) drags the sights; a mouse aims by moving ----
 function aimDown(e) {
+  if (enabled && mode === 'drive' && e.pointerType === 'mouse') { if (e.button === 0) hold.mouse = true; e.preventDefault(); return; }
   if (!enabled || mode !== 'gun') return;
   touchSeen = touchSeen || e.pointerType === 'touch';
   if (e.pointerType === 'mouse') { if (e.button === 0 && !guarded()) fire.mouse = true; try { els.view.requestPointerLock?.()?.catch?.(() => {}); } catch { /* no pointer lock here: the mouse still aims */ } }
@@ -79,8 +82,8 @@ function aimMove(e) {
 function aimUp(e) { aim.ptrs.delete(e.pointerId); if (e.pointerType === 'mouse') fire.mouse = false; }
 
 function bindButton(el, name) {
-  const down = (e) => { if (!enabled || guarded()) return; touchSeen = touchSeen || e.pointerType === 'touch'; latch(name); el.classList.add('down'); e.preventDefault(); e.stopPropagation(); };
-  const up = () => el.classList.remove('down');
+  const down = (e) => { if (!enabled || guarded()) return; touchSeen = touchSeen || e.pointerType === 'touch'; latch(name); if (name === 'action') { hold.ptrs.add(e.pointerId); el.setPointerCapture?.(e.pointerId); } el.classList.add('down'); e.preventDefault(); e.stopPropagation(); };
+  const up = (e) => { if (e && e.pointerId !== undefined) hold.ptrs.delete(e.pointerId); el.classList.remove('down'); };
   el.addEventListener('pointerdown', down);
   el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up); el.addEventListener('pointerleave', up);
 }
@@ -97,10 +100,10 @@ function bindFire(el) {
 }
 function dropHeld() {
   if (stickId !== null) stickUp({ pointerId: stickId });
-  aim.ptrs.clear(); aim.dx = aim.dy = 0; fire.ptrs.clear(); fire.mouse = false; fire.key = false;
+  aim.ptrs.clear(); aim.dx = aim.dy = 0; fire.ptrs.clear(); fire.mouse = false; fire.key = false; hold.ptrs.clear(); hold.key = false; hold.mouse = false;
   fire.stale.clear(); for (const k of keys) fire.stale.add(k); // a key held through the switch means nothing until it is pressed again
   for (const k in pressed) if (k !== 'pause') pressed[k] = 0;
-  if (els) for (const b of [els.fire, els.action, els.boost, els.swap, els.drive, els.od]) b && b.classList.remove('down');
+  if (els) for (const b of [els.fire, els.action, els.boost, els.swap, els.drive, els.od, els.turret]) b && b.classList.remove('down');
 }
 
 export const input = {
@@ -121,8 +124,8 @@ export const input = {
     // with the pointer locked the mouse reports to the document, not the glass
     document.addEventListener('mousemove', (e) => { if (document.pointerLockElement && mode === 'gun' && enabled) { aim.dx += e.movementX || 0; aim.dy += e.movementY || 0; } });
     document.addEventListener('mousedown', (e) => { if (document.pointerLockElement && mode === 'gun' && enabled && e.button === 0 && !guarded()) fire.mouse = true; });
-    document.addEventListener('mouseup', () => { fire.mouse = false; });
-    bindButton(dom.action, 'action'); bindButton(dom.boost, 'boost'); if (dom.od) bindButton(dom.od, 'overdrive'); bindButton(dom.swap, 'swap'); bindButton(dom.drive, 'mode'); bindFire(dom.fire);
+    document.addEventListener('mouseup', () => { fire.mouse = false; hold.mouse = false; });
+    bindButton(dom.action, 'action'); bindButton(dom.boost, 'boost'); if (dom.od) bindButton(dom.od, 'overdrive'); bindButton(dom.swap, 'swap'); bindButton(dom.drive, 'mode'); if (dom.turret) bindButton(dom.turret, 'mode'); bindFire(dom.fire);
     // iOS: no rubber-banding, pinch or double-tap zoom on the play surface
     for (const ev of ['gesturestart', 'gesturechange', 'dblclick', 'contextmenu']) document.addEventListener(ev, (e) => e.preventDefault(), { passive: false });
     document.addEventListener('touchmove', (e) => { if (enabled) e.preventDefault(); }, { passive: false });
@@ -164,6 +167,8 @@ export const input = {
     if (k('KeyW') || k('ArrowUp')) out.y += 1; if (k('KeyS') || k('ArrowDown')) out.y -= 1;
     return out;
   },
+  // 2.42: a button held down at the wheel (the action button is FIRE once the storm is run down)
+  holding(name) { return name === 'action' && enabled && mode === 'drive' && !guarded() && (hold.ptrs.size > 0 || hold.key || hold.mouse); },
   get firing() { return enabled && mode === 'gun' && !guarded() && (fire.ptrs.size > 0 || fire.mouse || fire.key); },
   // true once per press, remembered for `buffer` seconds so an early tap still counts
   take(name, buffer = 0.15) {

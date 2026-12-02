@@ -8,8 +8,8 @@ async function until(G, test, secs = 20, needMission = true) { const t0 = perfor
 
 export function debugApi(G) {
   const m = () => G.mission;
-  // strip the storm to its last band, then take that band's strength down the real way: it staggers, and the harpoon is up
-  const toStagger = () => { const x = m(), s = x.storm; while (s.bandsLeft > 1) { s.snapBand(s.band); x.stage++; } x.damageStorm(x.hp + 1, x.aimPoint(x.gn.weak.clone()), true); };
+  // strip the storm to its last band, then take that band's strength down the real way: it staggers, and the anchor posts are up
+  const toStagger = () => { const x = m(), s = x.storm; while (s.bandsLeft > 1) { s.snapBand(s.band); x.stage++; } x.runDown = true; x.damageStorm(x.hp + 1, x.aimPoint(x.gn.weak.clone()), true); };
   // straight to Sparks' launcher, the core wall cycling, the truck inside rocket range (what sendDorothy's swarm hands on to)
   const toKill = () => {
     const x = m(), s = x.storm, r = x.rig; while (s.bandsLeft > 1) { s.snapBand(s.band); x.stage++; }
@@ -19,7 +19,9 @@ export function debugApi(G) {
   const api = {
     start(id = 'pete') { G.startMission(STORMS.find((s) => s.id === id) || STORMS[0]); return true; },
     // on the gun with the test aimer holding the trigger: the heart taking fire, OVERDRIVE filling
-    gun() { const x = m(); x.enterGun('manual'); G.bot = 'storm'; return true; },
+    gun() { const x = m(); x.runDown = true; x.enterGun('manual'); G.bot = 'storm'; return true; },
+    // 2.42: the storm run down, the fight on at the wheel: FIRE held
+    weaken() { const x = m(); x.ai.wind = 0; x.runDown = true; x.runDownAt = x.time; G.botWheel = true; return true; },
     // a ramp laid square in front of the truck at speed, and the throttle held down until it lands
     async airtime() {
       const x = m(), r = x.rig, keep = G.input.axes; await until(G, () => x.time > 0.2, 5);
@@ -34,7 +36,10 @@ export function debugApi(G) {
     // the harpoon window allowed to run out: the storm tears free (the timeout path, the same one a miss ends on)
     async missFinale() { toStagger(); const x = m(); await until(G, () => x.time > 0.1, 2); x.closeT = FEEL.harpoonCloseMax; x.staggerT = 0.4; return true; },
     // the finishing shots as a perfect thumb takes them: sights on the lead, and the rocket only into an open wall (tests)
-    harpoon() { const x = m(); x.gn.aimAtLead(0); return x.fireHarpoon(); },
+    // 2.42: the restrain step as a perfect driver takes it: into the next post, and the harpoon the moment its guard is down
+    harpoon() { const x = m(); if (x.phase !== 'stagger' || x.harpoonFly) return false; const np = x.nearestPost(); if (!np) return false; const p = np.p, r = x.rig;
+      if (np.d > FEEL.anchorR * 0.5) { const a = Math.atan2(x.storm.x - p.x, x.storm.z - p.z); r.place(p.x, p.z, a, G.world); r.vx = r.vz = r.speed = 0; x.convoy.place(r); } // (the crew come with you, as they follow you in play)
+      if (x.guard !== 'open') { x.guard = 'open'; x.guardT = 1.2; } return x.fireAnchor(); },
     fire() { const x = m(); if (!x.coreOpen || x.reload > 0) return false; x.gn.aimAtLead(0); return x.killShot(); },
     // the hull taken in one hit
     wreck() { const x = m(); x.rig.immune = 0; return x.hurt(x.rig.hull + 1); },
@@ -45,6 +50,6 @@ export function debugApi(G) {
   // they were made, so start(); gun(); tear() in one breath still happens one after the other. harpoon() and fire() act at once:
   // the tests read what they did in the same frame
   let chain = Promise.resolve(); const booted = () => until(G, () => !!G.attract || !!G.mission, 90, false);
-  for (const k of ['start', 'gun', 'airtime', 'tear', 'killShot', 'missFinale', 'wreck', 'win']) { const f = api[k]; api[k] = (...a) => (chain = chain.then(booted).then(() => f(...a))); }
+  for (const k of ['start', 'gun', 'weaken', 'airtime', 'tear', 'killShot', 'missFinale', 'wreck', 'win']) { const f = api[k]; api[k] = (...a) => (chain = chain.then(booted).then(() => f(...a))); }
   return api;
 }
