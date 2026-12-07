@@ -432,7 +432,7 @@ export class Mission {
   hurt(n, key = 'hurt') {
     if (!this.rig.damage(n)) return false; this.stats.hits++; this.mercyT = TETHER.mercy; this.dmgBy[this.dist < this.reach + 10 ? 'close' : 'far'] += n; // 2.43: the wreck's advice reads it
     if (this.view === 'gun' && this.phase === 'chase') this.attackT = Math.max(this.attackT, FEEL.gunnerMercy); // hit on the gun, where you cannot dodge: it does not throw again at once
-    if (this.pursuit) this.ai.breathe(INSTINCT.hitBack); // 2.42: it landed one: it gets some wind back
+    if (this.pursuit) this.ai.breathe(INSTINCT.hitBack * this.chaseK); // 2.42: it landed one: it gets some wind back (2.44: the same seconds of chase in the short first one)
     if (this.view === 'drive' && this.phase === 'chase') this.attackT = Math.max(this.attackT, FEEL.wheelMercy); // and gives you a moment to get going again
     if (this.cr && !this.cr.dead) { this.cr.express('amused', 1.6); if (this.pursuit && !this.cr.busy && Math.random() < 0.35) this.cr.act('taunt'); }
     if (this.home) this.rec.busHits++; else if ((this.phase === 'chase' || this.phase === 'surge') && this.view === 'drive') this.rec.wheel[this.stage] = (this.rec.wheel[this.stage] || 0) + n;
@@ -712,7 +712,9 @@ export class Mission {
     }
   }
   // a new band's pursuit: it bolts with the wind that band allows (tearFree: with what it got back)
-  freshRun(wind) { this.runDown = false; this.tiredSaid = false; this.bandAt = this.time; this.ai.rest(wind ?? INSTINCT.windBands[Math.min(this.stage, INSTINCT.windBands.length - 1)]); }
+  freshRun(wind) { this.runDown = false; this.bandAt = this.time; this.ai.rest(wind ?? INSTINCT.windBands[Math.min(this.stage, INSTINCT.windBands.length - 1)]); this.tiredSaid = this.ai.wind < INSTINCT.tiring; } // (2.44: a pursuit that starts tired, a break-away or a later band, is not news)
+  // 2.44: the first pursuit of a fight is the short one (INSTINCT.firstChase of its stamina); breaking away and later bands are not
+  get chaseK() { return this.stage === 0 && !this.escaped ? INSTINCT.firstChase : 1; }
 
   // ---- 2.40: what the storm feels, what it is told, and what it costs ----
   // itself: where it is and how strong (its bands left, and this band's strength), 0..1
@@ -776,7 +778,7 @@ export class Mission {
     const pursuit = this.pursuit;
     // 2.42: how hard you are on it: the closer, the harder (only you: the crew follow you, they do not chase it). It is what tires it
     const P = INSTINCT.pressure, pressure = pursuit && !over && this.view === 'drive' && !this.home ? Math.pow(clamp((P[1] - d) / (P[1] - P[0]), 0, 1), 1.2) : 0; this.pressure = pressure;
-    a.step(dt, this.sense(), free ? this.hunters() : NONE, this.ledger.prey(), { think: free, pursuit, pressure, chase: this.stage === 0 && !this.escaped ? INSTINCT.firstChase : 1 });
+    a.step(dt, this.sense(), free ? this.hunters() : NONE, this.ledger.prey(), { think: free, pursuit, pressure, chase: this.chaseK });
     for (const e of a.events) this.instinct(e);
     if (pursuit && !over) this.chaseDown();
     // how fast: it prowls at INSTINCT.cruise of its run, and fear, desperation or a pounce take it to all of it (no rubber band:

@@ -21,7 +21,7 @@ const ok = (cond, msg) => { checks++; if (!cond) { fails.push(msg); console.log(
 
 async function opening(page, { id, skill, seed, coach }) {
   return page.evaluate(async ({ id, skill, seed, coach }) => {
-    const { STORMS } = await import('/src/config.js');
+    const { STORMS, FEEL } = await import('/src/config.js');
     // the same random numbers every run, so a change in the timeline is a change in the game
     let x = seed >>> 0; Math.random = () => { x = (x + 0x6d2b79f5) >>> 0; let t = x; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
     const G = window.__G, def = STORMS.find((s) => s.id === id);
@@ -58,6 +58,7 @@ async function opening(page, { id, skill, seed, coach }) {
         if (m.view === 'drive' && skill === 'sharp' && /BOOST/.test(line) && m.rig.boostCharge >= 1) G.input.__press?.('boost'); // (the sloppy player misses the cue)
         if (m.rig.boostT > 0) first('boost');
         if (m.inZone) first('zone');
+        if (m.runDown && m.phase === 'chase' && m.dist <= m.zone * FEEL.wheelGunRange) first('inRange');
         // 2.42: run down, the guns are FIRE at the wheel (the turret seat is optional): sharp holds it, sloppy lets go a third of the time
         G.botWheel = m.runDown && m.phase === 'chase' && m.view === 'drive' && (skill === 'sharp' || Math.sin(m.time * 2.3) > -0.5);
         if (m.view === 'gun' || m.stats.rounds > 0) first('guns');
@@ -101,7 +102,8 @@ try {
     const coached = id === 'pete' && seed === 1, sharp = skill === 'sharp';
     if (sharp) ok(R.T.boost !== undefined && R.T.boost <= 3, `${tag}: first boost at ${R.T.boost} (want 0 to 3 s)`); // (the sloppy player misses the cue)
     ok(R.T.wreckage !== undefined && R.T.wreckage >= 2 && R.T.wreckage <= 7, `${tag}: first wreckage at ${R.T.wreckage} (want 2 to 7 s: 2.41, it throws from further off while it runs)`);
-    ok(R.T.zone !== undefined && R.T.rundown !== undefined && R.T.zone <= R.T.rundown + 13, `${tag}: first zone entry at ${R.T.zone}, run down at ${R.T.rundown} (2.41: want it in reach within 13 s of running it down: a driver dodging what it throws can take that long)`);
+    // (2.43: run down, you stay outside its reach and in gun range: the wheel gun's rounds land within 5 s of it)
+    ok(R.T.inRange !== undefined && R.T.rundown !== undefined && R.T.inRange <= R.T.rundown + 5, `${tag}: in gun range at ${R.T.inRange}, run down at ${R.T.rundown} (want it within 5 s)`);
     ok(R.T.nearMiss !== undefined && R.T.nearMiss <= 20 || R.T.hit !== undefined && R.T.hit <= 20, `${tag}: no near miss or hit in the first 20 s`);
     // 2.44: the first pursuit. A good driver runs it down in 25 to 35 s (the storm's median; no single run past 42), the first storm
     // with its lessons in 45 at most; the sloppy player (late on the wheel, no lead, hanging back at 230 m, no boost) takes longer
