@@ -31,3 +31,25 @@ test('a glancing hit slides off on the side the nose points', () => {
   const left = drive(-0.2, 4).r, right = drive(0.2, 4).r;
   assert.ok(left.x < -4 && right.x > 4, `left ${left.x.toFixed(1)}, right ${right.x.toFixed(1)}`);
 });
+
+// 2.44: two buildings closer than a truck is wide (a house beside the grain elevator, as one town has them) make a pocket. Until
+// 2.44 each pushed the truck out into the other every frame: it read 9 m/s on the speedometer and did not move, forward or in
+// reverse, for two minutes in a scripted fight. Driven into the pocket it is put out of it, and the throttle carries it on
+function notch(axes, secs) {
+  const { r, w } = rig(undefined, 2, 12); r.heading = 0; r.vx = 0; r.vz = 12;
+  const house = { x: -8, z: 25, r: 6.5, state: 0, type: 'house', kit: {} }, elevator = { x: 8.5, z: 25, r: 8, state: 0, type: 'elevator', kit: {} };
+  const stub = { near: (x, z, rad, f) => { f(house); f(elevator); }, launch() {} };
+  let parked = 0, worst = 0, px = r.x, pz = r.z, win = 0;
+  for (let t = 0; t < secs; t += DT) {
+    r.update(DT, typeof axes === 'function' ? axes(t) : axes, w, 0, 0); World.prototype.collideRig.call(stub, r);
+    for (const b of [house, elevator]) assert.ok(Math.hypot(r.x - b.x, r.z - b.z) >= b.r + 1.5 - 0.05, `never inside the ${b.type}`);
+    if ((win += DT) >= 1) { const moved = Math.hypot(r.x - px, r.z - pz); parked = moved < 2 ? parked + win : 0; worst = Math.max(worst, parked); px = r.x; pz = r.z; win = 0; }
+  }
+  return { r, worst };
+}
+
+test('driven into a pocket between two buildings, it is put out of it and carries on', () => {
+  const { worst } = notch({ steer: 0, throttle: 1 }, 10);
+  assert.ok(worst < 2, `parked in the pocket for ${worst.toFixed(1)} s`);
+});
+

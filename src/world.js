@@ -469,25 +469,39 @@ export class World {
 
   // rig against props: soft things fly, trees snap at speed, buildings stop you
   collideRig(rig) {
-    const out = [];
+    const out = [], solid = [], near = [];
     this.near(rig.x, rig.z, 14, (p) => {
-      if (p.state !== 0) return; const dx = rig.x - p.x, dz = rig.z - p.z, rr = p.r + 1.5, d2 = dx * dx + dz * dz; if (d2 > rr * rr) return;
+      if (p.state !== 0) return; const dx = rig.x - p.x, dz = rig.z - p.z, rr = p.r + 1.5, d2 = dx * dx + dz * dz; if (d2 > rr * rr) { if (!p.kit.soft && !p.kit.tree && d2 < (rr + 4) * (rr + 4)) near.push(p); return; } // (a building just clear of it: a push out of another may put it there)
       const sp = Math.hypot(rig.vx, rig.vz);
       if (p.kit.soft || (p.kit.tree && sp > 13)) { // at these speeds everything short of a building goes flying: it costs speed, never hull
         this.launch(p, rig.vx * 0.6 + (Math.random() - 0.5) * 8, 6 + sp * 0.16, rig.vz * 0.6 + (Math.random() - 0.5) * 8);
         const drag = p.kit.tree ? FEEL.smashTree : Math.max(FEEL.smashSoft, p.kit.drag); rig.vx *= drag; rig.vz *= drag; rig.speed *= drag;
         out.push({ kind: 'smash', dmg: 0, x: p.x, y: p.y, z: p.z, type: p.type, tree: !!p.kit.tree });
-      } else {
-        const d = Math.sqrt(d2) || 0.01, nx = dx / d, nz = dz / d, into = -(rig.vx * nx + rig.vz * nz);
-        rig.x = p.x + nx * rr; rig.z = p.z + nz * rr;
-        if (into > 0) {
-          rig.vx += nx * into * 1.25; rig.vz += nz * into * 1.25; rig.speed *= 0.55;
-          // 2.44: pressed into it, you slide round it the way your nose points, instead of standing against it with the throttle
-          // down and the wheel too slow to turn (a scripted driver stood against a barn for 70 s while the storm got all its wind back)
-          const tx = -nz, tz = nx, side = Math.sin(rig.heading) * tx + Math.cos(rig.heading) * tz, k = side >= 0 ? 1 : -1;
-          rig.vx += tx * k * Math.min(into, 8) * 0.9; rig.vz += tz * k * Math.min(into, 8) * 0.9; if (into > 12) out.push({ kind: 'crash', dmg: into > 30 ? 8 : 4, x: p.x, y: p.y, z: p.z, type: p.type }); }
-      }
+      } else solid.push(p);
     });
+    if (!solid.length) return out;
+    // 2.44: every solid thing it touches, together. Until 2.44 each was pushed out of in turn, and two buildings closer than a
+    // truck is wide (a house beside the grain elevator) pushed it into each other every frame: it read 9 m/s and did not move,
+    // forward or in reverse, for two minutes in a scripted fight. Now the contacts are settled over a few passes, and a truck
+    // wedged in a pocket between two is put out of it the way the pocket opens
+    const touch = (p) => { const dx = rig.x - p.x, dz = rig.z - p.z, rr = p.r + 1.5; return dx * dx + dz * dz < rr * rr - 1e-6; };
+    const pushOut = (p) => { const dx = rig.x - p.x, dz = rig.z - p.z, d = Math.hypot(dx, dz) || 0.01, rr = p.r + 1.5; rig.x = p.x + dx / d * rr; rig.z = p.z + dz / d * rr; };
+    const hit = solid.slice(), before = { x: rig.x, z: rig.z }; solid.push(...near);
+    for (let pass = 0; pass < 4 && solid.some(touch); pass++) for (const p of solid) if (touch(p)) pushOut(p);
+    let ox = 0, oz = 0; // the way out of the pocket: away from everything it touches
+    for (const p of hit) { const dx = before.x - p.x, dz = before.z - p.z, d = Math.hypot(dx, dz) || 0.01; ox += dx / d; oz += dz / d; }
+    const wedged = hit.length > 1, ol = Math.hypot(ox, oz) || 1; ox /= ol; oz /= ol;
+    if (solid.some(touch)) { rig.x = before.x; rig.z = before.z; for (let i = 0; i < 40 && solid.some(touch); i++) { rig.x += ox * 0.5; rig.z += oz * 0.5; } }
+    for (const p of hit) {
+      const dx = rig.x - p.x, dz = rig.z - p.z, d = Math.hypot(dx, dz) || 0.01, nx = dx / d, nz = dz / d, into = -(rig.vx * nx + rig.vz * nz);
+      if (into <= 0) continue;
+      rig.vx += nx * into * 1.25; rig.vz += nz * into * 1.25; rig.speed *= 0.55;
+      // 2.44: pressed into it, you slide round it the way your nose points, instead of standing against it with the throttle
+      // down and the wheel too slow to turn (a scripted driver stood against a barn for 70 s while the storm got all its wind back).
+      // Wedged between two, the slide is out of the pocket
+      let tx = -nz, tz = nx; if (wedged) { tx = ox; tz = oz; } else { const side = Math.sin(rig.heading) * tx + Math.cos(rig.heading) * tz; if (side < 0) { tx = -tx; tz = -tz; } }
+      rig.vx += tx * Math.min(into, 8) * 0.9; rig.vz += tz * Math.min(into, 8) * 0.9; if (into > 12) out.push({ kind: 'crash', dmg: into > 30 ? 8 : 4, x: p.x, y: p.y, z: p.z, type: p.type });
+    }
     return out;
   }
 
