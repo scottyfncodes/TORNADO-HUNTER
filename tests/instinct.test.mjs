@@ -139,7 +139,7 @@ test('the same seed is the same storm; another seed is another', () => {
   assert.notDeepEqual(a.log.moods, c.log.moods);
 });
 
-test('the pursuit is pressure (2.42): it tires only while it is pressed, faster the harder; a hit gives it wind back; a first pursuit is a minute or two', () => {
+test('the pursuit is pressure (2.42): it tires only while it is pressed, faster the harder; a hit gives it wind back; a pursuit is a minute or two, the first of a fight under one', () => {
   const runDown = (id, P, secs = 400) => { const m = new Mind({ def: storm(id), rng: stream(3, 'juke') }), me = { x: 0, z: 0, vx: 0, vz: 0, strength: 1 }; m.rest(1);
     for (let t = 0; t < secs; t += 0.05) { m.step(0.05, me, [], [], { pursuit: true, pressure: P }); if (m.wind <= INSTINCT.winded) return t; } return null; };
   for (const s of STORMS) {
@@ -149,5 +149,24 @@ test('the pursuit is pressure (2.42): it tires only while it is pressed, faster 
     // under full pressure from start to finish (the best a driver can do, without a cut-off), the first pursuit still takes a minute to two and a half
     assert.ok(full >= 60 && full <= 150, `${s.id}: run down under full pressure in ${full && full.toFixed(1)} s`);
   }
+  // 2.44: the first pursuit of a fight is the short one (INSTINCT.firstChase of it): pressed hard all the way, under a minute, and
+  // still twice as long pressed half as hard. In play a storm sprinting from you also spends wind, so it comes in 25 to 35 s
+  // (tests/firstminute.mjs). Breaking away and later bands keep the full pursuit above
+  const first = (id, P) => { const m = new Mind({ def: storm(id), rng: stream(3, 'juke') }), me = { x: 0, z: 0, vx: 0, vz: 0, strength: 1 }; m.rest(1);
+    for (let t = 0; t < 300; t += 0.05) { m.step(0.05, me, [], [], { pursuit: true, pressure: P, chase: INSTINCT.firstChase }); if (m.wind <= INSTINCT.winded) return t; } return null; };
+  const firsts = STORMS.map((s) => first(s.id, 1));
+  for (const [i, s] of STORMS.entries()) {
+    const full = firsts[i], half = first(s.id, 0.5);
+    assert.ok(full !== null && full >= 30 && full <= 60, `${s.id}: the first pursuit under full pressure took ${full && full.toFixed(1)} s`);
+    assert.ok(half > full * 1.6, `${s.id}: in the first pursuit, pressing it half as hard did not take much longer (${half} s against ${full} s)`);
+  }
+  // each keeps its temperament: skittish Pete tires first, Agnes (slow to give up) and bold Old Midnight last
+  const at = (id) => firsts[STORMS.findIndex((s) => s.id === id)];
+  assert.ok(at('pete') < at('sisters') && at('sisters') < at('agnes') && at('pete') < at('midnight'), `first pursuits: ${STORMS.map((s, i) => `${s.id} ${firsts[i].toFixed(1)}`).join(', ')}`);
+  // fall away and it gets its wind back: pressed most of the way down, then left alone for 20 s
+  { const m = new Mind({ def: storm('pete'), rng: stream(2, 'juke') }), me = { x: 0, z: 0, vx: 0, vz: 0, strength: 1 }; m.rest(1);
+    for (let t = 0; t < 26; t += 0.05) m.step(0.05, me, [], [], { pursuit: true, pressure: 1, chase: INSTINCT.firstChase });
+    const low = m.wind; for (let t = 0; t < 20; t += 0.05) m.step(0.05, me, [], [], { pursuit: true, pressure: 0, chase: INSTINCT.firstChase });
+    assert.ok(low < 0.55 && m.wind > low + 0.3, `falling away for 20 s took it from ${low.toFixed(2)} to ${m.wind.toFixed(2)} wind`); }
   const m = new Mind({ def: storm('agnes'), rng: stream(1, 'juke') }); m.rest(0.6); m.blow(0.3); m.breathe(INSTINCT.hitBack); assert.ok(Math.abs(m.wind - (0.3 + INSTINCT.hitBack)) < 1e-9); m.breathe(5); assert.equal(m.wind, 0.6, 'a hit never gives it more wind than the band allows');
 });

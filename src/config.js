@@ -331,7 +331,7 @@ export const INSTINCT = {
   // ---- 2.42: the pursuit is pressure. It tires only while you are on it (the closer, the faster), gets its wind back when it
   // hits you or you fall away, and loses some when you make it miss or cut it off ----
   chaseStamina: 9.5,       // its stamina, under pressure, is this many times its `stamina` dial: a pursuit of a minute or more
-  firstChase: 0.55,        // 2.44: and the first one, from the start of the fight, this share of it: run down in 25 to 35 s by a good driver,
+  firstChase: 0.45,        // 2.44: and the first one, from the start of the fight, this share of it: run down in 25 to 35 s by a good driver,
                            // so the first shot comes within half a minute. Breaking away and every later band keep the full pursuit
   pressure: [130, 470],    // m: full pressure inside the first, none outside the second
   sprintCost: 0.45,        // and sprinting away from you costs it this share of what full pressure does
@@ -378,7 +378,7 @@ export const STORMS = [
     blurb: 'Half a mile wide. Turns like a continent. Everything ends up inside her.',
     habit: 'Whole debris fields at once. Suction that grabs from a block away.',
     pay: 110, run: 40, lead: 430, // her zone is 240 m: start her further out so the chase still lasts five seconds
-    temper: { evasion: 0.5, aggression: 0.75, preservation: 0.35, persistence: 0.8, risk: 0.65, predictability: 0.8, agility: 0.42, stamina: 16 }, // 2.40: hard to turn aside and slow to give up; she turns like a continent
+    temper: { evasion: 0.5, aggression: 0.75, preservation: 0.35, persistence: 0.8, risk: 0.65, predictability: 0.8, agility: 0.42, stamina: 14 }, // 2.40: hard to turn aside and slow to give up (stamina 16 until 2.44: the longest first chase, but within 35 s); she turns like a continent
     r0: 30, r1: 150, height: 340, suckR: 200, suck: 17, killR: 36, dorothyRange: 175,
     attackEvery: [2.7, 2.3, 1.9], attacks: [['field', 'big', 'debris'], ['field', 'big', 'lightning', 'field'], ['field', 'field', 'big', 'lightning']],
     volley: [2, 2, 3], unlocks: 'whippet', anchors: 3,

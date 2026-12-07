@@ -28,7 +28,7 @@ async function opening(page, { id, skill, seed, coach }) {
     G.bot = true; G.botLag = skill === 'sloppy' ? 0.55 : 0; G.startMission(def, { coach }); G.fast = 4;
     const m = G.mission, frame = () => new Promise((r) => requestAnimationFrame(() => r()));
     const touching = (r) => { const t = []; G.world.near(r.x, r.z, 14, (p) => { if (p.state === 0 && Math.hypot(r.x - p.x, r.z - p.z) < p.r + 2.5) t.push(`${p.type}${p.kit.tree ? '(tree)' : ''}${p.kit.soft ? '(soft)' : ''}`); }); return t.join(',') || 'nothing'; };
-    let traceT = 0; const trace = [], T = {}, calls = [], first = (k) => { if (T[k] === undefined) T[k] = +m.time.toFixed(2); };
+    let traceT = 0, stood = 0, lastT = 0; const trace = [], T = {}, calls = [], first = (k) => { if (T[k] === undefined) T[k] = +m.time.toFixed(2); };
     // every callout, and how long it was actually on screen (a beat cut short comes back, so its time adds up)
     const call = m.call.bind(m); m.call = (...a) => { const n = calls.length; call(...a); const c = m.callout && m.callout.text === a[0] && !m.callout.logged ? m.callout : m.callQ.find((q) => q.text === a[0] && !q.logged); if (c) { c.logged = true; c.i = n; } calls.push({ t: +m.time.toFixed(2), text: a[0], dur: a[2] ?? 1.5, pri: c ? c.pri : (a[3] ?? 1), up: 0, dropped: !c, ref: c }); };
     const upd = m.update.bind(m); m.update = (dt, ...rest) => { upd(dt, ...rest); if (m.calloutT > 0 && m.callout && m.callout.i !== undefined) calls[m.callout.i].up += dt; };
@@ -66,6 +66,8 @@ async function opening(page, { id, skill, seed, coach }) {
         if (m.stats.snaps > 0) first('band');
         if (G.weather.spell > 0) first('hail');
         if (m.wind || m.windWait > 0) first('crosswind');
+        // 2.44: time stood still at the wheel before it is run down (a truck pinned on a building, the storm getting away)
+        { const r = m.rig; if (!m.runDown && m.view === 'drive' && m.time > 3 && Math.hypot(r.vx, r.vz) < 3) stood += m.time - lastT; lastT = m.time; }
         // the pursuit, every 2 s (printed with AUDIT=1): how far, how hard it is pressed, its wind, and what it is doing
         if (m.time >= traceT) { traceT += 2; const r = m.rig, s = m.storm; trace.push(`${m.time.toFixed(0).padStart(3)}s d ${Math.round(m.dist).toString().padStart(4)} P ${(m.pressure || 0).toFixed(2)} wind ${m.ai.wind.toFixed(2)} flee ${(m.ai.flee || 0).toFixed(2)} it ${Math.round(Math.hypot(s.vx, s.vz))} you ${Math.round(Math.hypot(r.vx, r.vz))} m/s hull ${Math.round(r.hull)}${m.runDown ? ' RUN DOWN' : ''}${Math.hypot(r.vx, r.vz) < 5 ? ` STOPPED at ${Math.round(r.x)},${Math.round(r.z)} stun ${r.stun.toFixed(1)} against ${touching(r)}` : ''}`); }
         await frame();
@@ -75,7 +77,7 @@ async function opening(page, { id, skill, seed, coach }) {
     // a threat or a beat that was never readable: on screen less than 0.6 s (or its own length) in all. Chatter may be dropped.
     const stacked = calls.filter((c, i) => c.pri >= 2 && !(c.ref && c.ref.moot) && c.t < m.time - 2 && c.up < Math.min(0.6, c.dur) - 0.02).map((c) => `${c.text} @${c.t} up ${c.up.toFixed(2)} s`);
     for (const c of calls) delete c.ref;
-    return { T, calls, stacked, trace, end: { time: +m.time.toFixed(1), hull: Math.round(m.rig.hull), phase: m.phase, snaps: m.stats.snaps, shot: m.stats.shot, close: m.stats.close, hits: m.stats.hits } };
+    return { T, calls, stacked, trace, stood: +stood.toFixed(1), end: { time: +m.time.toFixed(1), hull: Math.round(m.rig.hull), phase: m.phase, snaps: m.stats.snaps, shot: m.stats.shot, close: m.stats.close, hits: m.stats.hits } };
   }, { id, skill, seed, coach });
 }
 
