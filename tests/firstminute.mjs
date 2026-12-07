@@ -94,7 +94,7 @@ try {
     const R = await opening(page, { id, skill, seed, coach: id === 'pete' && seed === 1 });
     rows.push({ id, skill, seed, ...R });
     const t = (k) => (R.T[k] === undefined ? '  -  ' : String(R.T[k]).padStart(5));
-    console.log(`${id.padEnd(8)} ${skill.padEnd(6)} seed ${seed}: boost ${t('boost')} | wreckage ${t('wreckage')} | zone ${t('zone')} | run down ${t('rundown')} | guns ${t('guns')} | near miss ${t('nearMiss')} | first hit ${t('hit')} | band ${t('band')} | hail ${t('hail')} | ranging ${R.T.ranging} | hull ${R.end.hull} | stacked ${R.stacked.length}`);
+    console.log(`${id.padEnd(8)} ${skill.padEnd(6)} seed ${seed}: boost ${t('boost')} | wreckage ${t('wreckage')} | zone ${t('zone')} | run down ${t('rundown')} | guns ${t('guns')} | near miss ${t('nearMiss')} | first hit ${t('hit')} | band ${t('band')} | hail ${t('hail')} | ranging ${R.T.ranging} | hull ${R.end.hull} | stood ${R.stood} | stacked ${R.stacked.length}`);
     if (VERBOSE) { for (const l of R.trace) console.log('      ' + l); for (const c of R.calls) console.log(`      ${String(c.t).padStart(6)}  p${c.pri} up ${c.up.toFixed(2)}  ${c.text}`); for (const s of R.stacked) console.log('      STACKED', s); }
     const tag = `${id}/${skill}/${seed}`;
     // the design table, section 2: the windows a player should feel, with a little slack
