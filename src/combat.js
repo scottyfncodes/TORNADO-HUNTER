@@ -703,7 +703,7 @@ export class Mission {
   // the storm's wind as the pursuit goes: tiring, then run down (the guns come up)
   chaseDown() {
     const a = this.ai, G = this.G;
-    if (!this.tiredSaid && a.wind < INSTINCT.tiring && this.phase === 'chase') { this.tiredSaid = true; this.call('IT IS TIRING: STAY ON IT', 'good', 1.2, 2); }
+    if (!this.tiredSaid && a.wind < INSTINCT.tiring && this.phase === 'chase') { this.tiredSaid = true; this.call('IT IS TIRING: STAY ON IT', 'good', 1.2, 1); } // (2.44: chatter: the coach line says it too)
     if (a.wind <= INSTINCT.winded && this.phase === 'chase') {
       this.runDown = true; this.runDownAt = this.time; this.rec.chase[this.stage] = +(this.time - (this.bandAt || 0)).toFixed(1); this.earn(6);
       G.hud.burst('rundown', 'RUN DOWN!', this.coach && !this.escaped ? 'PHASE 2 OF 5 · WEAKEN IT' : 'IT TURNS TO FIGHT', this.coach && !this.escaped ? 1600 : undefined); G.audio.ping && G.audio.ping(); G.audio.roar(0.6); G.fx.shake(4); this.clearCalls(); this.call('RUN DOWN: HOLD FIRE', 'good', 1.2, 4);

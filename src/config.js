@@ -390,7 +390,7 @@ export const STORMS = [
     blurb: 'Never travels alone. They split, they close, they cut you off.',
     habit: 'Satellite twisters sweep the ground around her. Fast.',
     pay: 180, run: 54,
-    temper: { evasion: 0.75, aggression: 0.6, opportunism: 0.8, predictability: 0.4, agility: 0.9, stamina: 11.5 }, // 2.40: slippery and greedy: the nearest thing standing (stamina 13 until 2.44: it runs more than the others, and pays for it in wind)
+    temper: { evasion: 0.75, aggression: 0.6, opportunism: 0.8, predictability: 0.4, agility: 0.9, stamina: 11.2 }, // 2.40: slippery and greedy: the nearest thing standing (stamina 13 until 2.44: it runs more than the others, and pays for it in wind)
     r0: 16, r1: 96, height: 320, suckR: 130, suck: 13, killR: 20, dorothyRange: 145,
     attackEvery: [2.9, 2.5, 2.1], attacks: [['debris', 'lightning', 'crosswind'], ['debris', 'big', 'lightning', 'crosswind'], ['field', 'big', 'lightning', 'debris']],
     volley: [2, 2, 3], satellites: [3, 4, 5], unlocks: null, anchors: 3,
