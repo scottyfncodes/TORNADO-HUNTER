@@ -762,11 +762,12 @@ export class Mission {
     }
     if (say) this.call(say[0], 'bad', 1.4, say[1]);
   }
-  // the hunt's measure, when it ends: the unopposed run carried to the horizon, and after a wreck the storm you were hunting
-  // carried on unopposed from where it is (src/hunt.js)
+  // the hunt's measure, when it ends: the unopposed run to the horizon, and after a wreck the storm you were hunting carried on
+  // unopposed from where it is (src/hunt.js). 2.44: the horizon is HUNT.life whatever the hunt took. It was the hunt's own length
+  // when that was longer, and with fights now longer than the 180 s it was, a slow hunt was measured against a storm left alone
+  // for longer: a bigger potential, and more of it 'prevented' (a sharp gunner graded below a thumb one on Agnes, the same seeds)
   measure(won) {
-    const T = this.time, H = Math.max(HUNT.life, T), s = this.storm;
-    if (this.base.t < H) this.base = simulate({ def: this.def, resume: this.base, until: H, rematch: this.rematch });
+    const T = this.time, H = HUNT.life, s = this.storm;
     if (!won && T < H) simulate({ def: this.def, seed: (this.mindSeed ^ 0x5bd1e995) >>> 0, until: H, rematch: this.rematch, from: { mind: this.ai, body: { x: s.x, z: s.z, vx: s.vx, vz: s.vz, moveX: this.ai.hx, moveZ: this.ai.hz, moveSpeed: 0 }, ledger: this.ledger, t: T, thin: s.thin, stage: this.stage, strength: this.sense().strength } });
     return report(this.base, this.ledger, T, H, !won && T < H);
   }

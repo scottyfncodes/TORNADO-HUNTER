@@ -347,7 +347,8 @@ export const INSTINCT = {
 // ---- 2.40: what the storm costs the plains, and what the hunt saved (src/hunt.js) ----
 // value: $k to rebuild each kind of structure (towns and farms; soft things, trees and cattle are not counted). critical: what a
 // town cannot do without. life: s the storm would live with nobody hunting it: the horizon of the unopposed run it is measured
-// against (and longer if the hunt is). feedHeal: share of a band's strength it takes back per $1M it tears up, in a chase.
+// against, the same for every hunt of it (2.44: 300, longer than a fight; 180 until 2.44, and as long as the hunt when that was
+// longer, so a slower hunt was measured against more potential damage and graded as having prevented more). feedHeal: share of a band's strength it takes back per $1M it tears up, in a chase.
 export const HUNT = {
   value: { house: 260, shop: 420, church: 1400, tower: 1800, elevator: 3200, barn: 180, silo: 90, windmill: 25, pole: 12 },
   critical: { church: 'church', tower: 'water tower', elevator: 'grain elevator' },

@@ -67,3 +67,17 @@ test('a wrecked truck leaves the storm running: what it goes on to do is counted
 test('money reads as the results screen says it', () => {
   assert.equal(money(0), '$0K'); assert.equal(money(840), '$840K'); assert.equal(money(994), '$994K'); assert.equal(money(995), '$1.0M'); assert.equal(money(3420), '$3.4M'); assert.equal(money(12400), '$12M'); assert.equal(money(-5), '$0K');
 });
+
+// 2.44: every hunt of a storm is measured against the same unopposed run, however long the hunt took. Until 2.44 the horizon was
+// the hunt's own length when that was over HUNT.life (then 180 s, and most fights had grown longer): the same storm, the same
+// seed, the same damage done, and the slower hunt was credited with preventing more of a bigger potential
+test('the same storm hunted slower is measured against the same potential, and never grades as having prevented more', async () => {
+  const { Mission } = await import('../src/combat.js');
+  const s = storm('agnes'), st = startOf(s), base = simulate({ def: s, seed: 2, start: st, assets: ASSETS, until: HUNT.life });
+  const live = simulate({ def: s, seed: 2, start: st, assets: ASSETS, until: 60 }); // what the hunted storm tore up before it died
+  const at = (time) => Mission.prototype.measure.call({ time, base, ledger: live.ledger, def: s, storm: {}, rematch: 0 }, true);
+  const fast = at(150), slow = at(250), slowest = at(HUNT.life + 60);
+  assert.ok(HUNT.life >= 300, `the horizon (${HUNT.life} s) is shorter than a fight`);
+  assert.equal(slow.potential, fast.potential); assert.equal(slowest.potential, fast.potential); assert.equal(slow.horizon, HUNT.life);
+  assert.ok(slow.share <= fast.share && slowest.share <= fast.share);
+});
