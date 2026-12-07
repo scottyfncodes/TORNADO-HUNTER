@@ -378,7 +378,7 @@ export const STORMS = [
     blurb: 'Half a mile wide. Turns like a continent. Everything ends up inside her.',
     habit: 'Whole debris fields at once. Suction that grabs from a block away.',
     pay: 110, run: 40, lead: 430, // her zone is 240 m: start her further out so the chase still lasts five seconds
-    temper: { evasion: 0.5, aggression: 0.75, preservation: 0.35, persistence: 0.8, risk: 0.65, predictability: 0.8, agility: 0.42, stamina: 14 }, // 2.40: hard to turn aside and slow to give up (stamina 16 until 2.44: the longest first chase, but within 35 s); she turns like a continent
+    temper: { evasion: 0.5, aggression: 0.75, preservation: 0.35, persistence: 0.8, risk: 0.65, predictability: 0.8, agility: 0.42, stamina: 13 }, // 2.40: hard to turn aside and slow to give up (stamina 16 until 2.44: the longest first chase, but within 35 s); she turns like a continent
     r0: 30, r1: 150, height: 340, suckR: 200, suck: 17, killR: 36, dorothyRange: 175,
     attackEvery: [2.7, 2.3, 1.9], attacks: [['field', 'big', 'debris'], ['field', 'big', 'lightning', 'field'], ['field', 'field', 'big', 'lightning']],
     volley: [2, 2, 3], unlocks: 'whippet', anchors: 3,
@@ -390,7 +390,7 @@ export const STORMS = [
     blurb: 'Never travels alone. They split, they close, they cut you off.',
     habit: 'Satellite twisters sweep the ground around her. Fast.',
     pay: 180, run: 54,
-    temper: { evasion: 0.75, aggression: 0.6, opportunism: 0.8, predictability: 0.4, agility: 0.9, stamina: 13 }, // 2.40: slippery and greedy: the nearest thing standing
+    temper: { evasion: 0.75, aggression: 0.6, opportunism: 0.8, predictability: 0.4, agility: 0.9, stamina: 11.5 }, // 2.40: slippery and greedy: the nearest thing standing (stamina 13 until 2.44: it runs more than the others, and pays for it in wind)
     r0: 16, r1: 96, height: 320, suckR: 130, suck: 13, killR: 20, dorothyRange: 145,
     attackEvery: [2.9, 2.5, 2.1], attacks: [['debris', 'lightning', 'crosswind'], ['debris', 'big', 'lightning', 'crosswind'], ['field', 'big', 'lightning', 'debris']],
     volley: [2, 2, 3], satellites: [3, 4, 5], unlocks: null, anchors: 3,

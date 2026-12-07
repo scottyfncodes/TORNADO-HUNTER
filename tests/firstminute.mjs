@@ -44,8 +44,8 @@ async function opening(page, { id, skill, seed, coach }) {
       const dg = dodge(r); if (dg) return dg;
       // (2.41: in the pursuit it holds off 150 m once it is on it, beside the funnel rather than into it)
       // (2.43: run down, it keeps outside the ring, the storm's reach, circling, as the line says: there it can only throw)
-      const d = Math.hypot(r.x - s.x, r.z - s.z) || 1, hold = m.pursuit && d < 200, ring = m.runDown && m.phase === 'chase', R = ring ? m.reach + 40 : 150, ux = (r.x - s.x) / d, uz = (r.z - s.z) / d;
-      const lead = skill === 'sloppy' ? 0 : 1.2; // (2.44: the sloppy player aims at where it is, not where it is going)
+      const d = Math.hypot(r.x - s.x, r.z - s.z) || 1, hold = m.pursuit && d < (skill === 'sloppy' ? 280 : 200), ring = m.runDown && m.phase === 'chase', R = ring ? m.reach + 40 : skill === 'sloppy' ? 230 : 150, ux = (r.x - s.x) / d, uz = (r.z - s.z) / d;
+      const lead = skill === 'sloppy' ? 0 : 1.2; // (2.44: the sloppy player aims at where it is, not where it is going, and hangs back at 230 m: it does not dare get close)
       const px = ring ? s.x + (ux * Math.cos(0.5) - uz * Math.sin(0.5)) * R : hold ? s.x + ux * R : s.x + s.vx * lead, pz = ring ? s.z + (uz * Math.cos(0.5) + ux * Math.sin(0.5)) * R : hold ? s.z + uz * R : s.z + s.vz * lead;
       const tx = px - r.x, tz = pz - r.z, l = Math.hypot(tx, tz) || 1, hx = Math.sin(r.heading), hz = Math.cos(r.heading);
       return { steer: Math.max(-1, Math.min(1, (hx * tz / l - hz * tx / l) * 3)), throttle: 1 };
