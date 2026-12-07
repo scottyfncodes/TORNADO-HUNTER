@@ -170,3 +170,10 @@ test('the pursuit is pressure (2.42): it tires only while it is pressed, faster 
     assert.ok(low < 0.55 && m.wind > low + 0.3, `falling away for 20 s took it from ${low.toFixed(2)} to ${m.wind.toFixed(2)} wind`); }
   const m = new Mind({ def: storm('agnes'), rng: stream(1, 'juke') }); m.rest(0.6); m.blow(0.3); m.breathe(INSTINCT.hitBack); assert.ok(Math.abs(m.wind - (0.3 + INSTINCT.hitBack)) < 1e-9); m.breathe(5); assert.equal(m.wind, 0.6, 'a hit never gives it more wind than the band allows');
 });
+
+// 2.44: the storms' wind keeps its order: Pete the teacher is the shortest-winded, then the Sisters (they run more and pay for it),
+// Agnes, and Old Midnight the longest (13.5 since 2.44, 14 before it: its first chase ran past 35 s for a good driver)
+test('the stamina order holds: Pete < the Sisters < Agnes < Midnight', () => {
+  const st = (id) => temperOf(STORMS.find((s) => s.id === id)).stamina;
+  assert.ok(st('pete') < st('sisters') && st('sisters') < st('agnes') && st('agnes') < st('midnight'), ['pete', 'sisters', 'agnes', 'midnight'].map((id) => `${id} ${st(id)}`).join(', '));
+});
