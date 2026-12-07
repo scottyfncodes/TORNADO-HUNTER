@@ -42,17 +42,21 @@ async function opening(page, { id, skill, seed, coach }) {
       const dodge = (r) => { const z = m.hz.find((q) => q && q.state === 'fly' && m.willHit(q)); if (!z) return null; const hx = Math.sin(r.heading), hz = Math.cos(r.heading), side = hx * (z.h.tz - r.z) - hz * (z.h.tx - r.x); return { steer: side > 0 ? -1 : 1, throttle: 1 }; }; // 2.41: it dodges what is marked to land on it, as a player does
       const dg = dodge(r); if (dg) return dg;
       // (2.41: in the pursuit it holds off 150 m once it is on it, beside the funnel rather than into it)
-      const d = Math.hypot(r.x - s.x, r.z - s.z) || 1, hold = m.pursuit && d < 200, px = hold ? s.x + (r.x - s.x) / d * 150 : s.x + s.vx * 1.2, pz = hold ? s.z + (r.z - s.z) / d * 150 : s.z + s.vz * 1.2;
+      // (2.43: run down, it keeps outside the ring, the storm's reach, circling, as the line says: there it can only throw)
+      const d = Math.hypot(r.x - s.x, r.z - s.z) || 1, hold = m.pursuit && d < 200, ring = m.runDown && m.phase === 'chase', R = ring ? m.reach + 40 : 150, ux = (r.x - s.x) / d, uz = (r.z - s.z) / d;
+      const px = ring ? s.x + (ux * Math.cos(0.5) - uz * Math.sin(0.5)) * R : hold ? s.x + ux * R : s.x + s.vx * 1.2, pz = ring ? s.z + (uz * Math.cos(0.5) + ux * Math.sin(0.5)) * R : hold ? s.z + uz * R : s.z + s.vz * 1.2;
       const tx = px - r.x, tz = pz - r.z, l = Math.hypot(tx, tz) || 1, hx = Math.sin(r.heading), hz = Math.cos(r.heading);
       return { steer: Math.max(-1, Math.min(1, (hx * tz / l - hz * tx / l) * 3)), throttle: 1 };
     };
     try {
-      while (m.time < 60 && !m.result) {
+      while (m.time < 90 && !m.result) {
         const line = m.coachLine();
         if (m.view === 'drive' && /BOOST/.test(line) && m.rig.boostCharge >= 1) G.input.__press?.('boost');
         if (m.rig.boostT > 0) first('boost');
         if (m.inZone) first('zone');
-        if (m.view === 'gun') first('guns');
+        // 2.42: run down, the guns are FIRE at the wheel (the turret seat is optional): sharp holds it, sloppy lets go a third of the time
+        G.botWheel = m.runDown && m.phase === 'chase' && m.view === 'drive' && (skill === 'sharp' || Math.sin(m.time * 2.3) > -0.5);
+        if (m.view === 'gun' || m.stats.rounds > 0) first('guns');
         if (m.runDown) first('rundown');
         if (m.firing > 0 || m.gn.shotT > 0) first('fire');
         if (m.stats.snaps > 0) first('band');
@@ -60,7 +64,7 @@ async function opening(page, { id, skill, seed, coach }) {
         if (m.wind || m.windWait > 0) first('crosswind');
         await frame();
       }
-    } finally { G.input.axes = axes0; G.bot = false; G.botLag = 0; }
+    } finally { G.input.axes = axes0; G.bot = false; G.botLag = 0; G.botWheel = false; }
     // callouts that were replaced before they had been up long enough to read (0.6 s, or their own length if shorter)
     // a threat or a beat that was never readable: on screen less than 0.6 s (or its own length) in all. Chatter may be dropped.
     const stacked = calls.filter((c, i) => c.pri >= 2 && !(c.ref && c.ref.moot) && c.t < m.time - 2 && c.up < Math.min(0.6, c.dur) - 0.02).map((c) => `${c.text} @${c.t} up ${c.up.toFixed(2)} s`);

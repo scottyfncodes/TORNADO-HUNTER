@@ -453,7 +453,7 @@ body:not(.playing) #lens { display: none; }
   .tab { padding: 0 var(--s3); }
   #hud .hud-storm { top: calc(84px + var(--st)); width: calc(100% - 24px); } /* (116 until 2.22: the plates above it are slimmer) */
   #hud .hud-bark { top: calc(190px + var(--st)); max-width: 70vw; } /* (2.40: 20 px lower each, under the storm plate's path row) */
-  .coach { top: calc(162px + var(--st)); }
+  .coach { top: calc(162px + var(--st)); letter-spacing: 0.07em; } /* (2.43: a lesson's two clauses fit a 375-wide phone on one line) */
   .callout { top: 40%; }
   .gunning .callout { top: max(29%, calc(188px + var(--st))); } /* (2.40: under the coach line, which sits lower under the taller storm plate) */
 }

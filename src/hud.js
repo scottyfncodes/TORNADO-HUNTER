@@ -95,7 +95,7 @@ export class Hud {
       this.set('aready', (a.ready ? 1 : 0) + (a.ready && a.danger ? 2 : 0) + (a.hot ? 4 : 0), (v) => { const b = $('btn-action'); b.classList.toggle('ready', (v & 3) === 1); b.classList.toggle('danger', (v & 3) === 3); b.classList.toggle('hot', v >= 4); if ((v & 3) === 3) this.onReady && this.onReady(); });
       this.set('afill', Math.round(a.fill * 20), (v) => { $('action-fill').style.transform = `scaleY(${v / 20})`; });
       this.set('afiring', !!a.hold && m.firing > 0, (v) => $('btn-action').classList.toggle('firing', v)); // 2.42: held, it fires
-      this.set('turret', m.phase === 'chase' && m.runDown && !m.result && !m.home, (v) => $('btn-turret').classList.toggle('gone', !v));
+      this.set('turret', m.phase === 'chase' && m.runDown && !m.result && !m.home && (!m.lesson || m.lesson.allows('turret')), (v) => $('btn-turret').classList.toggle('gone', !v));
       this.set('boost', Math.round(r.boostCharge * 20), (v) => { $('boost-fill').style.transform = `scaleY(${1 - v / 20})`; $('btn-boost').classList.toggle('ready', v >= 20); });
     }
     this.set('cine', !!m.cine, (v) => this.el.classList.toggle('cine', v));

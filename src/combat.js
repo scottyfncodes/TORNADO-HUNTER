@@ -18,6 +18,7 @@ import * as THREE from '../vendor/three.module.min.js';
 import { FEEL, PALETTE, CREW, BUS, TETHER, GRADE, HUNT, INSTINCT, upgradeFx } from './config.js';
 import { Rig } from './rig.js';
 import { box, cyl, merge } from './geo.js';
+import { Lesson } from './lesson.js';
 import { Storm } from './tornado.js';
 import { Convoy } from './convoy.js';
 import { Gunner, TARGET } from './gunner.js';
@@ -54,7 +55,7 @@ const NONE = [];
 
 export class Mission {
   constructor(G, def, loadout, upgrades, opts = {}) {
-    this.G = G; this.def = def; this.coach = !!opts.coach; this.daily = opts.daily || null; this.seed = opts.seed ?? null; // daily: 'scored' or 'practice'
+    this.G = G; this.def = def; this.coach = !!opts.coach; this.lesson = this.coach ? new Lesson() : null; /* 2.43: the first storm teaches one thing at a time (src/lesson.js) */ this.dmgBy = { close: 0, far: 0 }; this.boostAsk = false; this.daily = opts.daily || null; this.seed = opts.seed ?? null; // daily: 'scored' or 'practice'
     // the decisions that make a fight this fight, each from its own stream: seeded (the Daily Storm) the same for everyone
     const S = (name) => (this.seed === null ? Math.random : stream(this.seed, name));
     // 2.40: the storm's mind draws from its own seeded stream in every fight (the Daily Storm's is the day's), so the unopposed run it is
@@ -142,6 +143,9 @@ export class Mission {
   get ringZ() { const d = this.def.twist && this.def.twist.drift; return this.storm.az + (d ? Math.sin(this.time * 0.4) * d : 0); }
   // 2.42: which of the hunt's five phases this is: CHASE, WEAKEN, RESTRAIN, DOROTHY, KILL SHOT
   get step() { const ph = this.phase; return ph === 'stagger' ? 'restrain' : ph === 'rip' || ph === 'dorothy' ? 'dorothy' : ph === 'kill' || ph === 'won' ? 'kill' : ph === 'lost' ? (this.runDown ? 'weaken' : 'chase') : this.runDown && ph === 'chase' ? 'weaken' : 'chase'; }
+  // 2.43: how far its arms reach (inside it, run down, it swipes and slams): the ring on the ground in WEAKEN
+  get reach() { return this.cr ? this.cr.armLen * 0.92 : this.zone; }
+  get inReach() { return this.dist < this.reach; }
   get shield() { return this.phase === 'stagger' || this.phase === 'rip' ? 0 : this.hp / this.stageMax; }
   get stability() { return this.shield; }
   get stormMph() { return Math.round(Math.hypot(this.storm.vx, this.storm.vz) * FEEL.mph); }
@@ -240,7 +244,7 @@ export class Mission {
   // every line holds: it is restrained, not tamed. Then the seat is Doc's
   restrained() {
     const G = this.G, fx = G.fx; this.rec.harpoon.push(this.stats.swatted ? 'y' : 'g'); this.phase = 'rip'; this.phaseT = 0; this.hookT = this.p.hook; this.line = { anchors: true }; this.restrainStart();
-    G.audio.twang(); G.audio.stagger(); fx.hitStop(FEEL.hitStopHarpoon); fx.shake(10); fx.slowMo(0.35); this.call('RESTRAINED', 'good', 1.4); G.hud.burst('hooked', 'RESTRAINED!', 'GET DOROTHY IN');
+    G.audio.twang(); G.audio.stagger(); fx.hitStop(FEEL.hitStopHarpoon); fx.shake(10); fx.slowMo(0.35); this.call('RESTRAINED', 'good', 1.4); G.hud.burst('hooked', 'RESTRAINED!', this.coach ? 'PHASE 4 OF 5 · DOROTHY' : 'GET DOROTHY IN', this.coach ? 1600 : undefined);
     if (this.cr) { this.cr.stop(); this.cr.act('struggle', { hold: true }); } this.leaveGun(); this.takeBus();
   }
   // each step of RESTRAIN: the posts ride with it, its guard comes up and down, the lines hold it and are reeled in
@@ -334,7 +338,7 @@ export class Mission {
     this.callQ = this.callQ.filter((c) => !/^DOROTHY IS DOWN/.test(c.text));
     this.cine = { kind: 'pod', pos: G.fx.swarmCenter, at: this.time }; this.call('DOROTHY IS FLYING', 'good', 1.6);
     G.fx.flashAt(_a.x, _a.y, _a.z, 12, PALETTE.signal, 0.3); G.fx.launchSwarm(_a, s, FEEL.dorothySeconds, () => {
-      this.cine = null; this.sawCine('dorothy'); this.skipped = false; if (this.phase !== 'dorothy') return; this.note("CORE CRITICAL: SPARKS' ROCKET");
+      this.cine = null; this.sawCine('dorothy'); this.skipped = false; if (this.phase !== 'dorothy') return; this.note("CORE CRITICAL: SPARKS' ROCKET"); if (this.coach) G.hud.burst('rundown', 'CORE CRITICAL!', 'PHASE 5 OF 5 · KILL SHOT', 1600);
       this.phase = 'kill'; this.phaseT = 0; this.killT = this.p.kill; this.reload = 0; s.thinTarget = Math.max(0.28, s.thinTarget * this.p.dorothyThin); this.enterGun('kill');
       G.audio.ping(); G.audio.dorothy(); G.audio.stagger(); G.fx.flash(0.6, PALETTE.signal); G.fx.shake(9); G.fx.hitStop(0.06); G.sky.strike(1); this.earn(10); this.call('CORE CRITICAL', 'good', 1.0);
       for (let i = 0; i < 4; i++) { s.spineAt(0.1 + i * 0.09, _a); G.fx.blowout(s.x + _a.x, s.groundY + (0.1 + i * 0.09) * s.height, s.z + _a.z, 16, PALETTE.accent, 0.4); }
@@ -400,7 +404,7 @@ export class Mission {
       if (s.bandsLeft > 1) { this.clearCalls(); this.call('TORN OPEN', 'good', 0.75, 4); G.hud.burst('torn', 'TORN OPEN!', `${s.bandsLeft - 1} TO GO`); this.ripBand(); return; }   // a phase lost: it tears, roars, surges and runs, and comes back angrier
       this.phase = 'stagger'; this.phaseT = 0; this.closeT = 0; this.tries = { harpoon: 99, drums: FEEL.dorothyDrums, rockets: FEEL.killRockets }; this.endGrab(); this.attackT = 2.5; this.wind = null; this.abortSeq(); this.leaveGun(); this.startRestrain(); this.note('WEAKENED: DRIVE INTO EACH POST AND HARPOON IT');
       if (this.cr) { this.cr.stop(); this.cr.express('surprised', 0.8); this.cr.mood = 'exhausted'; this.cr.fray = Math.max(this.cr.fray, 0.5); }
-      G.audio.stagger(); G.audio.roar(0.8); G.audio.boom(0.9); G.fx.hitStop(0.08); G.fx.shake(11); G.fx.flash(0.6); G.sky.strike(0.8); this.clearCalls(); this.call('WEAKENED', 'good', 1.0, 4); G.hud.burst('weak', 'WEAKENED!', 'ANCHOR IT'); this.clearHazards(true);
+      G.audio.stagger(); G.audio.roar(0.8); G.audio.boom(0.9); G.fx.hitStop(0.08); G.fx.shake(11); G.fx.flash(0.6); G.sky.strike(0.8); this.clearCalls(); this.call('WEAKENED', 'good', 1.0, 4); G.hud.burst('weak', 'WEAKENED!', this.coach ? 'PHASE 3 OF 5 · RESTRAIN IT' : 'ANCHOR IT', this.coach ? 1600 : undefined); this.clearHazards(true);
     }
   }
   // ---- 2.29: the storm grabs back. Halfway through a band (twice for Agnes) it reaches for the truck and drags it toward the
@@ -426,7 +430,7 @@ export class Mission {
   }
   endGrab() { const g = this.grab; this.grab = null; if (g && g.act && this.cr && this.cr.action === g.act) this.cr.release(); }
   hurt(n, key = 'hurt') {
-    if (!this.rig.damage(n)) return false; this.stats.hits++; this.mercyT = TETHER.mercy;
+    if (!this.rig.damage(n)) return false; this.stats.hits++; this.mercyT = TETHER.mercy; this.dmgBy[this.dist < this.reach + 10 ? 'close' : 'far'] += n; // 2.43: the wreck's advice reads it
     if (this.view === 'gun' && this.phase === 'chase') this.attackT = Math.max(this.attackT, FEEL.gunnerMercy); // hit on the gun, where you cannot dodge: it does not throw again at once
     if (this.pursuit) this.ai.breathe(INSTINCT.hitBack); // 2.42: it landed one: it gets some wind back
     if (this.view === 'drive' && this.phase === 'chase') this.attackT = Math.max(this.attackT, FEEL.wheelMercy); // and gives you a moment to get going again
@@ -482,6 +486,7 @@ export class Mission {
     // so the day's storm makes the same draws for everyone.
     const gun = this.view === 'gun', ws = this.ra() < 0.5 ? 1 : -1, wb = this.ra(), aimed = !gun || !this.lastAimed, beside = (rad, side = ws) => side * rad * (1.6 + 0.5 * wb);
     let kind = this.attacks === 0 ? 'ranging' : pick(list);
+    if (this.lesson && (kind === 'crosswind' || kind === 'lightning') && !this.lesson.allows(kind)) kind = list.find((k) => THROWS.includes(k)) || 'debris'; // 2.43: not while the first pursuit is still being taught
     if (kind !== 'ranging' && !THROWS.includes(kind) && !THROWS.includes(this.lastAttack) && this.lastAttack) kind = pick(list.filter((k) => THROWS.includes(k)));
     // 2.42: in reach of its arms, run down and fighting, it swipes or slams as often as it throws (you at the wheel: on the turret
     // you cannot dodge, so it keeps to throwing there)
@@ -629,7 +634,7 @@ export class Mission {
     const n = this.gn.resupply(); this.call(n ? `GET CLEAR  ·  +${n} ROCKETS` : 'GET CLEAR', 'bad', 1.6, 3, true); G.audio.warn(); r.immune = Math.max(r.immune, 0.4);
   }
   end(won, reason) {
-    if (this.result) return; const s = this.storm, fx = this.G.fx;
+    if (this.result) return; const s = this.storm, fx = this.G.fx, lostIn = this.step, lostOn = this.view;
     this.leaveBus(); this.leaveGun(); this.phase = won ? 'won' : 'lost'; this.phaseT = 0; this.cine = null; this.clearHazards(true); fx.hideCable(0); fx.hideRing(); this.line = null; this.tether = null; s.tug = null; this.surge = null; this.wind = null;
     if (this.owed > 1e-6) { this.data += this.owed * this.p.dataMul; this.owed = 0; } // shards still flying are paid now, so the HUD, the results and the save agree
     const lines = [['Storm data', Math.round(this.data)]];
@@ -644,7 +649,7 @@ export class Mission {
       for (let i = 0; i < 4; i++) fx.anim(0.25 + i * 0.3, () => {}, () => { fx.explode(s.x + rand(-20, 20), s.groundY + 20 + i * 28, s.z + rand(-20, 20), 22); this.G.audio.boom(0.8); fx.shake(8); });
       fx.shardBurst(s.x, s.groundY + 14, s.z, 20, this.rig, (i) => this.G.audio.pickup(i));
     } else { if (this.cr) { this.cr.stop(); this.cr.act('taunt'); } this.G.audio.fail(); this.rig.dead = true; this.G.hud.burst('wreck', 'WRECKED!', reason === 'wrecked' ? 'THE HULL IS GONE' : '', 1700); /* it holds until the results come up */ fx.shake(14); fx.flash(0.6, PALETTE.accent); const d = this.dist || 1; this.rig.fling((this.rig.x - s.x) / d, (this.rig.z - s.z) / d, 24, 13); fx.explode(this.rig.x, this.rig.y + 2, this.rig.z, 14); this.G.audio.boom(0.9); }
-    this.result = { won, reason, storm: this.def, data: Math.round(this.data), lines, time: this.time, stats: this.stats, rematch: this.rematch, hull: Math.max(0, this.rig.hull), hullMax: this.rig.hullMax, rows: this.rows(), daily: this.daily, hunt: this.measure(won) };
+    this.result = { won, reason, storm: this.def, data: Math.round(this.data), lines, time: this.time, stats: this.stats, rematch: this.rematch, hull: Math.max(0, this.rig.hull), hullMax: this.rig.hullMax, rows: this.rows(), daily: this.daily, hunt: this.measure(won), lostIn, lostOn, dmgBy: { ...this.dmgBy } };
   }
 
   // ---- 2.42: it tries to break away (once, halfway through the first band): it panics, finds a little wind, and runs ----
@@ -701,8 +706,8 @@ export class Mission {
     if (!this.tiredSaid && a.wind < INSTINCT.tiring && this.phase === 'chase') { this.tiredSaid = true; this.call('IT IS TIRING: STAY ON IT', 'good', 1.2, 2); }
     if (a.wind <= INSTINCT.winded && this.phase === 'chase') {
       this.runDown = true; this.runDownAt = this.time; this.rec.chase[this.stage] = +(this.time - (this.bandAt || 0)).toFixed(1); this.earn(6);
-      G.hud.burst('rundown', 'RUN DOWN!', 'IT TURNS TO FIGHT'); G.audio.ping && G.audio.ping(); G.audio.roar(0.6); G.fx.shake(4); this.clearCalls(); this.call('RUN DOWN: HOLD FIRE', 'good', 1.2, 4);
-      this.note('RUN DOWN: HOLD FIRE AND KEEP DRIVING', () => (this.G.input.usingTouch ? 'HIT IT WHEN IT IS OPEN · TURRET TO AIM IT YOURSELF' : 'HIT IT WHEN IT IS OPEN · F FOR THE TURRET'));
+      G.hud.burst('rundown', 'RUN DOWN!', this.coach && !this.escaped ? 'PHASE 2 OF 5 · WEAKEN IT' : 'IT TURNS TO FIGHT', this.coach && !this.escaped ? 1600 : undefined); G.audio.ping && G.audio.ping(); G.audio.roar(0.6); G.fx.shake(4); this.clearCalls(); this.call('RUN DOWN: HOLD FIRE', 'good', 1.2, 4);
+      this.note('RUN DOWN: HOLD FIRE AND KEEP DRIVING', this.lesson && !this.lesson.finished ? null : () => (this.G.input.usingTouch ? 'HIT IT WHEN IT IS OPEN · TURRET TO AIM IT YOURSELF' : 'HIT IT WHEN IT IS OPEN · F FOR THE TURRET'));
       if (this.cr) { this.cr.stop(); this.cr.act('roar', { speed: 1.2, on: { impact: () => this.cr.release() } }); } this.attackT = Math.max(this.attackT, 1.6); // it turns round and roars at you
     }
   }
@@ -725,7 +730,7 @@ export class Mission {
     const G = this.G, s = this.storm;
     if (e.kind === 'turn') {
       if (this.phase === 'chase') this.chase.decided(e.ang, e.lead);
-      const turn = Math.atan2(Math.sin(e.ang - this.ai.h), Math.cos(e.ang - this.ai.h)); if (this.dist < 420 && Math.abs(turn) > 0.5 && this.view === 'drive' && this.coach && !this.taughtDrift) { this.taughtDrift = true; this.call('BRAKE + STEER = DRIFT', 'good', 2.2); }
+      const turn = Math.atan2(Math.sin(e.ang - this.ai.h), Math.cos(e.ang - this.ai.h)); if (this.dist < 420 && Math.abs(turn) > 0.5 && this.view === 'drive' && this.coach && !this.taughtDrift && (!this.lesson || this.lesson.allows('crosswind'))) { this.taughtDrift = true; this.call('BRAKE + STEER = DRIFT', 'good', 2.2); }
       return;
     }
     if (this.result || (this.phase !== 'chase' && this.phase !== 'surge')) return;
@@ -780,7 +785,9 @@ export class Mission {
     // 2.41: running from you, fresh, it can outrun your rig across a field but never on a road (INSTINCT.sprintCap): keep to the
     // roads, boost, cut it off. Run down, it never outruns your rig across open country until you are on top of it (2.40: 0.86 of
     // it: a storm running from the guns stays inside the autodrive's reach, which holds 0.92 of the rig's top speed)
-    if (pursuit) sp = Math.min(sp, FEEL.rigTopSpeedRoad * this.rig.def.speed * INSTINCT.sprintCap);
+    // 2.43: the first storm (coached) never outruns you across a field: roads are not taught yet, and a new player steering
+    // straight at it lost it for a minute and a half (measured). From the second storm the fields are its again.
+    if (pursuit) sp = Math.min(sp, (this.lesson ? FEEL.rigTopSpeedField * 0.94 : FEEL.rigTopSpeedRoad * INSTINCT.sprintCap) * this.rig.def.speed);
     else if (this.runDown && this.phase === 'chase') sp *= FEEL.fightSpeed; // 2.42: run down, it turns to fight you
     else if (d > 170) sp = Math.min(sp, FEEL.rigTopSpeedField * this.rig.def.speed * 0.86);
     // weakened, it staggers: whatever it feels, it cannot run (2.40); hooked, it is pinned on the line
@@ -817,6 +824,7 @@ export class Mission {
     if (!over && (this.view === 'gun' || this.phase === 'dorothy' || (this.cine && this.cine.kind === 'rocket'))) axes = this.gn.autodrive(dt);
 
     // ---- the storm moves ----
+    if (this.lesson && !over) { this.lesson.update(dt, this.lessonView(axes, input)); if (!this.introSaid && this.time > 0.5) { this.introSaid = true; G.hud.burst('rundown', 'CHASE IT DOWN!', 'PHASE 1 OF 5 · CHASE', 1600); } }
     this.drive(dt, t, over); this.creatureTick(dt); if (!over) this.wheelGun(dt, input);
     // what its foot tears up is counted (2.40, src/hunt.js): the same test as the world's, so what you see go is what is counted
     if (s.alive && s.eats && !this.result && this.ledger.sweep(s.x, s.z, s.eatRadius, this.got).length) this.fed(this.got);
@@ -935,7 +943,7 @@ export class Mission {
     if (this.phase === 'chase' && s.alive) s.thinTarget = 0.42 + 0.58 * (s.bandsLeft - 0.45 * (1 - frac)) / s.bands.length;
     if (this.anchors.length && b && !over) this.drawLines(t); else if (this.anchors.length && over) { for (let i = 1; i < 5; i++) fx.hideCable(i); } // 2.42: a line from every stake
     // the danger zone: amber while you are outside it, green once the guns can reach
-    if (!this.surge) { if (!over && this.phase === 'rip' && this.home && !this.dropped) fx.setRing(this.ringX, this.ringZ, this.dropR, 1, 0.6 + 0.3 * Math.sin(t * 7), PALETTE.signal, 4); else if (!over && this.phase === 'chase' && dist < this.zone * 2.6) fx.setRing(s.x, s.z, this.zone, 1, this.inZone ? 0.28 : 0.45 + 0.2 * Math.sin(t * 5), this.inZone ? PALETTE.signal : PALETTE.primary, this.inZone ? 3 : 5); else fx.hideRing(); }
+    if (!this.surge) { if (!over && this.phase === 'rip' && this.home && !this.dropped) fx.setRing(this.ringX, this.ringZ, this.dropR, 1, 0.6 + 0.3 * Math.sin(t * 7), PALETTE.signal, 4); else if (!over && this.phase === 'chase' && this.runDown && this.view === 'drive' && dist < this.zone * 2.6) { const inR = dist < this.reach; fx.setRing(s.x, s.z, this.reach, 1, inR ? 0.55 + 0.3 * Math.sin(t * 9) : 0.3, inR ? PALETTE.accent : PALETTE.primary, inR ? 6 : 4); } /* 2.43: run down, at the wheel, the ring is its reach: magenta and pulsing while you are inside it */ else if (!over && this.phase === 'chase' && dist < this.zone * 2.6) fx.setRing(s.x, s.z, this.zone, 1, this.inZone ? 0.28 : 0.45 + 0.2 * Math.sin(t * 5), this.inZone ? PALETTE.signal : PALETTE.primary, this.inZone ? 3 : 5); else fx.hideRing(); }
     this.convoy.update(dt, t, this.home || r, s);
     w.update(dt, s);
     for (const e of w.events) { if (e.kind === 'rip') { fx.puff(e.x, e.y + 3, e.z, e.big ? 22 : 9, '#b89a58', 1.2); if (e.cow && dist < 420 && this.time - (this.mooT || -9) > 2.2) { this.mooT = this.time; G.audio.moo(); } if (e.big && dist < 500) { G.audio.smash(); fx.shake(3); } } else if (e.kind === 'land' && Math.hypot(e.x - r.x, e.z - r.z) < 120) fx.puff(e.x, e.y + 1, e.z, 7); }
@@ -970,9 +978,21 @@ export class Mission {
   // storm toward the town, and nearer the storm than the town is
   threatened() {
     const f = this.ai.focus, s = this.storm, r = this.rig; if (!f || f.kind !== 'town' || (this.phase !== 'chase' && this.phase !== 'surge')) return '';
+    if (this.lesson && !this.lesson.allows('herd')) return ''; // 2.43: herding is taught after the fight is
     const td = Math.hypot(f.x - s.x, f.z - s.z); if (td > 700) return '';
     const a = Math.atan2(f.z - s.z, f.x - s.x) - Math.atan2(r.z - s.z, r.x - s.x), off = Math.abs(Math.atan2(Math.sin(a), Math.cos(a)));
     return off < 0.6 && this.dist < td + 40 ? '' : f.name.toUpperCase();
+  }
+  // 2.43: what the first storm's lesson reads (src/lesson.js): the moment, as the player sees it
+  lessonView(axes, input) {
+    const r = this.rig, s = this.storm, wheel = this.view === 'drive' && !this.home, inRange = this.dist <= this.zone * FEEL.wheelGunRange;
+    const v = this._lv || (this._lv = {}); v.time = this.time; v.step = this.step; v.dist = this.dist; v.zone = this.zone; v.inReach = this.runDown && this.inReach; v.inRange = inRange; v.openT = this.openT; v.wheel = wheel;
+    v.escaped = !!this.escaped; v.runDown = this.runDown; v.anchors = this.anchors; v.anchorsLeft = this.posts ? this.posts.length - (this.anchors ? this.anchors.length : 0) : 0; v.dropped = !!this.dropped; v.cine = !!this.cine;
+    v.forecastOn = !!(this.chase && this.chase.forecast.on); v.boostReady = r.boostCharge >= 1;
+    v.markedNear = this.hz.some((z) => { if (!z || z.state !== 'fly') return false; const left = Math.max(0, z.h.dur - z.h.t); return Math.hypot(z.h.tx - r.x - r.vx * left, z.h.tz - r.z - r.vz * left) < z.rad * 2.4 + 8; }); // a circle where you are going
+    const f = this.ai.focus; v.townNext = f && f.kind === 'town' && this.pursuit && Math.hypot(f.x - s.x, f.z - s.z) < 700 ? f.name.toUpperCase() : '';
+    if (axes) { v.steering = wheel && Math.abs(axes.steer) > 0.3; v.driving = wheel && axes.throttle > 0.5; v.holding = !!(input && input.holding && input.holding('action')) || !!this.G.botWheel; }
+    return v;
   }
   // the one line of coaching for this moment
   coachLine() {
@@ -986,6 +1006,7 @@ export class Mission {
     if (!this.result && ca && ca.name === 'swipe' && ca.beat < 2 && this.view === 'drive') return 'SWIPE: BRAKE OR GET OUT OF ITS REACH';
     if (!this.result && ca && ca.name === 'slam' && ca.beat < 2 && this.view === 'drive') return 'SLAM: GET OUT OF THE CIRCLE';
     if (!this.result && this.grab && this.view === 'drive') return 'IT HAS YOU: HOLD FIRE ON IT TO BREAK FREE';
+    if (this.lesson && !this.result && this.view === 'drive') { const l = this.lesson.line(this.lessonView(), this.G.input.usingTouch); if (l) { this.lesson.shownAt = this.time; return l; } } // 2.43: the first storm's lesson
     if (ph === 'chase') {
       if (this.view === 'gun') {
         if (this.grab) return 'IT HAS YOU: SHOOT THE HEART TO BREAK FREE';
@@ -996,9 +1017,10 @@ export class Mission {
         return 'SHOOT ITS GLOWING HEART';
       }
       if (!this.runDown) { // 2.41, 2.42: the pursuit
-        if (this.chase.forecast.on && d > this.zone) return 'DRIVE FOR THE BEAM: CUT IT OFF';
+        if (this.chase.forecast.on && d > this.zone && (!this.lesson || this.lesson.allows('beam'))) return 'DRIVE FOR THE BEAM: CUT IT OFF';
         if (this.far > 2.5) return 'CATCH IT: ROADS ARE FASTER';
-        if (d > 250 && this.rig.boostCharge >= 1) return 'BOOST TO CLOSE IN';
+        this.boostAsk = this.rig.boostCharge >= 1 && d > (this.boostAsk ? 230 : 250); // (2.43: held until it is 20 m nearer, so the line does not flicker on the edge)
+        if (this.boostAsk) return 'BOOST TO CLOSE IN';
         const town = this.threatened(); if (town) return `${town} IS NEXT: GET BETWEEN THEM`;
         if (d > INSTINCT.pressure[1] * 0.85) return 'CLOSE IN: IT ONLY TIRES WHILE YOU ARE ON IT';
         if (this.seq && this.seq.held) return 'IT HAS SOMETHING: WATCH FOR THE THROW';
@@ -1007,7 +1029,9 @@ export class Mission {
       const town = this.threatened(); if (town) return `${town} IS NEXT: GET BETWEEN THEM`;
       if (d > this.zone * FEEL.wheelGunRange) return `GET IN RANGE: ${Math.round((d - this.zone * FEEL.wheelGunRange) / 5) * 5} M`;
       if (this.openT > 0) return 'IT IS OPEN: FIRE!';
-      return this.G.input.usingTouch ? 'HOLD FIRE AND DRIVE · HIT IT WHEN IT ATTACKS' : 'HOLD SPACE TO FIRE · HIT IT WHEN IT ATTACKS';
+      // 2.43: the ring is its reach. Outside it can only throw; inside it swipes and slams, and is open longer after
+      if (this.inReach) return 'INSIDE ITS REACH · DODGE, FIRE WHEN IT OPENS';
+      return this.G.input.usingTouch ? 'HOLD FIRE · OUTSIDE THE RING IT CAN ONLY THROW' : 'HOLD SPACE TO FIRE · OUTSIDE THE RING IT CAN ONLY THROW';
     }
     if (ph === 'stagger') { // 2.42: RESTRAIN
       const post = this.atPost(), n = this.anchors.length, N = this.posts.length, np = this.nearestPost();

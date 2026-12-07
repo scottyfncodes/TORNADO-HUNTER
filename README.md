@@ -20,6 +20,8 @@ An arcade chase-combat game in two seats (third person at the wheel, first perso
 
 **It can get away.** Miss every harpoon, drum or rocket (or let a window run out) and the storm **tears free**: back to the chase with some of its strength back, to run it down again.
 
+**The first storm teaches (2.43).** Skinny Pete, your first fight, teaches the hunt one thing at a time on the line under the storm: drive, close in, stay on it; hold FIRE, stay outside the ring (run down, the ring on the ground is how far its arms reach: magenta while you are inside it), fire when it is open; then the turret, the posts and DOROTHY's needle. Crosswinds, lightning, the beam and herding wait until what comes before them has been learnt.
+
 Whenever the game changes your seat for you, the line under the storm says why, and how to take the wheel back. The DOROTHY ride and the kill-shot camera play in full the first time; after that a tap skips them.
 
 In about a third of chases a grain elevator stands beside the road ahead. The storm passes it, it creaks, and as you arrive it comes down across the road in three pieces, the ground under each marked in magenta: keep to the lane it does not reach, or take the field. In about a fifth it is a run of six power poles instead, going down like dominoes ahead of you: the same lane, held for three seconds. Never both in one fight.
@@ -55,7 +57,7 @@ Then open `http://localhost:8000`. Any static host works.
 Tests (Node 22, no dependencies; the browser test uses Playwright with Chromium):
 
 ```
-node --test tests/*.test.mjs   # the living tornado (herding works and tailing does not, it senses only what it can, it moves like weather, the forecast is honest, temperament matters), the damage ledger and the unopposed baseline, the tether, the handling, the model files, the ?perf arithmetic, ?bench's frame pacing and the translucent-layer counts, the quality governor, the ground's detail patterns, the tree models, the windbreaks' layout and the way round them, saves (a real v1 save), grades, the Daily Storm and the score
+node --test tests/*.test.mjs   # the first storm's lessons (in order, read, gated), the living tornado (herding works and tailing does not, it senses only what it can, it moves like weather, the forecast is honest, temperament matters), the damage ledger and the unopposed baseline, the tether, the handling, the model files, the ?perf arithmetic, ?bench's frame pacing and the translucent-layer counts, the quality governor, the ground's detail patterns, the tree models, the windbreaks' layout and the way round them, saves (a real v1 save), grades, the Daily Storm and the score
 node tests/e2e.mjs             # the finale on every storm; seat reasons; skipping cinematics; turret fairness; the Daily Storm; a v1 save loaded cold
 node tests/firstminute.mjs     # the first 60 s of every storm, every beat timed, every callout checked (AUDIT=1 for the timeline)
 node tests/layout.mjs          # 44 px targets, 12 px text, no overlaps at 667x375, 844x390, 390x844, and the ?perf readout clear of the HUD there and at 375x667 (SHOTS=dir to save them)
@@ -79,6 +81,7 @@ node tests/fullfight.mjs       # whole fights by the test aimer at three skills:
 | `src/creature.js` | 2.42: the tornado as a creature: its face and expressions, arms and hands, the run, and its actions (grab, throw, swipe, slam, guard, roar, collapse) |
 | `src/instinct.js` | 2.40: the living tornado's brain: what it senses, wants, chooses and feels; its temperament dials are `TEMPER` in `config.js` |
 | `src/hunt.js` | 2.40: what the storm costs: the structures counted, the ledger, the unopposed run (potential damage) and the measure of a hunt |
+| `src/lesson.js` | 2.43: the first storm's lessons: one thing at a time on the coach line, and what each holds back until it is learnt |
 | `src/grade.js` | The grade for a fight, and the one line on what would have raised it |
 | `src/daily.js` | The Daily Storm: the day in Denver, its seed and streams, the streak, the share text |
 | `src/save.js` | The save (`tornado-hunter/v1`), and `migrate()` for every older one |
