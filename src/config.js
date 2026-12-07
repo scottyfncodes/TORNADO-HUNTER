@@ -405,7 +405,7 @@ export const STORMS = [
     blurb: 'Comes after dark, wrapped in rain. You see it when the lightning does.',
     habit: 'Lightning every few seconds. What it throws comes out of the dark: trust the rings.',
     pay: 200, run: 48, lead: 400,
-    temper: { aggression: 0.7, persistence: 0.65, risk: 0.55, predictability: 0.45, agility: 0.7, stamina: 15 }, // 2.40: bold, and hard to read in the dark
+    temper: { aggression: 0.7, persistence: 0.65, risk: 0.55, predictability: 0.45, agility: 0.7, stamina: 14 }, // 2.40: bold, and hard to read in the dark (stamina 15 until 2.44)
     r0: 22, r1: 118, height: 335, suckR: 160, suck: 15, killR: 27, dorothyRange: 160,
     attackEvery: [2.6, 2.2, 1.85], attacks: [['debris', 'lightning', 'big', 'debris'], ['lightning', 'debris', 'big', 'lightning', 'crosswind'], ['lightning', 'field', 'big', 'debris', 'lightning']],
     volley: [2, 3, 3], unlocks: null, anchors: 3,
