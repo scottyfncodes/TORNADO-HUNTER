@@ -38,6 +38,7 @@ async function loadGLB(url) {
 
 // ---- object kit: one chunky silhouette each -------------------------------------------------
 const C = { red: '#a3352b', roof: '#33393b', cream: '#e9dfc4', white: '#f1eee2', tin: '#aab3b4', wood: '#7a5a3a', dark: '#2a2f30', wheat: '#d9b45a', leaf: '#5f8f3c', leaf2: '#7aa846', pine: '#417548', trunk: '#5a4330', brick: '#9a5a44', teal: '#3f7f86', mustard: '#c99a2e', hide: '#f1eee2' };
+const ROOM = 4; // 2.44: m between building footprints, at the least: more than a truck is wide, so no pocket between them holds one
 const KIT = {
   barn: { r: 9, solid: 1, g: () => merge([box(12, 6, 16, C.red, 0, 3, 0), prism(13.5, 5, 17, C.roof, 0, 6, 0), box(4, 4.4, 0.4, C.white, 0, 2.2, 8.1), box(1.6, 1.6, 0.4, C.white, 0, 7.6, 8.4)]) },
   silo: { r: 3.6, solid: 1, g: () => merge([cyl(3, 3, 14, C.tin, 0, 7, 0, 10), dome(3.1, C.white, 0, 14, 0)]) },
@@ -200,10 +201,23 @@ export class World {
     const R = rng(20261111), P = []; this.placements = P; this.farms = [];
     const put = (type, x, z, rot = 0, scale = 1) => { if (Math.abs(x) < HALF - 20 && Math.abs(z) < HALF - 20) P.push({ type, x, z, rot, scale }); };
     const towns = Object.values(TOWNS), nearTown = (x, z, d) => towns.some((t) => Math.hypot(x - t.x, z - t.z) < d);
+    // 2.44: room between buildings. Two buildings with less than a truck's width and a margin between their footprints make a
+    // pocket a truck can drive into and not out of (a house overlapping the grain elevator held a truck for two minutes). The
+    // footprints are the colliders, and the elevator's model also has its annex (a box off one side that the collider does not
+    // cover), so nothing is put on that either
+    const clearOf = (type, x, z, rot) => { const r = KIT[type].r, at = [[x, z, r]]; if (type === 'elevator') at.push([x + Math.cos(rot) * 10, z - Math.sin(rot) * 10, 8]); return at; };
+    const room = (type, x, z, rot = 0) => { let m = Infinity; for (const q of P) if (KIT[q.type].solid) for (const [ax, az, ar] of clearOf(q.type, q.x, q.z, q.rot)) for (const [bx, bz, br] of clearOf(type, x, z, rot)) m = Math.min(m, Math.hypot(ax - bx, az - bz) - ar * q.scale - br); return m; };
     for (const t of towns) {
       for (let i = -4; i <= 4; i++) { if (i === 0) continue; put('shop', t.x + i * 24, t.z + 19, 0); put(i % 2 ? 'shop' : 'house', t.x + i * 24, t.z - 19, Math.PI); }
       put('tower', t.x + 78, t.z + 58); put('elevator', t.x - 92, t.z - 56); put('church', t.x + 46, t.z - 62, Math.PI);
-      for (let i = 0; i < 12; i++) { const a = R() * 6.283, d = 70 + R() * 55, x = t.x + Math.cos(a) * d * 1.3, z = t.z + Math.sin(a) * d; if (gridDist(x) > 12 && gridDist(z) > 12 && hwDist(x, z) > 16) put('house', x, z, Math.floor(R() * 4) * 1.5708); }
+      for (let i = 0; i < 12; i++) {
+        const a = R() * 6.283, d = 70 + R() * 55, ok = (x, z) => gridDist(x) > 12 && gridDist(z) > 12 && hwDist(x, z) > 16;
+        if (!ok(t.x + Math.cos(a) * d * 1.3, t.z + Math.sin(a) * d)) continue; const rot = Math.floor(R() * 4) * 1.5708; // (the same draws as before 2.44: the rest of the world is where it was)
+        // 2.44: one that would stand within ROOM of a building already there moves along its own line out from the middle of the
+        // town, the least it has to (out first, then in), to where it has the room and the roads their clearance
+        let dd = d; for (let k = 1; room('house', t.x + Math.cos(a) * dd * 1.3, t.z + Math.sin(a) * dd) < ROOM && k <= 60; k++) { const c = d + (k % 2 ? 1 : -1) * Math.ceil(k / 2); if (ok(t.x + Math.cos(a) * c * 1.3, t.z + Math.sin(a) * c)) dd = c; }
+        const x = t.x + Math.cos(a) * dd * 1.3, z = t.z + Math.sin(a) * dd; if (room('house', x, z) >= ROOM) put('house', x, z, rot);
+      }
       for (let i = 0; i < 6; i++) put('car', t.x - 90 + i * 34 + R() * 6, t.z + (i % 2 ? 9.5 : -9.5), Math.PI / 2 + (R() - 0.5) * 0.2);
       put('sign', t.x - 135, t.z + 10, Math.PI / 2); put('sign', t.x + 135, t.z - 10, -Math.PI / 2);
     }
@@ -213,7 +227,8 @@ export class World {
       const x = cx + (R() < 0.5 ? -1 : 1) * (70 + R() * 90), z = cz + (R() < 0.5 ? -1 : 1) * (60 + R() * 90);
       if (nearTown(x, z, 330) || hwDist(x, z) < 60 || this.farms.some((f) => Math.hypot(f.x - x, f.z - z) < 260)) continue;
       const rot = Math.floor(R() * 4) * 1.5708; this.farms.push({ x, z });
-      put('barn', x, z, rot); put('silo', x + 15, z + 6); if (R() < 0.6) put('silo', x + 15, z - 3, 0, 0.8);
+      // (2.44: the silos half a metre to two metres further out: the two stood 2.5 m apart and 3.4 m from the barn, a pocket a truck went into and not out of)
+      put('barn', x, z, rot); put('silo', x + 15.5, z + 6.5); if (R() < 0.6) put('silo', x + 16, z - 5.5, 0, 0.8);
       put('house', x - 22, z + 16, rot + 1.5708); put('windmill', x - 8, z - 24, R() * 6.28);
       for (let i = 0; i < 6; i++) put('bale', x + 24 + (i % 3) * 3.2, z - 18 - Math.floor(i / 3) * 3.4, R() * 0.4);
       for (let i = 0; i < 11; i++) { const a = R() * 6.283, d = 42 + R() * 60; put('cow', x + Math.cos(a) * d, z + Math.sin(a) * d, R() * 6.28); }
