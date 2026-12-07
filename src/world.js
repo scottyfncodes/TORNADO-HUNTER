@@ -480,7 +480,12 @@ export class World {
       } else {
         const d = Math.sqrt(d2) || 0.01, nx = dx / d, nz = dz / d, into = -(rig.vx * nx + rig.vz * nz);
         rig.x = p.x + nx * rr; rig.z = p.z + nz * rr;
-        if (into > 0) { rig.vx += nx * into * 1.25; rig.vz += nz * into * 1.25; rig.speed *= 0.55; if (into > 12) out.push({ kind: 'crash', dmg: into > 30 ? 8 : 4, x: p.x, y: p.y, z: p.z, type: p.type }); }
+        if (into > 0) {
+          rig.vx += nx * into * 1.25; rig.vz += nz * into * 1.25; rig.speed *= 0.55;
+          // 2.44: pressed into it, you slide round it the way your nose points, instead of standing against it with the throttle
+          // down and the wheel too slow to turn (a scripted driver stood against a barn for 70 s while the storm got all its wind back)
+          const tx = -nz, tz = nx, side = Math.sin(rig.heading) * tx + Math.cos(rig.heading) * tz, k = side >= 0 ? 1 : -1;
+          rig.vx += tx * k * Math.min(into, 8) * 0.9; rig.vz += tz * k * Math.min(into, 8) * 0.9; if (into > 12) out.push({ kind: 'crash', dmg: into > 30 ? 8 : 4, x: p.x, y: p.y, z: p.z, type: p.type }); }
       }
     });
     return out;

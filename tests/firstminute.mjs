@@ -27,6 +27,7 @@ async function opening(page, { id, skill, seed, coach }) {
     const G = window.__G, def = STORMS.find((s) => s.id === id);
     G.bot = true; G.botLag = skill === 'sloppy' ? 0.55 : 0; G.startMission(def, { coach }); G.fast = 4;
     const m = G.mission, frame = () => new Promise((r) => requestAnimationFrame(() => r()));
+    const touching = (r) => { const t = []; G.world.near(r.x, r.z, 14, (p) => { if (p.state === 0 && Math.hypot(r.x - p.x, r.z - p.z) < p.r + 2.5) t.push(`${p.type}${p.kit.tree ? '(tree)' : ''}${p.kit.soft ? '(soft)' : ''}`); }); return t.join(',') || 'nothing'; };
     let traceT = 0; const trace = [], T = {}, calls = [], first = (k) => { if (T[k] === undefined) T[k] = +m.time.toFixed(2); };
     // every callout, and how long it was actually on screen (a beat cut short comes back, so its time adds up)
     const call = m.call.bind(m); m.call = (...a) => { const n = calls.length; call(...a); const c = m.callout && m.callout.text === a[0] && !m.callout.logged ? m.callout : m.callQ.find((q) => q.text === a[0] && !q.logged); if (c) { c.logged = true; c.i = n; } calls.push({ t: +m.time.toFixed(2), text: a[0], dur: a[2] ?? 1.5, pri: c ? c.pri : (a[3] ?? 1), up: 0, dropped: !c, ref: c }); };
@@ -44,14 +45,17 @@ async function opening(page, { id, skill, seed, coach }) {
       // (2.41: in the pursuit it holds off 150 m once it is on it, beside the funnel rather than into it)
       // (2.43: run down, it keeps outside the ring, the storm's reach, circling, as the line says: there it can only throw)
       const d = Math.hypot(r.x - s.x, r.z - s.z) || 1, hold = m.pursuit && d < 200, ring = m.runDown && m.phase === 'chase', R = ring ? m.reach + 40 : 150, ux = (r.x - s.x) / d, uz = (r.z - s.z) / d;
-      const px = ring ? s.x + (ux * Math.cos(0.5) - uz * Math.sin(0.5)) * R : hold ? s.x + ux * R : s.x + s.vx * 1.2, pz = ring ? s.z + (uz * Math.cos(0.5) + ux * Math.sin(0.5)) * R : hold ? s.z + uz * R : s.z + s.vz * 1.2;
+      const lead = skill === 'sloppy' ? 0 : 1.2; // (2.44: the sloppy player aims at where it is, not where it is going)
+      const px = ring ? s.x + (ux * Math.cos(0.5) - uz * Math.sin(0.5)) * R : hold ? s.x + ux * R : s.x + s.vx * lead, pz = ring ? s.z + (uz * Math.cos(0.5) + ux * Math.sin(0.5)) * R : hold ? s.z + uz * R : s.z + s.vz * lead;
       const tx = px - r.x, tz = pz - r.z, l = Math.hypot(tx, tz) || 1, hx = Math.sin(r.heading), hz = Math.cos(r.heading);
       return { steer: Math.max(-1, Math.min(1, (hx * tz / l - hz * tx / l) * 3)), throttle: 1 };
     };
+    // 2.44: the sloppy player is late on the wheel too: its steering follows what it means to do 0.45 s behind (its dodges as well)
+    if (skill === 'sloppy') { const want = G.input.axes; let sm = 0, smT = 0; G.input.axes = () => { const a = want(); sm += (a.steer - sm) * Math.min(1, Math.max(0, m.time - smT) / 0.45); smT = m.time; return { steer: sm, throttle: a.throttle }; }; }
     try {
       while (m.time < 90 && !m.result) {
         const line = m.coachLine();
-        if (m.view === 'drive' && /BOOST/.test(line) && m.rig.boostCharge >= 1) G.input.__press?.('boost');
+        if (m.view === 'drive' && skill === 'sharp' && /BOOST/.test(line) && m.rig.boostCharge >= 1) G.input.__press?.('boost'); // (the sloppy player misses the cue)
         if (m.rig.boostT > 0) first('boost');
         if (m.inZone) first('zone');
         // 2.42: run down, the guns are FIRE at the wheel (the turret seat is optional): sharp holds it, sloppy lets go a third of the time
@@ -63,7 +67,7 @@ async function opening(page, { id, skill, seed, coach }) {
         if (G.weather.spell > 0) first('hail');
         if (m.wind || m.windWait > 0) first('crosswind');
         // the pursuit, every 2 s (printed with AUDIT=1): how far, how hard it is pressed, its wind, and what it is doing
-        if (m.time >= traceT) { traceT += 2; const r = m.rig, s = m.storm; trace.push(`${m.time.toFixed(0).padStart(3)}s d ${Math.round(m.dist).toString().padStart(4)} P ${(m.pressure || 0).toFixed(2)} wind ${m.ai.wind.toFixed(2)} flee ${(m.ai.flee || 0).toFixed(2)} it ${Math.round(Math.hypot(s.vx, s.vz))} you ${Math.round(Math.hypot(r.vx, r.vz))} m/s hull ${Math.round(r.hull)}${m.runDown ? ' RUN DOWN' : ''}`); }
+        if (m.time >= traceT) { traceT += 2; const r = m.rig, s = m.storm; trace.push(`${m.time.toFixed(0).padStart(3)}s d ${Math.round(m.dist).toString().padStart(4)} P ${(m.pressure || 0).toFixed(2)} wind ${m.ai.wind.toFixed(2)} flee ${(m.ai.flee || 0).toFixed(2)} it ${Math.round(Math.hypot(s.vx, s.vz))} you ${Math.round(Math.hypot(r.vx, r.vz))} m/s hull ${Math.round(r.hull)}${m.runDown ? ' RUN DOWN' : ''}${Math.hypot(r.vx, r.vz) < 5 ? ` STOPPED at ${Math.round(r.x)},${Math.round(r.z)} stun ${r.stun.toFixed(1)} against ${touching(r)}` : ''}`); }
         await frame();
       }
     } finally { G.input.axes = axes0; G.bot = false; G.botLag = 0; G.botWheel = false; }
