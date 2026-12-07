@@ -35,6 +35,11 @@ export const STATES = {
     for (let i = 0; i < 10; i++) await new Promise((r) => requestAnimationFrame(r));
     m.note('THE LINE WENT: YOUR WHEEL AGAIN'); m.call('GET CLEAR  ·  +2 ROCKETS', 'bad', 9, 3); m.bark = { name: 'Winch Okafor', text: 'Cable is greased. Do not embarrass it.' }; m.barkT = 9;
   },
+  lesson: async () => { // 2.43: the first storm's longest lesson on the line, with a crew bark and a callout up
+    const G = window.__G, { STORMS } = await import('/src/config.js'); G.startMission(STORMS[0], { coach: true }); const m = G.mission;
+    for (let i = 0; i < 10; i++) await new Promise((r) => requestAnimationFrame(r));
+    m.runDown = true; m.lesson.i = 4; m.lesson.t = 0; m.seatNote = null; m.call('IT IS OPEN: FIRE', 'good', 9, 2); m.bark = { name: 'Doc Vane', text: 'It is doing a hundred and climbing. I was right.' }; m.barkT = 9;
+  },
   gun: async () => { // on the gun, put there by the game: the reason and the way back
     const G = window.__G, { STORMS } = await import('/src/config.js'); G.startMission(STORMS[2]); const m = G.mission;
     for (let i = 0; i < 10; i++) await new Promise((r) => requestAnimationFrame(r));

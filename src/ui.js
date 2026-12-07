@@ -11,6 +11,20 @@ function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.
 export function stormOpen(def) { const i = STORMS.indexOf(def); return i === 0 || !!save.s.kills[STORMS[i - 1].id]; }
 export function nextStorm() { return STORMS.find((s) => stormOpen(s) && !save.s.kills[s.id]) || STORMS[STORMS.length - 1]; }
 
+// 2.43: why you were wrecked, and the one thing to do about it, from where it happened (until 2.43 it still described the
+// 2.41 turret: "get inside the danger zone and the turret is yours")
+export function wreckAdvice(res) {
+  const by = res.dmgBy || { close: 0, far: 0 }, close = by.close > by.far;
+  if (res.lostOn === 'gun') return 'On the turret, shoot down the ringed piece before it lands, rockets for cars and tractors. Or tap DRIVE and steer off the magenta circles yourself.';
+  switch (res.lostIn) {
+    case 'chase': return close ? 'Stay near enough to tire it, not on top of it, and steer off the magenta circles: that is where what it throws comes down.' : 'Steer off the magenta circles: that is where what it throws comes down. Stay near enough to tire it, and it runs out of wind.';
+    case 'weaken': return close ? 'Too close. The ring is its reach: inside it, it swipes and slams. Hold FIRE from outside the ring, and give it everything when it is open.' : 'Steer off the magenta circles while you hold FIRE. Outside the ring it can only throw, and every throw leaves it open.';
+    case 'restrain': return 'At a post, wait for it to drop its guard (the post goes green), harpoon, and drive on before it lashes out.';
+    case 'dorothy': return 'Keep the bus out of the magenta: that is where its wall will be when it lunges. Then deploy on the green.';
+    default: return 'Steer off the magenta circles: that is where it hits.';
+  }
+}
+
 export class UI {
   constructor(G) {
     this.G = G; this.tab = 'storms';
@@ -40,7 +54,7 @@ export class UI {
   show(name) {
     for (const k in this.screens) this.screens[k].hidden = k !== name;
     document.body.classList.toggle('on-title', name === 'title'); // the camcorder's overlay (2.29)
-    if (name === 'title') { const first = save.firstRun(); $('btn-start').textContent = first ? 'Start the chase' : 'Play'; $('btn-hq').hidden = true; $('title-hint').textContent = first ? 'Hold to drive. Slide to steer. Run it down, then hold FIRE and keep driving.' : `${rankFor(save.s.bands)} · ${Math.round(save.s.data)} Data banked`; }
+    if (name === 'title') { const first = save.firstRun(); $('btn-start').textContent = first ? 'Start the chase' : 'Play'; $('btn-hq').hidden = true; $('title-hint').textContent = first ? 'Hold to drive. Slide to steer. Run it down, then hold FIRE from outside its reach.' : `${rankFor(save.s.bands)} · ${Math.round(save.s.data)} Data banked`; }
     if (name === 'title') this.renderDaily();
     if (name === 'hq' && this.nextTab) { this.tab = this.nextTab; this.nextTab = null; } // a blueprint just recovered: open where it is built
     if (name === 'hq') { save.s.loadout.crew = crewOf(save.s.loadout.crew, CREW.map((c) => c.id)); if (!stormOpen(STORMS.find((s) => s.id === save.s.loadout.storm) || STORMS[0])) save.s.loadout.storm = 'pete'; this.renderHQ(); }
@@ -182,7 +196,7 @@ export class UI {
     const date = D ? new Date(D + 'T12:00:00Z').toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' }) : '';
     $('res-eyebrow').textContent = (daily ? `Daily Storm · ${date} · ` : '') + `${res.storm.name} · ${efLabel(res.storm.ef + res.rematch)}` + (daily === 'practice' ? ' · Practice' : '');
     $('res-title').textContent = res.won ? 'Storm destroyed' : 'Rig wrecked';
-    $('res-sub').textContent = res.won ? '' : st.snaps ? 'So close. On the gun, shoot down what it throws before it lands; rockets for cars and tractors. Or hit DRIVE and steer off the magenta circles.' : 'Get inside the danger zone and the turret is yours: shoot its glowing heart. Then the crew take over, a seat each: harpoon, Dorothy, kill shot.';
+    $('res-sub').textContent = res.won ? '' : wreckAdvice(res);
     $('res-sub').hidden = res.won;
     // the letter, and the best for this storm: NEW BEST when this one beat it
     const gb = $('res-grade'), best = save.s.grades[res.storm.id], fresh = !!g.letter && (!res.bestBefore || g.letter !== res.bestBefore) && best === g.letter;
