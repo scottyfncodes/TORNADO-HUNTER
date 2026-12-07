@@ -111,6 +111,10 @@ export const input = {
     els = dom;
     window.addEventListener('keydown', (e) => onKey(e, true));
     window.addEventListener('keyup', (e) => onKey(e, false));
+    // 2.43: a phone is a touch device before its first touch on a game control (the tap on Start counts, and so does the device
+    // itself), so the first lesson says HOLD THE LEFT SIDE TO DRIVE on a phone, not W TO DRIVE
+    touchSeen = touchSeen || (!!window.matchMedia && window.matchMedia('(pointer: coarse)').matches && !window.matchMedia('(any-pointer: fine)').matches);
+    window.addEventListener('pointerdown', (e) => { touchSeen = touchSeen || e.pointerType === 'touch'; }, { capture: true, passive: true });
     window.addEventListener('blur', () => { keys.clear(); dropHeld(); });
     window.addEventListener('pointerdown', () => { if (enabled) latch('skip'); }, { capture: true, passive: true }); // a tap anywhere: skips a cinematic you have seen
     dom.zone.addEventListener('pointerdown', stickDown);
