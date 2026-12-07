@@ -7,7 +7,9 @@
 // the rockets; it shoots almost no wreckage down, so it measures what the storm does to a player who only works the seam);
 // sloppy (the 2.7 model: sights wander 12 m; kept for comparison). AIM=deg,delay,rest overrides thumb and novice;
 // TUNE=name:value,... overrides FEEL numbers for the run.
-// The driver follows the coach line, runs from the debris wall and (2.41) steers off anything marked to land on it. SKILLS=sharp,novice ONLY=pete pick.
+// The driver follows the coach line, runs from the debris wall and (2.41) steers off anything marked to land on it; (2.44) circles
+// outside its reach with FIRE held when it is run down, drives into each anchor post in RESTRAIN and harpoons on the opening, and
+// backs out of anything it is nosed into. AUDIT=1 prints a line every 5 s of each fight (and where the truck was if it crawled). SKILLS=sharp,novice ONLY=pete pick.
 // DRIVERS=chase,herd (2.40) plays each fight twice, once at the storm and once herding it off the town it is going for, and checks
 // the herder prevents more of its damage.
 // It prints what the results screen would: time, hull, accuracy, crits, near misses, the grade and its hint, and the share
@@ -48,7 +50,17 @@ export async function fight(page, { id, skill, seed, daily, rig = 'mule', fast =
     const herdPoint = () => { const f = m.ai.focus; if (!f || f.kind !== 'town' || (m.phase !== 'chase' && m.phase !== 'surge')) return null; const l = Math.hypot(f.x - s.x, f.z - s.z) || 1; return l > 900 ? null : [s.x + (f.x - s.x) / l * 150, s.z + (f.z - s.z) / l * 150]; };
     const dodge = (r) => { const z = m.hz.find((q) => q && q.state === 'fly' && m.willHit(q)); if (!z) return null; const hx = Math.sin(r.heading), hz = Math.cos(r.heading), side = hx * (z.h.tz - r.z) - hz * (z.h.tx - r.x); return { steer: side > 0 ? -1 : 1, throttle: 1 }; }; // 2.41: it dodges what is marked to land on it, as a player does
     const axes0 = G.input.axes, steer = (r, tx, tz) => { const dx = tx - r.x, dz = tz - r.z, l = Math.hypot(dx, dz) || 1, hx = Math.sin(r.heading), hz = Math.cos(r.heading); return Math.max(-1, Math.min(1, (hx * dz / l - hz * dx / l) * 3)); };
-    G.input.axes = () => {
+    // 2.44: nosed into something it cannot slide off (a notch between two buildings: the throttle holds it there and the wheel
+    // does nothing without speed), it backs out with the wheel the other way, as a player does (pull back on the stick, S)
+    let pinT = 0, backT = 0, lastAx = 0;
+    const unpin = (r, a) => {
+      const dt = Math.max(0, m.time - lastAx); lastAx = m.time;
+      if (backT > 0) { backT -= dt; return { steer: -Math.sign(a.steer || 1), throttle: -1 }; }
+      pinT = a.throttle > 0 && Math.abs(r.speed) < 3 && Math.hypot(r.vx, r.vz) < 12 ? pinT + dt : 0;
+      if (pinT > 1.2) { pinT = 0; backT = 1.1; } return a;
+    };
+    G.input.axes = () => { const a = drive(); return m.view === 'drive' && !(m.phase === 'rip' && m.home) ? unpin(m.rig, a) : a; };
+    const drive = () => {
       const r = m.rig; if (m.view !== 'drive') return { steer: 0, throttle: 0 };
       if (m.phase === 'rip' && m.home) { const d = m.ringDist - m.dropR; return { steer: steer(r, s.ax, s.az), throttle: d > 30 ? 1 : 0.55 }; }
       if (m.surge) return { steer: steer(r, r.x + (r.x - m.surge.x), r.z + (r.z - m.surge.z)), throttle: 1 }; // OUTRUN THE WALL
@@ -62,7 +74,7 @@ export async function fight(page, { id, skill, seed, daily, rig = 'mule', fast =
       if (m.pursuit && d < 200) return { steer: steer(r, s.x + (r.x - s.x) / d * 150, s.z + (r.z - s.z) / d * 150), throttle: 1 }; // 2.41: on it in the pursuit, 150 m off, not into the funnel
       return { steer: steer(r, s.x + s.vx * 1.2, s.z + s.vz * 1.2), throttle: 1 };
     };
-    let openFor = 0, lastT = m.time, nextLog = 0; const log = [];
+    let openFor = 0, lastT = m.time, nextLog = 0, slowT = 0, slowAt = m.time, dumped = false; const log = [];
     try {
       while (!m.result && m.time < 300) {
         if (m.view === 'drive' && /BOOST/.test(m.coachLine()) && m.rig.boostCharge >= 1 && m.rig.boost()) G.audio.boost();
@@ -76,7 +88,10 @@ export async function fight(page, { id, skill, seed, daily, rig = 'mule', fast =
           if (m.view === 'gun' && !m.gn.mount && m.threatened() && m.time - m.seatT > 3) m.leaveGun(true);
           else if (m.view === 'drive' && m.inZone && !m.threatened() && m.autoHold <= 0 && m.time - m.seatT > 1.5) m.act();
         }
-        if (m.time >= nextLog) { nextLog += 5; const r = m.rig; log.push(`${m.time.toFixed(0).padStart(4)} ${m.phase.padEnd(7)} stage ${m.stage} hp ${Math.round(m.hp)} wind ${m.ai.wind.toFixed(2)}${m.runDown ? ' RUNDOWN' : ''}${m.pursuit ? ' pursuit' : ''} d ${Math.round(m.dist)} hull ${Math.round(m.rig.hull)} v ${Math.round(Math.hypot(r.vx, r.vz))} ${m.view}${m.phase === 'stagger' ? ` posts ${m.anchors.length}/${m.posts.length} guard ${m.guard} left ${m.staggerT.toFixed(0)}` : ''}`); }
+        { const r = m.rig, v = Math.hypot(r.vx, r.vz); slowT = v < 12 && m.view === 'drive' && m.phase === 'chase' ? slowT + (m.time - slowAt) : 0; slowAt = m.time;
+          if (slowT > 5 && !dumped) { dumped = true; const near = []; G.world.near(r.x, r.z, 30, (o) => { near.push(`${o.type || o.kind || '?'}@${Math.round(Math.hypot(o.x - r.x, o.z - r.z))}m r${o.r} st${o.state}`); });
+            log.push(`  STUCK ${m.time.toFixed(1)}: v ${v.toFixed(1)} forward ${r.speed.toFixed(1)} heading ${r.heading.toFixed(2)} surf ${r.surface} thr ${r.throttle} steer ${r.steerIn} grab ${!!m.grab} stun ${r.stun.toFixed(1)} near ${near.join(' ') || '-'}`); } }
+        if (m.time >= nextLog) { nextLog += 5; const r = m.rig; log.push(`${m.time.toFixed(0).padStart(4)} ${m.phase.padEnd(7)} stage ${m.stage} hp ${Math.round(m.hp)} wind ${m.ai.wind.toFixed(2)}${m.runDown ? ' RUNDOWN' : ''}${m.pursuit ? ' pursuit' : ''} d ${Math.round(m.dist)} hull ${Math.round(m.rig.hull)} v ${Math.round(Math.hypot(r.vx, r.vz))} at ${Math.round(r.x)},${Math.round(r.z)} surf ${r.surface} air ${r.air > 0 ? 1 : 0} stun ${r.stun > 0 ? r.stun.toFixed(1) : 0} axes ${(() => { const a = G.input.axes(); return a.steer.toFixed(1) + '/' + a.throttle.toFixed(1); })()} ${m.view}${m.phase === 'stagger' ? ` posts ${m.anchors.length}/${m.posts.length} guard ${m.guard} left ${m.staggerT.toFixed(0)}` : ''}`); }
         await frame();
       }
       for (let i = 0; i < 4; i++) await frame();
