@@ -776,7 +776,7 @@ export class Mission {
     const pursuit = this.pursuit;
     // 2.42: how hard you are on it: the closer, the harder (only you: the crew follow you, they do not chase it). It is what tires it
     const P = INSTINCT.pressure, pressure = pursuit && !over && this.view === 'drive' && !this.home ? Math.pow(clamp((P[1] - d) / (P[1] - P[0]), 0, 1), 1.2) : 0; this.pressure = pressure;
-    a.step(dt, this.sense(), free ? this.hunters() : NONE, this.ledger.prey(), { think: free, pursuit, pressure });
+    a.step(dt, this.sense(), free ? this.hunters() : NONE, this.ledger.prey(), { think: free, pursuit, pressure, chase: this.stage === 0 && !this.escaped ? INSTINCT.firstChase : 1 });
     for (const e of a.events) this.instinct(e);
     if (pursuit && !over) this.chaseDown();
     // how fast: it prowls at INSTINCT.cruise of its run, and fear, desperation or a pounce take it to all of it (no rubber band:

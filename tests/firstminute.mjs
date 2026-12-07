@@ -27,7 +27,7 @@ async function opening(page, { id, skill, seed, coach }) {
     const G = window.__G, def = STORMS.find((s) => s.id === id);
     G.bot = true; G.botLag = skill === 'sloppy' ? 0.55 : 0; G.startMission(def, { coach }); G.fast = 4;
     const m = G.mission, frame = () => new Promise((r) => requestAnimationFrame(() => r()));
-    const T = {}, calls = [], first = (k) => { if (T[k] === undefined) T[k] = +m.time.toFixed(2); };
+    let traceT = 0; const trace = [], T = {}, calls = [], first = (k) => { if (T[k] === undefined) T[k] = +m.time.toFixed(2); };
     // every callout, and how long it was actually on screen (a beat cut short comes back, so its time adds up)
     const call = m.call.bind(m); m.call = (...a) => { const n = calls.length; call(...a); const c = m.callout && m.callout.text === a[0] && !m.callout.logged ? m.callout : m.callQ.find((q) => q.text === a[0] && !q.logged); if (c) { c.logged = true; c.i = n; } calls.push({ t: +m.time.toFixed(2), text: a[0], dur: a[2] ?? 1.5, pri: c ? c.pri : (a[3] ?? 1), up: 0, dropped: !c, ref: c }); };
     const upd = m.update.bind(m); m.update = (dt, ...rest) => { upd(dt, ...rest); if (m.calloutT > 0 && m.callout && m.callout.i !== undefined) calls[m.callout.i].up += dt; };
@@ -62,6 +62,8 @@ async function opening(page, { id, skill, seed, coach }) {
         if (m.stats.snaps > 0) first('band');
         if (G.weather.spell > 0) first('hail');
         if (m.wind || m.windWait > 0) first('crosswind');
+        // the pursuit, every 2 s (printed with AUDIT=1): how far, how hard it is pressed, its wind, and what it is doing
+        if (m.time >= traceT) { traceT += 2; const r = m.rig, s = m.storm; trace.push(`${m.time.toFixed(0).padStart(3)}s d ${Math.round(m.dist).toString().padStart(4)} P ${(m.pressure || 0).toFixed(2)} wind ${m.ai.wind.toFixed(2)} flee ${(m.ai.flee || 0).toFixed(2)} it ${Math.round(Math.hypot(s.vx, s.vz))} you ${Math.round(Math.hypot(r.vx, r.vz))} m/s hull ${Math.round(r.hull)}${m.runDown ? ' RUN DOWN' : ''}`); }
         await frame();
       }
     } finally { G.input.axes = axes0; G.bot = false; G.botLag = 0; G.botWheel = false; }
@@ -69,7 +71,7 @@ async function opening(page, { id, skill, seed, coach }) {
     // a threat or a beat that was never readable: on screen less than 0.6 s (or its own length) in all. Chatter may be dropped.
     const stacked = calls.filter((c, i) => c.pri >= 2 && !(c.ref && c.ref.moot) && c.t < m.time - 2 && c.up < Math.min(0.6, c.dur) - 0.02).map((c) => `${c.text} @${c.t} up ${c.up.toFixed(2)} s`);
     for (const c of calls) delete c.ref;
-    return { T, calls, stacked, end: { time: +m.time.toFixed(1), hull: Math.round(m.rig.hull), phase: m.phase, snaps: m.stats.snaps, shot: m.stats.shot, close: m.stats.close, hits: m.stats.hits } };
+    return { T, calls, stacked, trace, end: { time: +m.time.toFixed(1), hull: Math.round(m.rig.hull), phase: m.phase, snaps: m.stats.snaps, shot: m.stats.shot, close: m.stats.close, hits: m.stats.hits } };
   }, { id, skill, seed, coach });
 }
 
@@ -82,12 +84,12 @@ try {
   // a boost press, the way the button makes one
   await page.evaluate(() => { const b = document.getElementById('btn-boost'); window.__G.input.__press = () => { b.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerType: 'touch', pointerId: 77 })); b.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, pointerType: 'touch', pointerId: 77 })); }; });
   const rows = [];
-  for (const id of (process.env.ONLY || 'pete,agnes,sisters,midnight').split(',')) for (const skill of ['sharp', 'sloppy']) for (const seed of [1, 2, 3]) {
+  for (const id of (process.env.ONLY || 'pete,agnes,sisters,midnight').split(',')) for (const skill of (process.env.SKILLS || 'sharp,sloppy').split(',')) for (const seed of (process.env.SEEDS || '1,2,3').split(',').map(Number)) {
     const R = await opening(page, { id, skill, seed, coach: id === 'pete' && seed === 1 });
     rows.push({ id, skill, seed, ...R });
     const t = (k) => (R.T[k] === undefined ? '  -  ' : String(R.T[k]).padStart(5));
     console.log(`${id.padEnd(8)} ${skill.padEnd(6)} seed ${seed}: boost ${t('boost')} | wreckage ${t('wreckage')} | zone ${t('zone')} | run down ${t('rundown')} | guns ${t('guns')} | near miss ${t('nearMiss')} | first hit ${t('hit')} | band ${t('band')} | hail ${t('hail')} | ranging ${R.T.ranging} | hull ${R.end.hull} | stacked ${R.stacked.length}`);
-    if (VERBOSE) { for (const c of R.calls) console.log(`      ${String(c.t).padStart(6)}  p${c.pri} up ${c.up.toFixed(2)}  ${c.text}`); for (const s of R.stacked) console.log('      STACKED', s); }
+    if (VERBOSE) { for (const l of R.trace) console.log('      ' + l); for (const c of R.calls) console.log(`      ${String(c.t).padStart(6)}  p${c.pri} up ${c.up.toFixed(2)}  ${c.text}`); for (const s of R.stacked) console.log('      STACKED', s); }
     const tag = `${id}/${skill}/${seed}`;
     // the design table, section 2: the windows a player should feel, with a little slack
     ok(R.T.boost !== undefined && R.T.boost <= 3, `${tag}: first boost at ${R.T.boost} (want 0 to 3 s)`);

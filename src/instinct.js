@@ -81,7 +81,7 @@ export class Mind {
     this.pursuit = !!o.pursuit;
     if (this.pursuit) {
       // (2.42: with o.pressure, how hard the hunter is on it, 0..1, from the fight: that is what tires it, and nothing else does)
-      const P = o.pressure, drain = P === undefined ? (this.flee > 0.15 ? this.flee / this.T.stamina : 0) : P > 0.02 || this.flee > 0.15 ? (P + I.sprintCost * this.flee) / (this.T.stamina * I.chaseStamina) : 0; // (sprinting away costs it too, less)
+      const P = o.pressure, drain = P === undefined ? (this.flee > 0.15 ? this.flee / this.T.stamina : 0) : P > 0.02 || this.flee > 0.15 ? (P + I.sprintCost * this.flee) / (this.T.stamina * I.chaseStamina * (o.chase ?? 1)) : 0; // (sprinting away costs it too, less)
       this.wind = clamp(this.wind + (drain > 0 ? -drain : I.recover) * dt, 0, this.windMax);
       const run = P === undefined ? this.flee : Math.max(this.flee, Math.min(1, P * 1.4));
       const sprint = (I.sprint - 1) * this.wind * run; this.speed += (I.cruise + (1 - I.cruise) * Math.max(this.arousal, run) + sprint - this.speed) * Math.min(1, dt * I.arouseRate * 1.5);

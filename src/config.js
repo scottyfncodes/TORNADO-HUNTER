@@ -330,7 +330,9 @@ export const INSTINCT = {
   windBands: [1, 0.3, 0.22], // the wind it has at the start of each band: the first pursuit is the long one, later bands it bolts in bursts
   // ---- 2.42: the pursuit is pressure. It tires only while you are on it (the closer, the faster), gets its wind back when it
   // hits you or you fall away, and loses some when you make it miss or cut it off ----
-  chaseStamina: 9.5,       // its stamina, under pressure, is this many times its `stamina` dial: a first pursuit of a minute or more
+  chaseStamina: 9.5,       // its stamina, under pressure, is this many times its `stamina` dial: a pursuit of a minute or more
+  firstChase: 0.55,        // 2.44: and the first one, from the start of the fight, this share of it: run down in 25 to 35 s by a good driver,
+                           // so the first shot comes within half a minute. Breaking away and every later band keep the full pursuit
   pressure: [130, 470],    // m: full pressure inside the first, none outside the second
   sprintCost: 0.45,        // and sprinting away from you costs it this share of what full pressure does
   hitBack: 0.07,           // wind it gets back when it lands one on you

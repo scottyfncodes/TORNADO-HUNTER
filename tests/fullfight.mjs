@@ -54,13 +54,18 @@ export async function fight(page, { id, skill, seed, daily, rig = 'mule', fast =
       if (m.surge) return { steer: steer(r, r.x + (r.x - m.surge.x), r.z + (r.z - m.surge.z)), throttle: 1 }; // OUTRUN THE WALL
       const dg = dodge(r); if (dg) return dg;
       const h = driver.startsWith('herd') && herdPoint(); if (h) return { steer: steer(r, h[0], h[1]), throttle: 1 }; // 2.40: between it and the town it is going for
-      const d = Math.hypot(r.x - s.x, r.z - s.z) || 1; if (m.pursuit && d < 200) return { steer: steer(r, s.x + (r.x - s.x) / d * 150, s.z + (r.z - s.z) / d * 150), throttle: 1 }; // 2.41: on it in the pursuit, 150 m off, not into the funnel
+      const d = Math.hypot(r.x - s.x, r.z - s.z) || 1;
+      // 2.43: run down, it circles just outside the ring (the storm's reach), as the line says: there it can only throw
+      if (m.runDown && m.phase === 'chase') { const R = m.reach + 40, ux = (r.x - s.x) / d, uz = (r.z - s.z) / d; return { steer: steer(r, s.x + (ux * Math.cos(0.5) - uz * Math.sin(0.5)) * R, s.z + (uz * Math.cos(0.5) + ux * Math.sin(0.5)) * R), throttle: 1 }; }
+      if (m.pursuit && d < 200) return { steer: steer(r, s.x + (r.x - s.x) / d * 150, s.z + (r.z - s.z) / d * 150), throttle: 1 }; // 2.41: on it in the pursuit, 150 m off, not into the funnel
       return { steer: steer(r, s.x + s.vx * 1.2, s.z + s.vz * 1.2), throttle: 1 };
     };
     try {
       while (!m.result && m.time < 300) {
         if (m.view === 'drive' && /BOOST/.test(m.coachLine()) && m.rig.boostCharge >= 1 && m.rig.boost()) G.audio.boost();
         if (m.phase === 'rip' && m.dropped && m.deploySweet()) m.act(); // 2.29: DEPLOY on the needle's green
+        // 2.42: run down, FIRE at the wheel (the turret seat is optional): sharp holds it throughout, the others are off it some of the time
+        G.botWheel = m.runDown && m.phase === 'chase' && m.view === 'drive' && (skill === 'sharp' || Math.sin(m.time * 2.3) > (skill === 'novice' ? 0 : -0.5));
         if (driver === 'herd+' && m.phase === 'chase' && !m.result) {
           if (m.view === 'gun' && !m.gn.mount && m.threatened() && m.time - m.seatT > 3) m.leaveGun(true);
           else if (m.view === 'drive' && m.inZone && !m.threatened() && m.autoHold <= 0 && m.time - m.seatT > 1.5) m.act();
@@ -68,7 +73,7 @@ export async function fight(page, { id, skill, seed, daily, rig = 'mule', fast =
         await frame();
       }
       for (let i = 0; i < 4; i++) await frame();
-    } finally { G.input.axes = axes0; G.bot = false; G.botLag = 0; G.botAim = null; G.botGunOnly = false; G.setpiece = undefined; G.fast = 1; Math.random = R; }
+    } finally { G.input.axes = axes0; G.bot = false; G.botWheel = false; G.botLag = 0; G.botAim = null; G.botGunOnly = false; G.setpiece = undefined; G.fast = 1; Math.random = R; }
     const res = m.result; if (!res) return { timeout: true, phase: m.phase, time: m.time };
     const g = grade(res), st = res.stats;
     return { driver, saved: res.hunt ? +res.hunt.share.toFixed(3) : null, potential: res.hunt && Math.round(res.hunt.potential), actual: res.hunt && Math.round(res.hunt.actual), turned: st.turned || 0, won: res.won, data: res.data, hits: st.hits, shot: st.shot, time: +res.time.toFixed(1), hull: Math.round(res.hull), hullMax: res.hullMax, acc: st.rounds ? +(st.fired / st.rounds).toFixed(2) : 0, rounds: st.rounds, crits: st.crits, crit: st.rounds ? +(st.crits / st.rounds).toFixed(3) : 0, close: st.close, letter: g.letter, score: g.score, hint: g.hint, rows: res.rows, storm: res.storm.id, trail: { jukes: trail.jukes.slice(0, 12), attacks: trail.attacks.slice(0, 24) } };
