@@ -486,21 +486,45 @@ export class World {
     // wedged in a pocket between two is put out of it the way the pocket opens
     const touch = (p) => { const dx = rig.x - p.x, dz = rig.z - p.z, rr = p.r + 1.5; return dx * dx + dz * dz < rr * rr - 1e-6; };
     const pushOut = (p) => { const dx = rig.x - p.x, dz = rig.z - p.z, d = Math.hypot(dx, dz) || 0.01, rr = p.r + 1.5; rig.x = p.x + dx / d * rr; rig.z = p.z + dz / d * rr; };
-    const hit = solid.slice(), before = { x: rig.x, z: rig.z }; solid.push(...near);
+    const before = { x: rig.x, z: rig.z }; solid.push(...near);
     for (let pass = 0; pass < 4 && solid.some(touch); pass++) for (const p of solid) if (touch(p)) pushOut(p);
-    let ox = 0, oz = 0; // the way out of the pocket: away from everything it touches
-    for (const p of hit) { const dx = before.x - p.x, dz = before.z - p.z, d = Math.hypot(dx, dz) || 0.01; ox += dx / d; oz += dz / d; }
-    const wedged = hit.length > 1, ol = Math.hypot(ox, oz) || 1; ox /= ol; oz /= ol;
-    if (solid.some(touch)) { rig.x = before.x; rig.z = before.z; for (let i = 0; i < 40 && solid.some(touch); i++) { rig.x += ox * 0.5; rig.z += oz * 0.5; } }
-    for (const p of hit) {
+    if (solid.some(touch)) { // a pocket narrower than the truck: no spot clear of both, so the nearest that is: where their edges cross
+      let bx = rig.x, bz = rig.z, bd = Infinity;
+      for (let i = 0; i < solid.length; i++) for (let j = i + 1; j < solid.length; j++) {
+        const p = solid[i], q = solid[j], ra = p.r + 1.51, rb = q.r + 1.51, ex = q.x - p.x, ez = q.z - p.z, L = Math.hypot(ex, ez);
+        if (L < 1e-6 || L > ra + rb || L < Math.abs(ra - rb)) continue;
+        const a = (ra * ra - rb * rb + L * L) / (2 * L), h = Math.sqrt(Math.max(0, ra * ra - a * a)), mx = p.x + ex / L * a, mz = p.z + ez / L * a;
+        for (const sg of [1, -1]) {
+          const cx = mx - ez / L * h * sg, cz = mz + ex / L * h * sg, ahead = (cx - before.x) * rig.vx + (cz - before.z) * rig.vz > 0; // (the edge on the far side of the gap would put it through a gap narrower than itself)
+          const d = Math.hypot(cx - before.x, cz - before.z) + (ahead ? 1e3 : 0);
+          if (d < bd && !solid.some((o) => { const dx = cx - o.x, dz = cz - o.z, rr = o.r + 1.5; return dx * dx + dz * dz < rr * rr - 1e-6; })) { bd = d; bx = cx; bz = cz; }
+        }
+      }
+      rig.x = bx; rig.z = bz; // (none found: it stays where the passes left it, and the slide below takes it out over the next frames)
+    }
+    // what it is against now, and the way out of the pocket if it is against more than one: away from all of them
+    const against = solid.filter((p) => { const dx = rig.x - p.x, dz = rig.z - p.z, rr = p.r + 1.5 + 0.05; return dx * dx + dz * dz < rr * rr; });
+    let ox = 0, oz = 0; for (const p of against) { const dx = rig.x - p.x, dz = rig.z - p.z, d = Math.hypot(dx, dz) || 0.01; ox += dx / d; oz += dz / d; }
+    const wedged = against.length > 1, ol = Math.hypot(ox, oz) || 1; ox /= ol; oz /= ol;
+    if (wedged) { // 2.44: against two or more at once, one response for all of them: what it had into any of them is taken away (none
+      // given back as a bounce, which summed over the contacts pumped it to 50 m/s against the pocket's edge), then it slides out
+      let most = 0;
+      for (let pass = 0; pass < 3; pass++) for (const p of against) {
+        const dx = rig.x - p.x, dz = rig.z - p.z, d = Math.hypot(dx, dz) || 0.01, nx = dx / d, nz = dz / d, into = -(rig.vx * nx + rig.vz * nz);
+        if (into <= 0) continue; most = Math.max(most, into); rig.vx += nx * into; rig.vz += nz * into;
+        if (pass === 0 && into > 12) out.push({ kind: 'crash', dmg: into > 30 ? 8 : 4, x: p.x, y: p.y, z: p.z, type: p.type });
+      }
+      if (most > 0) { rig.speed *= 0.55; rig.vx += ox * Math.min(most, 8) * 0.9; rig.vz += oz * Math.min(most, 8) * 0.9; }
+      return out;
+    }
+    for (const p of against) {
       const dx = rig.x - p.x, dz = rig.z - p.z, d = Math.hypot(dx, dz) || 0.01, nx = dx / d, nz = dz / d, into = -(rig.vx * nx + rig.vz * nz);
       if (into <= 0) continue;
       rig.vx += nx * into * 1.25; rig.vz += nz * into * 1.25; rig.speed *= 0.55;
       // 2.44: pressed into it, you slide round it the way your nose points, instead of standing against it with the throttle
-      // down and the wheel too slow to turn (a scripted driver stood against a barn for 70 s while the storm got all its wind back).
-      // Wedged between two, the slide is out of the pocket
-      let tx = -nz, tz = nx; if (wedged) { tx = ox; tz = oz; } else { const side = Math.sin(rig.heading) * tx + Math.cos(rig.heading) * tz; if (side < 0) { tx = -tx; tz = -tz; } }
-      rig.vx += tx * Math.min(into, 8) * 0.9; rig.vz += tz * Math.min(into, 8) * 0.9; if (into > 12) out.push({ kind: 'crash', dmg: into > 30 ? 8 : 4, x: p.x, y: p.y, z: p.z, type: p.type });
+      // down and the wheel too slow to turn (a scripted driver stood against a barn for 70 s while the storm got all its wind back)
+      const tx = -nz, tz = nx, side = Math.sin(rig.heading) * tx + Math.cos(rig.heading) * tz, k = side >= 0 ? 1 : -1;
+      rig.vx += tx * k * Math.min(into, 8) * 0.9; rig.vz += tz * k * Math.min(into, 8) * 0.9; if (into > 12) out.push({ kind: 'crash', dmg: into > 30 ? 8 : 4, x: p.x, y: p.y, z: p.z, type: p.type });
     }
     return out;
   }
