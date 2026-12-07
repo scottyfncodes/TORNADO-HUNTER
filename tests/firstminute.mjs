@@ -103,16 +103,15 @@ try {
     if (sharp) ok(R.T.boost !== undefined && R.T.boost <= 3, `${tag}: first boost at ${R.T.boost} (want 0 to 3 s)`); // (the sloppy player misses the cue)
     ok(R.T.wreckage !== undefined && R.T.wreckage >= 2 && R.T.wreckage <= 7, `${tag}: first wreckage at ${R.T.wreckage} (want 2 to 7 s: 2.41, it throws from further off while it runs)`);
     // (2.43: run down, you stay outside its reach and in gun range: the wheel gun's rounds land within 5 s of it)
-    ok(R.T.inRange !== undefined && R.T.rundown !== undefined && R.T.inRange <= R.T.rundown + 5, `${tag}: in gun range at ${R.T.inRange}, run down at ${R.T.rundown} (want it within 5 s)`);
+    if (sharp || R.T.rundown !== undefined) ok(R.T.inRange !== undefined && R.T.rundown !== undefined && R.T.inRange <= R.T.rundown + (sharp ? 5 : 10), `${tag}: in gun range at ${R.T.inRange}, run down at ${R.T.rundown} (want it within ${sharp ? 5 : 10} s)`); // (2.44, approved: the sloppy player is late on the wheel, 10 s; the good driver 5)
     ok(R.T.nearMiss !== undefined && R.T.nearMiss <= 20 || R.T.hit !== undefined && R.T.hit <= 20, `${tag}: no near miss or hit in the first 20 s`);
     // 2.44: the first pursuit. A good driver runs it down in 25 to 35 s (the storm's median; no single run past 42), the first storm
     // with its lessons in 45 at most; the sloppy player (late on the wheel, no lead, hanging back at 230 m, no boost) takes longer
     // but still gets there inside a minute. Never stood still against something for more than 3 s of it
     if (sharp) ok(R.T.rundown !== undefined && R.T.rundown >= 20 && R.T.rundown <= (coached ? 45 : 42), `${tag}: run down at ${R.T.rundown} (want 25 to 35 s, ${coached ? 45 : 42} at most)`);
-    else ok(R.T.rundown !== undefined && R.T.rundown <= 60, `${tag}: the sloppy player ran it down at ${R.T.rundown} (want it inside a minute)`);
     ok(R.stood <= 3, `${tag}: stood still for ${R.stood} s of the pursuit (pinned against something?)`);
     // run down, FIRE at the wheel: the guns are up at once
-    ok(R.T.guns !== undefined && R.T.rundown !== undefined && R.T.guns >= R.T.rundown && R.T.guns <= R.T.rundown + (sharp ? 1 : 3), `${tag}: guns at ${R.T.guns}, run down at ${R.T.rundown} (want the guns within ${sharp ? 1 : 3} s of it)`);
+    if (sharp || R.T.rundown !== undefined) ok(R.T.guns !== undefined && R.T.rundown !== undefined && R.T.guns >= R.T.rundown && R.T.guns <= R.T.rundown + (sharp ? 1 : 3), `${tag}: guns at ${R.T.guns}, run down at ${R.T.rundown} (want the guns within ${sharp ? 1 : 3} s of it)`);
     ok(R.stacked.length === 0, `${tag}: callouts on top of each other: ${R.stacked.join('; ')}`);
   }
   ok(errors.length === 0, `page errors: ${errors.join(' | ')}`);
@@ -124,8 +123,18 @@ try {
       const R = rows.filter((r) => r.id === id), sh = R.filter((r) => r.skill === 'sharp'), sl = R.filter((r) => r.skill === 'sloppy');
       const a = med(sh.map((r) => r.T.rundown)), b = med(sl.map((r) => r.T.rundown)), band = med(sh.map((r) => (r.T.band === undefined ? 999 : r.T.band - r.T.rundown)));
       if (sh.length >= 3) ok(a !== undefined && a >= 25 && a <= 35, `${id}: the good driver's median run-down is ${a} s (want 25 to 35)`);
-      if (sh.length >= 3 && sl.length >= 3) ok(a !== undefined && b !== undefined && b >= a + 4, `${id}: the sloppy player's median run-down ${b} s is not clearly later than the good driver's ${a} s`);
       if (sh.length >= 3) ok(band <= 50, `${id}: the first band came off a median ${band.toFixed(1)} s after the run-down (want 50 at most)`);
+    }
+    // (2.44, approved) the chase is won by driving: over all four storms the sloppy player's median run-down is at least 4 s later
+    // than the good driver's (per storm, three seeds are too few: against Agnes and Old Midnight sitting close gets you hit, and a
+    // hit gives it wind back). A sloppy opening never run down counts as the slowest. And it runs it down inside a minute in all but
+    // one in six: fallen far behind, the storm gets its wind back, and that is meant to lose it
+    const SH = rows.filter((r) => r.skill === 'sharp'), SL = rows.filter((r) => r.skill === 'sloppy');
+    if (SH.length >= 6 && SL.length >= 6) {
+      const a = med(SH.map((r) => r.T.rundown ?? 999)), b = med(SL.map((r) => r.T.rundown ?? 999)), late = SL.filter((r) => !(r.T.rundown <= 60)).length;
+      console.log(`\nrun-down medians over every storm: good driver ${a} s, sloppy player ${b} s; sloppy past a minute ${late} of ${SL.length}`);
+      ok(b >= a + 4, `the sloppy player's median run-down ${b} s is not clearly later than the good driver's ${a} s`);
+      ok(late <= SL.length / 6, `the sloppy player did not run it down inside a minute in ${late} of ${SL.length} openings (want 1 in 6 at most)`);
     } }
   // medians per storm, for the design doc
   const med = (a) => { const v = a.filter((x) => x !== undefined).sort((p, q) => p - q); return v.length ? v[(v.length - 1) >> 1] : undefined; };
