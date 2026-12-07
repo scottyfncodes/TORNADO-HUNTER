@@ -54,29 +54,36 @@ export async function fight(page, { id, skill, seed, daily, rig = 'mule', fast =
       if (m.surge) return { steer: steer(r, r.x + (r.x - m.surge.x), r.z + (r.z - m.surge.z)), throttle: 1 }; // OUTRUN THE WALL
       const dg = dodge(r); if (dg) return dg;
       const h = driver.startsWith('herd') && herdPoint(); if (h) return { steer: steer(r, h[0], h[1]), throttle: 1 }; // 2.40: between it and the town it is going for
+      // 2.44, RESTRAIN (2.42): to the nearest post, as the coach line says, and stop in it (until 2.44 this harness drove at the storm and the window ran out)
+      if (m.phase === 'stagger') { const np = m.nearestPost(); if (np) return { steer: steer(r, np.p.x, np.p.z), throttle: np.d < FEEL.anchorR * 0.5 ? -0.4 : np.d < 60 ? 0.45 : 1 }; }
       const d = Math.hypot(r.x - s.x, r.z - s.z) || 1;
       // 2.43: run down, it circles just outside the ring (the storm's reach), as the line says: there it can only throw
       if (m.runDown && m.phase === 'chase') { const R = m.reach + 40, ux = (r.x - s.x) / d, uz = (r.z - s.z) / d; return { steer: steer(r, s.x + (ux * Math.cos(0.5) - uz * Math.sin(0.5)) * R, s.z + (uz * Math.cos(0.5) + ux * Math.sin(0.5)) * R), throttle: 1 }; }
       if (m.pursuit && d < 200) return { steer: steer(r, s.x + (r.x - s.x) / d * 150, s.z + (r.z - s.z) / d * 150), throttle: 1 }; // 2.41: on it in the pursuit, 150 m off, not into the funnel
       return { steer: steer(r, s.x + s.vx * 1.2, s.z + s.vz * 1.2), throttle: 1 };
     };
+    let openFor = 0, lastT = m.time, nextLog = 0; const log = [];
     try {
       while (!m.result && m.time < 300) {
         if (m.view === 'drive' && /BOOST/.test(m.coachLine()) && m.rig.boostCharge >= 1 && m.rig.boost()) G.audio.boost();
         if (m.phase === 'rip' && m.dropped && m.deploySweet()) m.act(); // 2.29: DEPLOY on the needle's green
+        // 2.44, RESTRAIN: in a post, HARPOON when its arm comes down (sharp at once, the others after their swing time)
+        openFor = m.phase === 'stagger' && m.guard === 'open' && m.atPost() ? openFor + (m.time - lastT) : 0; lastT = m.time;
+        if (m.phase === 'stagger' && !m.harpoonFly && openFor > (AIM[skill] ? AIM[skill].delay : 0.05)) m.act();
         // 2.42: run down, FIRE at the wheel (the turret seat is optional): sharp holds it throughout, the others are off it some of the time
         G.botWheel = m.runDown && m.phase === 'chase' && m.view === 'drive' && (skill === 'sharp' || Math.sin(m.time * 2.3) > (skill === 'novice' ? 0 : -0.5));
         if (driver === 'herd+' && m.phase === 'chase' && !m.result) {
           if (m.view === 'gun' && !m.gn.mount && m.threatened() && m.time - m.seatT > 3) m.leaveGun(true);
           else if (m.view === 'drive' && m.inZone && !m.threatened() && m.autoHold <= 0 && m.time - m.seatT > 1.5) m.act();
         }
+        if (m.time >= nextLog) { nextLog += 5; const r = m.rig; log.push(`${m.time.toFixed(0).padStart(4)} ${m.phase.padEnd(7)} stage ${m.stage} hp ${Math.round(m.hp)} wind ${m.ai.wind.toFixed(2)}${m.runDown ? ' RUNDOWN' : ''}${m.pursuit ? ' pursuit' : ''} d ${Math.round(m.dist)} hull ${Math.round(m.rig.hull)} v ${Math.round(Math.hypot(r.vx, r.vz))} ${m.view}${m.phase === 'stagger' ? ` posts ${m.anchors.length}/${m.posts.length} guard ${m.guard} left ${m.staggerT.toFixed(0)}` : ''}`); }
         await frame();
       }
       for (let i = 0; i < 4; i++) await frame();
     } finally { G.input.axes = axes0; G.bot = false; G.botWheel = false; G.botLag = 0; G.botAim = null; G.botGunOnly = false; G.setpiece = undefined; G.fast = 1; Math.random = R; }
-    const res = m.result; if (!res) return { timeout: true, phase: m.phase, time: m.time };
+    const res = m.result; if (!res) return { timeout: true, phase: m.phase, time: +m.time.toFixed(1), log };
     const g = grade(res), st = res.stats;
-    return { driver, saved: res.hunt ? +res.hunt.share.toFixed(3) : null, potential: res.hunt && Math.round(res.hunt.potential), actual: res.hunt && Math.round(res.hunt.actual), turned: st.turned || 0, won: res.won, data: res.data, hits: st.hits, shot: st.shot, time: +res.time.toFixed(1), hull: Math.round(res.hull), hullMax: res.hullMax, acc: st.rounds ? +(st.fired / st.rounds).toFixed(2) : 0, rounds: st.rounds, crits: st.crits, crit: st.rounds ? +(st.crits / st.rounds).toFixed(3) : 0, close: st.close, letter: g.letter, score: g.score, hint: g.hint, rows: res.rows, storm: res.storm.id, trail: { jukes: trail.jukes.slice(0, 12), attacks: trail.attacks.slice(0, 24) } };
+    return { log, driver, saved: res.hunt ? +res.hunt.share.toFixed(3) : null, potential: res.hunt && Math.round(res.hunt.potential), actual: res.hunt && Math.round(res.hunt.actual), turned: st.turned || 0, won: res.won, data: res.data, hits: st.hits, shot: st.shot, time: +res.time.toFixed(1), hull: Math.round(res.hull), hullMax: res.hullMax, acc: st.rounds ? +(st.fired / st.rounds).toFixed(2) : 0, rounds: st.rounds, crits: st.crits, crit: st.rounds ? +(st.crits / st.rounds).toFixed(3) : 0, close: st.close, letter: g.letter, score: g.score, hint: g.hint, rows: res.rows, storm: res.storm.id, trail: { jukes: trail.jukes.slice(0, 12), attacks: trail.attacks.slice(0, 24) } };
   }, { id, skill, seed, daily, rig, fast, AIM, TUNE, driver });
 }
 
@@ -91,6 +98,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
       const F = await fight(page, { id, skill, seed, rig, driver }); rows.push({ id, skill, rig, ...F });
       const r = F.rows ? Object.entries(F.rows).map(([k, v]) => `${k} ${v.join('')}`).join(' ') : '';
       console.log(`${id.padEnd(8)} ${skill.padEnd(6)} ${RIGS.length > 1 ? rig.padEnd(8) : ''}${DRIVERS.length > 1 ? driver.padEnd(6) : ''}${seed}: ${F.won ? 'won ' : 'LOST'} saved ${F.saved === null ? '-' : Math.round(F.saved * 100) + '%'} (${F.turned} turned) ${String(F.time).padStart(6)} s  hull ${String(F.hull).padStart(3)}/${F.hullMax}  acc ${F.acc}  crits ${String(F.crits).padStart(4)} (${Math.round(F.crit * 100)}%)  close ${F.close}  hits ${F.hits} shot ${F.shot}  data ${F.data}  -> ${F.letter || '-'} (${F.score})  "${F.hint}"  ${r}`);
+      if (process.env.AUDIT && F.log) console.log(F.log.map((l) => '    ' + l).join('\n'));
       ok(!F.timeout, `${id}/${skill}/${seed}: the fight did not finish (${F.phase} at ${F.time})`);
     }
     // the table the tuning is read from: wins, and the median hull left in a win, per storm and gunner
