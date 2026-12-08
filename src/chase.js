@@ -9,6 +9,7 @@
 import * as THREE from '../vendor/three.module.min.js';
 import { FEEL, PALETTE, INSTINCT } from './config.js';
 import { box, merge } from './geo.js';
+import { ovalAt } from './world.js';
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
@@ -112,7 +113,9 @@ export class Chase {
   place(x, z, heading) {
     const G = this.G, w = G.world, m = this.m;
     if (Math.hypot(x - m.storm.x, z - m.storm.z) < 90 || Math.abs(x) > 1400 || Math.abs(z) > 1400) return false;
-    let blocked = false; w.near(x, z, 14, (p) => { if (p.state === 0 && !p.kit.soft && Math.hypot(p.x - x, p.z - z) < (p.r || 3) + 9) blocked = true; }); if (blocked) return false; // (near() hands back whole cells: measure)
+    // (2.44: the grain elevator's collider is an oval reaching 18.6 m from its middle along its annex (World.collideRig): the clearance
+    // is to the circle of it nearest the ramp, as the truck meets it, not to its old 8 m circle, which let a ramp sit inside the annex)
+    let blocked = false; w.near(x, z, 26, (p) => { if (p.state !== 0 || p.kit.soft) return; const q = p.kit.oval ? ovalAt(p, x, z) : p; if (Math.hypot(q.x - x, q.z - z) < (q.r || 3) + 9) blocked = true; }); if (blocked) return false; // (near() hands back whole cells: measure)
     for (const q of this.ramps) if (Math.hypot(q.x - x, q.z - z) < 60) return false;
     const mesh = new THREE.Mesh(this.geo, this.mat); mesh.position.set(x, w.heightAt(x, z), z); mesh.rotation.y = heading; G.scene.add(mesh);
     this.ramps.push({ x, z, dx: Math.sin(heading), dz: Math.cos(heading), mesh, used: false });
