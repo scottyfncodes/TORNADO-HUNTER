@@ -201,7 +201,7 @@ export const GRADE = {
   // through a town grades below one turned away from it. (Until 2.40: time 0.35, hull 0.25, acc 0.15, crits 0.15, close 0.1)
   weights: { saved: 0.4, time: 0.15, hull: 0.15, acc: 0.1, crits: 0.12, close: 0.08 },
   savedZero: 0.2, savedFull: 0.9,           // share of the potential damage prevented: nothing for this part below the first, full marks at the second
-  par: { pete: 68, agnes: 100, sisters: 120, midnight: 95 }, // (2.41: the pursuit is part of every band now: the sharp gunner's median with it, tests/fullfight.mjs. Until 2.41: 45, 78, 80, 76) // s: full marks for time at par (a clean fight by a gunner who never misses), none at timeZero times par. (40, 72, 75 until 2.11: measured on a test clock that ran wreckage ahead of the truck; no played fight reached them)
+  par: { pete: 117, agnes: 164, sisters: 176, midnight: 156 }, // (2.44: the sharp gunner's median in tests/fullfight.mjs with the five phases played and the short first chase, four won fights a storm. 68, 100, 120, 95 until 2.44: set on 2.41 and never re-measured through 2.42, when the harness could no longer finish a fight) (2.41: the pursuit is part of every band now: the sharp gunner's median with it, tests/fullfight.mjs. Until 2.41: 45, 78, 80, 76) // s: full marks for time at par (a clean fight by a gunner who never misses), none at timeZero times par. (40, 72, 75 until 2.11: measured on a test clock that ran wreckage ahead of the truck; no played fight reached them)
   timeZero: 3,                              // (2.2 until 2.11: a 90-second first win of Skinny Pete scored nothing for time)
   accZero: 0.2, accFull: 0.85,              // share of turret rounds that hit something you can hurt (nothing below 0.3 until 2.11)
   // the share of turret rounds that were critical (the seam on a band, dead centre on wreckage), for full marks. A share, not a
@@ -330,7 +330,9 @@ export const INSTINCT = {
   windBands: [1, 0.3, 0.22], // the wind it has at the start of each band: the first pursuit is the long one, later bands it bolts in bursts
   // ---- 2.42: the pursuit is pressure. It tires only while you are on it (the closer, the faster), gets its wind back when it
   // hits you or you fall away, and loses some when you make it miss or cut it off ----
-  chaseStamina: 9.5,       // its stamina, under pressure, is this many times its `stamina` dial: a first pursuit of a minute or more
+  chaseStamina: 9.5,       // its stamina, under pressure, is this many times its `stamina` dial: a pursuit of a minute or more
+  firstChase: 0.45,        // 2.44: and the first one, from the start of the fight, this share of it: run down in 25 to 35 s by a good driver,
+                           // so the first shot comes within half a minute. Breaking away and every later band keep the full pursuit
   pressure: [130, 470],    // m: full pressure inside the first, none outside the second
   sprintCost: 0.45,        // and sprinting away from you costs it this share of what full pressure does
   hitBack: 0.07,           // wind it gets back when it lands one on you
@@ -345,11 +347,12 @@ export const INSTINCT = {
 // ---- 2.40: what the storm costs the plains, and what the hunt saved (src/hunt.js) ----
 // value: $k to rebuild each kind of structure (towns and farms; soft things, trees and cattle are not counted). critical: what a
 // town cannot do without. life: s the storm would live with nobody hunting it: the horizon of the unopposed run it is measured
-// against (and longer if the hunt is). feedHeal: share of a band's strength it takes back per $1M it tears up, in a chase.
+// against, the same for every hunt of it (2.44: 300, longer than a fight; 180 until 2.44, and as long as the hunt when that was
+// longer, so a slower hunt was measured against more potential damage and graded as having prevented more). feedHeal: share of a band's strength it takes back per $1M it tears up, in a chase.
 export const HUNT = {
   value: { house: 260, shop: 420, church: 1400, tower: 1800, elevator: 3200, barn: 180, silo: 90, windmill: 25, pole: 12 },
   critical: { church: 'church', tower: 'water tower', elevator: 'grain elevator' },
-  life: 180, dt: 1 / 20, feedHeal: 0.03,
+  life: 300, dt: 1 / 20, feedHeal: 0.03,
 };
 
 export const WORLD = { scale: 3, size: 3072, yScale: 1.6, roadSpacing: 512, roadOffset: 256, roadHalf: 6.5, highwayHalf: 9, north: { x: 0, z: -1 } };
@@ -376,7 +379,7 @@ export const STORMS = [
     blurb: 'Half a mile wide. Turns like a continent. Everything ends up inside her.',
     habit: 'Whole debris fields at once. Suction that grabs from a block away.',
     pay: 110, run: 40, lead: 430, // her zone is 240 m: start her further out so the chase still lasts five seconds
-    temper: { evasion: 0.5, aggression: 0.75, preservation: 0.35, persistence: 0.8, risk: 0.65, predictability: 0.8, agility: 0.42, stamina: 16 }, // 2.40: hard to turn aside and slow to give up; she turns like a continent
+    temper: { evasion: 0.5, aggression: 0.75, preservation: 0.35, persistence: 0.8, risk: 0.65, predictability: 0.8, agility: 0.42, stamina: 13 }, // 2.40: hard to turn aside and slow to give up (stamina 16 until 2.44: the longest first chase, but within 35 s); she turns like a continent
     r0: 30, r1: 150, height: 340, suckR: 200, suck: 17, killR: 36, dorothyRange: 175,
     attackEvery: [2.7, 2.3, 1.9], attacks: [['field', 'big', 'debris'], ['field', 'big', 'lightning', 'field'], ['field', 'field', 'big', 'lightning']],
     volley: [2, 2, 3], unlocks: 'whippet', anchors: 3,
@@ -388,7 +391,7 @@ export const STORMS = [
     blurb: 'Never travels alone. They split, they close, they cut you off.',
     habit: 'Satellite twisters sweep the ground around her. Fast.',
     pay: 180, run: 54,
-    temper: { evasion: 0.75, aggression: 0.6, opportunism: 0.8, predictability: 0.4, agility: 0.9, stamina: 13 }, // 2.40: slippery and greedy: the nearest thing standing
+    temper: { evasion: 0.75, aggression: 0.6, opportunism: 0.8, predictability: 0.4, agility: 0.9, stamina: 11.2 }, // 2.40: slippery and greedy: the nearest thing standing (stamina 13 until 2.44: it runs more than the others, and pays for it in wind)
     r0: 16, r1: 96, height: 320, suckR: 130, suck: 13, killR: 20, dorothyRange: 145,
     attackEvery: [2.9, 2.5, 2.1], attacks: [['debris', 'lightning', 'crosswind'], ['debris', 'big', 'lightning', 'crosswind'], ['field', 'big', 'lightning', 'debris']],
     volley: [2, 2, 3], satellites: [3, 4, 5], unlocks: null, anchors: 3,
@@ -403,7 +406,7 @@ export const STORMS = [
     blurb: 'Comes after dark, wrapped in rain. You see it when the lightning does.',
     habit: 'Lightning every few seconds. What it throws comes out of the dark: trust the rings.',
     pay: 200, run: 48, lead: 400,
-    temper: { aggression: 0.7, persistence: 0.65, risk: 0.55, predictability: 0.45, agility: 0.7, stamina: 15 }, // 2.40: bold, and hard to read in the dark
+    temper: { aggression: 0.7, persistence: 0.65, risk: 0.55, predictability: 0.45, agility: 0.7, stamina: 13.5 }, // 2.40: bold, and hard to read in the dark (stamina 15 until 2.44, then 14: a good driver's first chase a median 35.2 s over 12 seeds, the top of its 25 to 35 s window; still the longest-winded of the four)
     r0: 22, r1: 118, height: 335, suckR: 160, suck: 15, killR: 27, dorothyRange: 160,
     attackEvery: [2.6, 2.2, 1.85], attacks: [['debris', 'lightning', 'big', 'debris'], ['lightning', 'debris', 'big', 'lightning', 'crosswind'], ['lightning', 'field', 'big', 'debris', 'lightning']],
     volley: [2, 3, 3], unlocks: null, anchors: 3,

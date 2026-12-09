@@ -38,13 +38,14 @@ async function loadGLB(url) {
 
 // ---- object kit: one chunky silhouette each -------------------------------------------------
 const C = { red: '#a3352b', roof: '#33393b', cream: '#e9dfc4', white: '#f1eee2', tin: '#aab3b4', wood: '#7a5a3a', dark: '#2a2f30', wheat: '#d9b45a', leaf: '#5f8f3c', leaf2: '#7aa846', pine: '#417548', trunk: '#5a4330', brick: '#9a5a44', teal: '#3f7f86', mustard: '#c99a2e', hide: '#f1eee2' };
+const ROOM = 4; // 2.44: m between building footprints, at the least: more than a truck is wide, so no pocket between them holds one
 const KIT = {
   barn: { r: 9, solid: 1, g: () => merge([box(12, 6, 16, C.red, 0, 3, 0), prism(13.5, 5, 17, C.roof, 0, 6, 0), box(4, 4.4, 0.4, C.white, 0, 2.2, 8.1), box(1.6, 1.6, 0.4, C.white, 0, 7.6, 8.4)]) },
   silo: { r: 3.6, solid: 1, g: () => merge([cyl(3, 3, 14, C.tin, 0, 7, 0, 10), dome(3.1, C.white, 0, 14, 0)]) },
   house: { r: 6.5, solid: 1, g: () => merge([box(9, 5, 8, C.cream, 0, 2.5, 0), prism(10, 3.4, 9, C.brick, 0, 5, 0), box(1.4, 3, 1.4, C.brick, 2.4, 6.6, 1.5), box(1.6, 2.6, 0.3, C.teal, 0, 1.3, 4.1)]) },
   windmill: { r: 1.4, solid: 1, g: () => merge([cyl(0.25, 1.2, 12, C.dark, 0, 6, 0, 4), cyl(2.6, 2.6, 0.25, C.tin, 0, 12.2, 0.7, 10, Math.PI / 2), box(0.2, 1.6, 3, C.red, 0, 12.2, -1.6)]) },
   tower: { r: 4.5, solid: 1, g: () => merge([cyl(0.3, 0.5, 16, C.dark, 3, 8, 3, 4), cyl(0.3, 0.5, 16, C.dark, -3, 8, 3, 4), cyl(0.3, 0.5, 16, C.dark, 3, 8, -3, 4), cyl(0.3, 0.5, 16, C.dark, -3, 8, -3, 4), cyl(5, 5, 6, C.white, 0, 19, 0, 10), cone(5.4, 3, C.red, 0, 23.5, 0, 10), cyl(5.1, 5.1, 1.2, C.mustard, 0, 19, 0, 10)]) },
-  elevator: { r: 8, solid: 1, g: () => merge([box(10, 24, 10, C.white, 0, 12, 0), box(6, 7, 6, C.tin, 0, 27.5, 0), prism(7, 2.5, 7, C.roof, 0, 31, 0), box(14, 9, 8, C.tin, 10, 4.5, 0), box(10.2, 2, 10.2, C.red, 0, 20, 0)]) },
+  elevator: { r: 8, oval: [11.5, 7.1, 30], solid: 1, g: () => merge([box(10, 24, 10, C.white, 0, 12, 0), box(6, 7, 6, C.tin, 0, 27.5, 0), prism(7, 2.5, 7, C.roof, 0, 31, 0), box(14, 9, 8, C.tin, 10, 4.5, 0), box(10.2, 2, 10.2, C.red, 0, 20, 0)]) },
   shop: { r: 7.5, solid: 1, g: () => merge([box(12, 6, 10, C.brick, 0, 3, 0), box(12.6, 1.4, 10.6, C.cream, 0, 6.7, 0), box(8, 2.6, 0.4, C.teal, 0, 1.6, 5.1), box(13, 0.5, 2.5, C.mustard, 0, 3.6, 6)]) },
   church: { r: 6.5, solid: 1, g: () => merge([box(8, 7, 14, C.white, 0, 3.5, 0), prism(9, 4, 15, C.roof, 0, 7, 0), box(3.4, 14, 3.4, C.white, 0, 7, 6), cone(2.8, 7, C.roof, 0, 17.5, 6, 4)]) },
   pole: { r: 0.5, solid: 1, g: () => merge([cyl(0.22, 0.28, 10, C.trunk, 0, 5, 0, 5), box(3.2, 0.25, 0.25, C.trunk, 0, 9.2, 0)]) },
@@ -65,6 +66,19 @@ const KIT = {
   rail: { deco: 1, veg: 1, range: 520, g: () => merge([box(0.22, 1.3, 0.22, '#7c6e5a', -3, 0.65, 0), box(0.22, 1.3, 0.22, '#7c6e5a', 3, 0.65, 0), box(6.2, 0.16, 0.1, '#a39780', 0, 1.1, 0), box(6.2, 0.16, 0.1, '#958a74', 0, 0.62, 0), box(0.18, 1.0, 0.1, '#958a74', 0, 0.75, 0, 0, 0, 0.9)]) },
   tuft: { deco: 1, veg: 1, range: 300, g: () => merge([cone(0.3, 1.3, C.wheat, 0, 0.65, 0, 3), cone(0.24, 1.0, '#e2c06a', 0.35, 0.5, 0.2, 3)]) },
 };
+// Issue #55: the grain elevator, longer than it is wide (its annex), is an oval (kit.oval: [the length between its end circles
+// along its own +x, their radius, the radius of its sides]): two end circles joined by two wide arcs that meet them edge to
+// edge, so it is round everywhere and has no flat side. (A capsule, flat-sided, held a truck pressed square into its side:
+// the slide the way the nose points went back and forth along it.) ovalArc: the circle of the oval nearest (px, pz), which is
+// the oval there: [its centre x, z, its radius] in the world
+const ovalArc = (kit, x, z, rot, scale, px, pz) => {
+  const [L0, r0, R0] = kit.oval, L = L0 * scale, r = r0 * scale, R = R0 * scale, h = L / 2, k = Math.sqrt((R - r) * (R - r) - h * h), c = Math.cos(rot), s = Math.sin(rot);
+  const dx = px - x, dz = pz - z, lx = dx * c - dz * s, lz = dx * s + dz * c, sg = lz >= 0 ? 1 : -1, cz = -sg * k; // (local: +x along the annex)
+  const [ax, az, ar] = Math.abs(lx - h) * k <= h * sg * (lz - cz) ? [h, cz, R] : lx < h ? [0, 0, r] : [L, 0, r]; // (its side, between the lines from that side's centre through the end circles' centres, or the end it is past)
+  return [x + ax * c + az * s, z - ax * s + az * c, ar];
+};
+// the oval as collideRig meets it from (px, pz): that circle, carrying what the contact events read (the prop's own record as rec)
+const ovalAt = (p, px, pz) => { const [x, z, r] = ovalArc(p.kit, p.x, p.z, p.rot, p.scale, px, pz); return { x, z, r, y: p.y, type: p.type, kit: p.kit, state: p.state, rec: p }; };
 
 // the ground's light, shared with the crops (src/crops.js): storm shadow, warm haze, fog
 // the light (2.15): the storm's shadow reaches across the ground toward you (it is lit from behind, as you see it), cool in the
@@ -200,10 +214,26 @@ export class World {
     const R = rng(20261111), P = []; this.placements = P; this.farms = [];
     const put = (type, x, z, rot = 0, scale = 1) => { if (Math.abs(x) < HALF - 20 && Math.abs(z) < HALF - 20) P.push({ type, x, z, rot, scale }); };
     const towns = Object.values(TOWNS), nearTown = (x, z, d) => towns.some((t) => Math.hypot(x - t.x, z - t.z) < d);
+    // 2.44: room between buildings. Two buildings with less than a truck's width and a margin between their footprints make a
+    // pocket a truck can drive into and not out of (a house overlapping the grain elevator held a truck for two minutes). The
+    // footprints are the colliders: a circle, or for the grain elevator (Issue #55) the oval over its tower and annex. Its
+    // model, the annex 17 m out to one side, keeps the room it had before the oval too (a circle over the tower, one over the
+    // annex), so no building moved for it. What is measured is the room a new building (a circle) would have to the nearest
+    const room = (type, x, z) => { const br = KIT[type].r; let m = Infinity; for (const q of P) { const k = KIT[q.type]; if (!k.solid) continue; const ar = k.r * q.scale;
+      m = Math.min(m, Math.hypot(q.x - x, q.z - z) - ar - br);
+      if (k.oval) { const [ox, oz, or] = ovalArc(k, q.x, q.z, q.rot, q.scale, x, z); m = Math.min(m, Math.hypot(q.x + Math.cos(q.rot) * 10 - x, q.z - Math.sin(q.rot) * 10 - z) - ar - br, Math.hypot(ox - x, oz - z) - or - br); } }
+      return m; };
     for (const t of towns) {
       for (let i = -4; i <= 4; i++) { if (i === 0) continue; put('shop', t.x + i * 24, t.z + 19, 0); put(i % 2 ? 'shop' : 'house', t.x + i * 24, t.z - 19, Math.PI); }
       put('tower', t.x + 78, t.z + 58); put('elevator', t.x - 92, t.z - 56); put('church', t.x + 46, t.z - 62, Math.PI);
-      for (let i = 0; i < 12; i++) { const a = R() * 6.283, d = 70 + R() * 55, x = t.x + Math.cos(a) * d * 1.3, z = t.z + Math.sin(a) * d; if (gridDist(x) > 12 && gridDist(z) > 12 && hwDist(x, z) > 16) put('house', x, z, Math.floor(R() * 4) * 1.5708); }
+      for (let i = 0; i < 12; i++) {
+        const a = R() * 6.283, d = 70 + R() * 55, ok = (x, z) => gridDist(x) > 12 && gridDist(z) > 12 && hwDist(x, z) > 16;
+        if (!ok(t.x + Math.cos(a) * d * 1.3, t.z + Math.sin(a) * d)) continue; const rot = Math.floor(R() * 4) * 1.5708; // (the same draws as before 2.44: the rest of the world is where it was)
+        // 2.44: one that would stand within ROOM of a building already there moves along its own line out from the middle of the
+        // town, the least it has to (out first, then in), to where it has the room and the roads their clearance
+        let dd = d; for (let k = 1; room('house', t.x + Math.cos(a) * dd * 1.3, t.z + Math.sin(a) * dd) < ROOM && k <= 60; k++) { const c = d + (k % 2 ? 1 : -1) * Math.ceil(k / 2); if (ok(t.x + Math.cos(a) * c * 1.3, t.z + Math.sin(a) * c)) dd = c; }
+        const x = t.x + Math.cos(a) * dd * 1.3, z = t.z + Math.sin(a) * dd; if (room('house', x, z) >= ROOM) put('house', x, z, rot);
+      }
       for (let i = 0; i < 6; i++) put('car', t.x - 90 + i * 34 + R() * 6, t.z + (i % 2 ? 9.5 : -9.5), Math.PI / 2 + (R() - 0.5) * 0.2);
       put('sign', t.x - 135, t.z + 10, Math.PI / 2); put('sign', t.x + 135, t.z - 10, -Math.PI / 2);
     }
@@ -213,7 +243,8 @@ export class World {
       const x = cx + (R() < 0.5 ? -1 : 1) * (70 + R() * 90), z = cz + (R() < 0.5 ? -1 : 1) * (60 + R() * 90);
       if (nearTown(x, z, 330) || hwDist(x, z) < 60 || this.farms.some((f) => Math.hypot(f.x - x, f.z - z) < 260)) continue;
       const rot = Math.floor(R() * 4) * 1.5708; this.farms.push({ x, z });
-      put('barn', x, z, rot); put('silo', x + 15, z + 6); if (R() < 0.6) put('silo', x + 15, z - 3, 0, 0.8);
+      // (2.44: the silos half a metre to two metres further out: the two stood 2.5 m apart and 3.4 m from the barn, a pocket a truck went into and not out of)
+      put('barn', x, z, rot); put('silo', x + 15.5, z + 6.5); if (R() < 0.6) put('silo', x + 16, z - 5.5, 0, 0.8);
       put('house', x - 22, z + 16, rot + 1.5708); put('windmill', x - 8, z - 24, R() * 6.28);
       for (let i = 0; i < 6; i++) put('bale', x + 24 + (i % 3) * 3.2, z - 18 - Math.floor(i / 3) * 3.4, R() * 0.4);
       for (let i = 0; i < 11; i++) { const a = R() * 6.283, d = 42 + R() * 60; put('cow', x + Math.cos(a) * d, z + Math.sin(a) * d, R() * 6.28); }
@@ -469,20 +500,68 @@ export class World {
 
   // rig against props: soft things fly, trees snap at speed, buildings stop you
   collideRig(rig) {
-    const out = [];
-    this.near(rig.x, rig.z, 14, (p) => {
-      if (p.state !== 0) return; const dx = rig.x - p.x, dz = rig.z - p.z, rr = p.r + 1.5, d2 = dx * dx + dz * dz; if (d2 > rr * rr) return;
+    const out = [], solid = [], near = [];
+    const take = (p) => {
+      if (p.state !== 0) return; const dx = rig.x - p.x, dz = rig.z - p.z, rr = p.r + 1.5, d2 = dx * dx + dz * dz; if (d2 > rr * rr) { if (!p.kit.soft && !p.kit.tree && d2 < (rr + 4) * (rr + 4)) near.push(p); return; } // (a building just clear of it: a push out of another may put it there)
       const sp = Math.hypot(rig.vx, rig.vz);
       if (p.kit.soft || (p.kit.tree && sp > 13)) { // at these speeds everything short of a building goes flying: it costs speed, never hull
         this.launch(p, rig.vx * 0.6 + (Math.random() - 0.5) * 8, 6 + sp * 0.16, rig.vz * 0.6 + (Math.random() - 0.5) * 8);
         const drag = p.kit.tree ? FEEL.smashTree : Math.max(FEEL.smashSoft, p.kit.drag); rig.vx *= drag; rig.vz *= drag; rig.speed *= drag;
         out.push({ kind: 'smash', dmg: 0, x: p.x, y: p.y, z: p.z, type: p.type, tree: !!p.kit.tree });
-      } else {
-        const d = Math.sqrt(d2) || 0.01, nx = dx / d, nz = dz / d, into = -(rig.vx * nx + rig.vz * nz);
-        rig.x = p.x + nx * rr; rig.z = p.z + nz * rr;
-        if (into > 0) { rig.vx += nx * into * 1.25; rig.vz += nz * into * 1.25; rig.speed *= 0.55; if (into > 12) out.push({ kind: 'crash', dmg: into > 30 ? 8 : 4, x: p.x, y: p.y, z: p.z, type: p.type }); }
+      } else solid.push(p);
+    };
+    this.near(rig.x, rig.z, 14, (p) => { if (!p.kit.oval) take(p); });
+    // Issue #55: the grain elevator is an oval over its tower and annex, not a circle (its circle reached 8 m, its annex 17 m: a
+    // truck went into the model). It takes part as the circle of the oval nearest the truck, so everything below treats it as
+    // it treats any other building. Looked for further out than the rest: its far end circle is 11.5 m from its middle
+    this.near(rig.x, rig.z, 26, (p) => { if (p.kit.oval && p.state === 0) take(ovalAt(p, rig.x, rig.z)); });
+    if (!solid.length) return out;
+    // 2.44: every solid thing it touches, together. Until 2.44 each was pushed out of in turn, and two buildings closer than a
+    // truck is wide (a house beside the grain elevator) pushed it into each other every frame: it read 9 m/s and did not move,
+    // forward or in reverse, for two minutes in a scripted fight. Now the contacts are settled over a few passes, and a truck
+    // wedged in a pocket between two is put out of it the way the pocket opens
+    const touch = (p) => { const dx = rig.x - p.x, dz = rig.z - p.z, rr = p.r + 1.5; return dx * dx + dz * dz < rr * rr - 1e-6; };
+    const pushOut = (p) => { const dx = rig.x - p.x, dz = rig.z - p.z, d = Math.hypot(dx, dz) || 0.01, rr = p.r + 1.5; rig.x = p.x + dx / d * rr; rig.z = p.z + dz / d * rr; };
+    const before = { x: rig.x, z: rig.z }; solid.push(...near);
+    for (let pass = 0; pass < 4 && solid.some(touch); pass++) for (const p of solid) if (touch(p)) pushOut(p);
+    if (solid.some(touch)) { // a pocket narrower than the truck: no spot clear of both, so the nearest that is: where their edges cross
+      let bx = rig.x, bz = rig.z, bd = Infinity;
+      for (let i = 0; i < solid.length; i++) for (let j = i + 1; j < solid.length; j++) {
+        const p = solid[i], q = solid[j], ra = p.r + 1.51, rb = q.r + 1.51, ex = q.x - p.x, ez = q.z - p.z, L = Math.hypot(ex, ez);
+        if (L < 1e-6 || L > ra + rb || L < Math.abs(ra - rb)) continue;
+        const a = (ra * ra - rb * rb + L * L) / (2 * L), h = Math.sqrt(Math.max(0, ra * ra - a * a)), mx = p.x + ex / L * a, mz = p.z + ez / L * a;
+        for (const sg of [1, -1]) {
+          const cx = mx - ez / L * h * sg, cz = mz + ex / L * h * sg, ahead = (cx - before.x) * rig.vx + (cz - before.z) * rig.vz > 0; // (the edge on the far side of the gap would put it through a gap narrower than itself)
+          const d = Math.hypot(cx - before.x, cz - before.z) + (ahead ? 1e3 : 0);
+          if (d < bd && !solid.some((o) => { const dx = cx - o.x, dz = cz - o.z, rr = o.r + 1.5; return dx * dx + dz * dz < rr * rr - 1e-6; })) { bd = d; bx = cx; bz = cz; }
+        }
       }
-    });
+      rig.x = bx; rig.z = bz; // (none found: it stays where the passes left it, and the slide below takes it out over the next frames)
+    }
+    // what it is against now, and the way out of the pocket if it is against more than one: away from all of them
+    const against = solid.filter((p) => { const dx = rig.x - p.x, dz = rig.z - p.z, rr = p.r + 1.5 + 0.05; return dx * dx + dz * dz < rr * rr; });
+    let ox = 0, oz = 0; for (const p of against) { const dx = rig.x - p.x, dz = rig.z - p.z, d = Math.hypot(dx, dz) || 0.01; ox += dx / d; oz += dz / d; }
+    const wedged = against.length > 1, ol = Math.hypot(ox, oz) || 1; ox /= ol; oz /= ol;
+    if (wedged) { // 2.44: against two or more at once, one response for all of them: what it had into any of them is taken away (none
+      // given back as a bounce, which summed over the contacts pumped it to 50 m/s against the pocket's edge), then it slides out
+      let most = 0;
+      for (let pass = 0; pass < 3; pass++) for (const p of against) {
+        const dx = rig.x - p.x, dz = rig.z - p.z, d = Math.hypot(dx, dz) || 0.01, nx = dx / d, nz = dz / d, into = -(rig.vx * nx + rig.vz * nz);
+        if (into <= 0) continue; most = Math.max(most, into); rig.vx += nx * into; rig.vz += nz * into;
+        if (pass === 0 && into > 12) out.push({ kind: 'crash', dmg: into > 30 ? 8 : 4, x: p.x, y: p.y, z: p.z, type: p.type });
+      }
+      if (most > 0) { rig.speed *= 0.55; rig.vx += ox * Math.min(most, 8) * 0.9; rig.vz += oz * Math.min(most, 8) * 0.9; }
+      return out;
+    }
+    for (const p of against) {
+      const dx = rig.x - p.x, dz = rig.z - p.z, d = Math.hypot(dx, dz) || 0.01, nx = dx / d, nz = dz / d, into = -(rig.vx * nx + rig.vz * nz);
+      if (into <= 0) continue;
+      rig.vx += nx * into * 1.25; rig.vz += nz * into * 1.25; rig.speed *= 0.55;
+      // 2.44: pressed into it, you slide round it the way your nose points, instead of standing against it with the throttle
+      // down and the wheel too slow to turn (a scripted driver stood against a barn for 70 s while the storm got all its wind back)
+      const tx = -nz, tz = nx, side = Math.sin(rig.heading) * tx + Math.cos(rig.heading) * tz, k = side >= 0 ? 1 : -1;
+      rig.vx += tx * k * Math.min(into, 8) * 0.9; rig.vz += tz * k * Math.min(into, 8) * 0.9; if (into > 12) out.push({ kind: 'crash', dmg: into > 30 ? 8 : 4, x: p.x, y: p.y, z: p.z, type: p.type });
+    }
     return out;
   }
 
@@ -508,4 +587,4 @@ export class World {
   }
 }
 
-export { HW0, HWD, hwDist, gridDist };
+export { HW0, HWD, hwDist, gridDist, KIT, ovalArc, ovalAt };

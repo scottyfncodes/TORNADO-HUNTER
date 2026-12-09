@@ -1,7 +1,7 @@
 // 2.40: what the storm costs the plains, and what the hunt saved. Pure: no three.js, no DOM (tests/hunt.test.mjs).
 // The hunt is scored on the damage it prevented, not on the storm it killed. Prevented against what? Against the same storm left
 // alone: at the start of every fight the same brain (src/instinct.js), from the same place, heading and seed, on the same plains,
-// is run with nobody chasing it for HUNT.life seconds (or as long as the hunt itself took, if that was longer). What it tears up
+// is run with nobody chasing it for HUNT.life seconds, however long the hunt itself takes (2.44). What it tears up
 // there is the potential damage. What the storm you hunted actually tore up is counted the same way, by the same ledger, as it
 // goes: actual damage. Prevented is the difference.
 //   A kill early, out in the fields, prevents nearly all of it. A kill after it has been through a town prevents only what it

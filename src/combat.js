@@ -432,7 +432,7 @@ export class Mission {
   hurt(n, key = 'hurt') {
     if (!this.rig.damage(n)) return false; this.stats.hits++; this.mercyT = TETHER.mercy; this.dmgBy[this.dist < this.reach + 10 ? 'close' : 'far'] += n; // 2.43: the wreck's advice reads it
     if (this.view === 'gun' && this.phase === 'chase') this.attackT = Math.max(this.attackT, FEEL.gunnerMercy); // hit on the gun, where you cannot dodge: it does not throw again at once
-    if (this.pursuit) this.ai.breathe(INSTINCT.hitBack); // 2.42: it landed one: it gets some wind back
+    if (this.pursuit) this.ai.breathe(INSTINCT.hitBack * this.chaseK); // 2.42: it landed one: it gets some wind back (2.44: the same seconds of chase in the short first one)
     if (this.view === 'drive' && this.phase === 'chase') this.attackT = Math.max(this.attackT, FEEL.wheelMercy); // and gives you a moment to get going again
     if (this.cr && !this.cr.dead) { this.cr.express('amused', 1.6); if (this.pursuit && !this.cr.busy && Math.random() < 0.35) this.cr.act('taunt'); }
     if (this.home) this.rec.busHits++; else if ((this.phase === 'chase' || this.phase === 'surge') && this.view === 'drive') this.rec.wheel[this.stage] = (this.rec.wheel[this.stage] || 0) + n;
@@ -703,7 +703,7 @@ export class Mission {
   // the storm's wind as the pursuit goes: tiring, then run down (the guns come up)
   chaseDown() {
     const a = this.ai, G = this.G;
-    if (!this.tiredSaid && a.wind < INSTINCT.tiring && this.phase === 'chase') { this.tiredSaid = true; this.call('IT IS TIRING: STAY ON IT', 'good', 1.2, 2); }
+    if (!this.tiredSaid && a.wind < INSTINCT.tiring && this.phase === 'chase') { this.tiredSaid = true; this.call('IT IS TIRING: STAY ON IT', 'good', 1.2, 1); } // (2.44: chatter: the coach line says it too)
     if (a.wind <= INSTINCT.winded && this.phase === 'chase') {
       this.runDown = true; this.runDownAt = this.time; this.rec.chase[this.stage] = +(this.time - (this.bandAt || 0)).toFixed(1); this.earn(6);
       G.hud.burst('rundown', 'RUN DOWN!', this.coach && !this.escaped ? 'PHASE 2 OF 5 · WEAKEN IT' : 'IT TURNS TO FIGHT', this.coach && !this.escaped ? 1600 : undefined); G.audio.ping && G.audio.ping(); G.audio.roar(0.6); G.fx.shake(4); this.clearCalls(); this.call('RUN DOWN: HOLD FIRE', 'good', 1.2, 4);
@@ -712,7 +712,9 @@ export class Mission {
     }
   }
   // a new band's pursuit: it bolts with the wind that band allows (tearFree: with what it got back)
-  freshRun(wind) { this.runDown = false; this.tiredSaid = false; this.bandAt = this.time; this.ai.rest(wind ?? INSTINCT.windBands[Math.min(this.stage, INSTINCT.windBands.length - 1)]); }
+  freshRun(wind) { this.runDown = false; this.bandAt = this.time; this.ai.rest(wind ?? INSTINCT.windBands[Math.min(this.stage, INSTINCT.windBands.length - 1)]); this.tiredSaid = this.ai.wind < INSTINCT.tiring; } // (2.44: a pursuit that starts tired, a break-away or a later band, is not news)
+  // 2.44: the first pursuit of a fight is the short one (INSTINCT.firstChase of its stamina); breaking away and later bands are not
+  get chaseK() { return this.stage === 0 && !this.escaped ? INSTINCT.firstChase : 1; }
 
   // ---- 2.40: what the storm feels, what it is told, and what it costs ----
   // itself: where it is and how strong (its bands left, and this band's strength), 0..1
@@ -760,11 +762,12 @@ export class Mission {
     }
     if (say) this.call(say[0], 'bad', 1.4, say[1]);
   }
-  // the hunt's measure, when it ends: the unopposed run carried to the horizon, and after a wreck the storm you were hunting
-  // carried on unopposed from where it is (src/hunt.js)
+  // the hunt's measure, when it ends: the unopposed run to the horizon, and after a wreck the storm you were hunting carried on
+  // unopposed from where it is (src/hunt.js). 2.44: the horizon is HUNT.life whatever the hunt took. It was the hunt's own length
+  // when that was longer, and with fights now longer than the 180 s it was, a slow hunt was measured against a storm left alone
+  // for longer: a bigger potential, and more of it 'prevented' (a sharp gunner graded below a thumb one on Agnes, the same seeds)
   measure(won) {
-    const T = this.time, H = Math.max(HUNT.life, T), s = this.storm;
-    if (this.base.t < H) this.base = simulate({ def: this.def, resume: this.base, until: H, rematch: this.rematch });
+    const T = this.time, H = HUNT.life, s = this.storm;
     if (!won && T < H) simulate({ def: this.def, seed: (this.mindSeed ^ 0x5bd1e995) >>> 0, until: H, rematch: this.rematch, from: { mind: this.ai, body: { x: s.x, z: s.z, vx: s.vx, vz: s.vz, moveX: this.ai.hx, moveZ: this.ai.hz, moveSpeed: 0 }, ledger: this.ledger, t: T, thin: s.thin, stage: this.stage, strength: this.sense().strength } });
     return report(this.base, this.ledger, T, H, !won && T < H);
   }
@@ -776,7 +779,7 @@ export class Mission {
     const pursuit = this.pursuit;
     // 2.42: how hard you are on it: the closer, the harder (only you: the crew follow you, they do not chase it). It is what tires it
     const P = INSTINCT.pressure, pressure = pursuit && !over && this.view === 'drive' && !this.home ? Math.pow(clamp((P[1] - d) / (P[1] - P[0]), 0, 1), 1.2) : 0; this.pressure = pressure;
-    a.step(dt, this.sense(), free ? this.hunters() : NONE, this.ledger.prey(), { think: free, pursuit, pressure });
+    a.step(dt, this.sense(), free ? this.hunters() : NONE, this.ledger.prey(), { think: free, pursuit, pressure, chase: this.chaseK });
     for (const e of a.events) this.instinct(e);
     if (pursuit && !over) this.chaseDown();
     // how fast: it prowls at INSTINCT.cruise of its run, and fear, desperation or a pounce take it to all of it (no rubber band:
