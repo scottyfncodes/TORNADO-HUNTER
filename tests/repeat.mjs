@@ -2,7 +2,7 @@
 // firstminute.mjs and fullfight.mjs judge every gameplay change, so a seeded fight under G.fast must play the same however fast the
 // machine is. Until 2.45 it did not: the same seed ran Skinny Pete down in 26.1 s in one fresh browser and 32.6 s in the next,
 // because the frame's camera shake, hit-stop, input clock and title-screen clock still ran on the real time (src/main.js, frame).
-// This plays the same seeded openings in two fresh browsers, one with its CPU slowed four times and left on the title, and between fights, longer (they play on into the hail, so the weather is left running between fights), and requires the two timelines to be identical, step for step, down to how many random numbers each has drawn. About ten minutes; run it whenever the frame loop or a reset between fights changes.
+// This plays the same seeded openings in two fresh browsers, one with its CPU slowed four times and left on the title, and between fights, longer (they play on into the hail, so the weather is left running between fights), and requires their sampled timelines (a sample every 0.5 s of game time, not every step) to be identical, down to how many random numbers each has drawn. About ten minutes; run it whenever the frame loop or a reset between fights changes.
 // Options: ONLY=pete,midnight  SEEDS=2,10  SECS=45 (game seconds an opening is played for)
 import { createRequire } from 'node:module';
 import { spawn } from 'node:child_process';
