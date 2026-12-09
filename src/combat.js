@@ -378,7 +378,7 @@ export class Mission {
     const ph = this.phase, d = this.dist;
     if (ph === 'chase' && this.sp.busy) return { label: 'FIRE', ready: false, fill: 0, hint: 'NOT NOW' }; // (the elevator coming down: nothing else)
     if (ph === 'chase' && !this.runDown) return { label: 'FIRE', ready: false, fill: 1 - this.ai.wind / Math.max(0.01, this.ai.windMax), hint: 'RUN IT DOWN' }; // (2.41: the button fills as it tires)
-    if (ph === 'chase') { const reach = d <= this.zone * FEEL.wheelGunRange; return { label: 'FIRE', ready: reach, hot: reach && this.openT > 0, hold: true, fill: 0, hint: !reach ? `${Math.max(5, Math.round((d - this.zone * FEEL.wheelGunRange) / 5) * 5)} M` : this.openT > 0 ? 'IT IS OPEN' : 'HOLD' }; } // (2.42)
+    if (ph === 'chase') { const reach = d <= this.zone * FEEL.wheelGunRange; return { label: 'FIRE', ready: reach, hot: reach && this.openT > 0, hold: true, fill: 0, hint: !reach ? `${Math.max(5, Math.round((d - this.zone * FEEL.wheelGunRange) / 5) * 5)} M` : this.openT > 0 ? 'IT IS OPEN' : 'KEEP FIRING' }; } // (2.42) (HOLD until 2.45: on a fire button that reads as cease fire)
     if (ph === 'stagger') { const post = this.atPost(); return { label: 'HARPOON', ready: !!post && !this.harpoonFly, danger: !!post && this.guard === 'open', hot: !!post && this.guard === 'open', fill: this.anchors.length / this.posts.length, hint: post ? (this.guard === 'open' ? 'NOW' : 'GUARDED') : `${this.anchors.length}/${this.posts.length} · ${Math.ceil(this.staggerT)} s` }; }
     if (ph === 'rip') return this.dropped ? { label: 'DEPLOY', ready: true, danger: true, fill: 0, hint: `${Math.ceil(this.hookT)} s` } : { label: 'DOROTHY', ready: false, fill: 0, hint: `${Math.max(0, Math.round((this.ringDist - this.dropR) / 5) * 5)} M` };
     if (ph === 'dorothy') return { label: 'DOROTHY', ready: false, fill: 0, hint: 'AWAY' };
@@ -710,8 +710,8 @@ export class Mission {
   runItDown() {
     const G = this.G;
     this.runDown = true; this.runDownAt = this.time; this.rec.chase[this.stage] = +(this.time - (this.bandAt || 0)).toFixed(1); this.earn(6);
-    G.hud.burst('rundown', 'RUN DOWN!', this.coach && !this.escaped ? 'PHASE 2 OF 5 · WEAKEN IT' : 'IT TURNS TO FIGHT', this.coach && !this.escaped ? 1600 : undefined); G.audio.ping && G.audio.ping(); G.audio.roar(0.6); G.fx.shake(4); this.clearCalls(); this.call('RUN DOWN: HOLD FIRE', 'good', 1.2, 4);
-    this.note('RUN DOWN: HOLD FIRE AND KEEP DRIVING', this.lesson && !this.lesson.finished ? null : () => (this.G.input.usingTouch ? 'HIT IT WHEN IT IS OPEN · TURRET TO AIM IT YOURSELF' : 'HIT IT WHEN IT IS OPEN · F FOR THE TURRET'));
+    G.hud.burst('rundown', 'RUN DOWN!', this.coach && !this.escaped ? 'PHASE 2 OF 5 · WEAKEN IT' : 'IT TURNS TO FIGHT', this.coach && !this.escaped ? 1600 : undefined); G.audio.ping && G.audio.ping(); G.audio.roar(0.6); G.fx.shake(4); this.clearCalls(); this.call('RUN DOWN: OPEN FIRE', 'good', 1.2, 4);
+    this.note('RUN DOWN: KEEP FIRING, KEEP DRIVING', this.lesson && !this.lesson.finished ? null : () => (this.G.input.usingTouch ? 'HIT IT WHEN IT IS OPEN · TURRET TO AIM IT YOURSELF' : 'HIT IT WHEN IT IS OPEN · F FOR THE TURRET'));
     if (this.cr) { this.cr.stop(); this.cr.act('roar', { speed: 1.2, on: { impact: () => this.cr.release() } }); } this.attackT = Math.max(this.attackT, 1.6); // it turns round and roars at you
   }
   // a new band's pursuit: it bolts with the wind that band allows (tearFree: with what it got back)
@@ -1011,7 +1011,7 @@ export class Mission {
     const c = this.cr, ca = c && c.action;
     if (!this.result && ca && ca.name === 'swipe' && ca.beat < 2 && this.view === 'drive') return 'SWIPE: BRAKE OR GET OUT OF ITS REACH';
     if (!this.result && ca && ca.name === 'slam' && ca.beat < 2 && this.view === 'drive') return 'SLAM: GET OUT OF THE CIRCLE';
-    if (!this.result && this.grab && this.view === 'drive') return 'IT HAS YOU: HOLD FIRE ON IT TO BREAK FREE';
+    if (!this.result && this.grab && this.view === 'drive') return 'IT HAS YOU: KEEP FIRING ON IT TO BREAK FREE';
     if (this.lesson && !this.result && this.view === 'drive') { const l = this.lesson.line(this.lessonView(), this.G.input.usingTouch); if (l) { this.lesson.shownAt = this.time; return l; } } // 2.43: the first storm's lesson
     if (ph === 'chase') {
       if (this.view === 'gun') {
@@ -1037,7 +1037,7 @@ export class Mission {
       if (this.openT > 0) return 'IT IS OPEN: FIRE!';
       // 2.43: the ring is its reach. Outside it can only throw; inside it swipes and slams, and is open longer after
       if (this.inReach) return 'INSIDE ITS REACH · DODGE, FIRE WHEN IT OPENS';
-      return this.G.input.usingTouch ? 'HOLD FIRE · OUTSIDE THE RING IT CAN ONLY THROW' : 'HOLD SPACE TO FIRE · OUTSIDE THE RING IT CAN ONLY THROW';
+      return this.G.input.usingTouch ? 'KEEP FIRING · OUTSIDE THE RING IT CAN ONLY THROW' : 'HOLD SPACE TO FIRE · OUTSIDE THE RING IT CAN ONLY THROW';
     }
     if (ph === 'stagger') { // 2.42: RESTRAIN
       const post = this.atPost(), n = this.anchors.length, N = this.posts.length, np = this.nearestPost();
