@@ -118,7 +118,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     await new Promise((r) => setTimeout(r, 600));
     const browser = await chromium.launch(); const page = await browser.newPage({ viewport: { width: 844, height: 390 } });
     const errors = []; page.on('pageerror', (e) => errors.push(String(e)));
-    await page.goto(URL); await page.waitForFunction(() => window.__G && window.__G.ui && document.getElementById('loading').hidden, null, { timeout: 60000 });
+    await page.goto(URL); await page.waitForFunction(() => window.__G && window.__G.ui && document.getElementById('loading').hidden && window.__G.world.groundReady, null, { timeout: 60000 });
     const rows = [];
     for (const id of (process.env.ONLY || 'pete,agnes,sisters,midnight').split(',')) for (const skill of SKILLS) for (const rig of RIGS) for (let seed = 1; seed <= RUNS; seed++) for (const driver of DRIVERS) {
       const F = await fight(page, { id, skill, seed, rig, driver }); rows.push({ id, skill, rig, seed, ...F });

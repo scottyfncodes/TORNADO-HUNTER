@@ -141,7 +141,7 @@ export class World {
     const detail = tex(new Uint8Array([128, 128, 128, 128]), 1), uDetail = { value: detail };
     // (src/main.js calls this once the title is up: one pattern at a time, a few frames apart, so no frame is held long)
     this.finishGround = () => { if (this.detailData) return; const out = this.detailData = new Uint8Array(512 * 512 * 4); let i = 0;
-      const next = () => { pack(out, i, detailPattern(i, 512)); if (++i < 4) return setTimeout(next, 30); const old = uDetail.value; uDetail.value = this.detail = tex(out, 512); old.dispose(); }; next(); };
+      const next = () => { pack(out, i, detailPattern(i, 512)); if (++i < 4) return setTimeout(next, 30); const old = uDetail.value; uDetail.value = this.detail = tex(out, 512); old.dispose(); this.groundReady = true; }; next(); }; // (groundReady: tests wait for it before a seeded fight, src/main.js frame)
     const mat = new THREE.DataTexture(this.matMask, 512, 512); mat.generateMipmaps = true; mat.minFilter = THREE.LinearMipmapLinearFilter; mat.magFilter = THREE.LinearFilter; mat.needsUpdate = true;
     this.detail = detail;
     this.ground = new THREE.Mesh(g, new THREE.ShaderMaterial({

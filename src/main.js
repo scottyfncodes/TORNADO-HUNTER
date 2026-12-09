@@ -19,6 +19,7 @@ import { grade, better } from './grade.js';
 import { dayKey, dailyFor, extendStreak } from './daily.js';
 import { Film } from './film.js';
 import { GOV, governed, step } from './governor.js';
+import { makeClock, tickClock } from './clock.js';
 
 const $ = (id) => document.getElementById(id);
 const canvas = $('view');
@@ -240,13 +241,13 @@ function attractCamera(dt, t) {
 }
 
 // ---- frame ----
-let last = performance.now(), simT = 0;
+const clock = makeClock(performance.now()); let simT = 0; // (src/clock.js: the real clock in play, a fixed one under G.fast)
 const QS = new URLSearchParams(location.search), PERF = QS.has('perf'), BENCH = QS.has('bench'); let perf = null; // 2.33: ?perf, a readout for measuring a real device (src/perf.js); 2.34: ?bench plays fixed scenes with it (src/bench.js). Without them neither module is loaded
 function frame(now) {
   requestAnimationFrame(frame); if (perf) perf.begin();
-  const raw = Math.min(0.1, (now - last) / 1000); last = now; govern(raw);
-  const dtBase = Math.min(0.05, raw), fx = G.fx, m = G.mission;
-  input.tick(now / 1000);
+  const m = G.mission, { raw, fixed, restart, inT } = tickClock(clock, now, G.fast, m); if (restart) simT = 0; if (!fixed) govern(raw); // (the governor holds under the fixed clock)
+  const dtBase = Math.min(0.05, raw), fx = G.fx;
+  input.tick(inT);
   if (input.take('pause', 0.3)) { if (G.state === 'playing') G.setPaused(!G.paused); else if (G.paused) G.setPaused(false); }
   let dt = dtBase;
   if (G.paused) dt = 0; else if (fx.stopT > 0) { fx.stopT -= raw; dt = 0; } else if (fx.slowT > 0) { fx.slowT -= raw; dt *= 0.3; }
@@ -304,7 +305,7 @@ async function boot() {
   try { await document.fonts.ready; } catch { /* fonts are a nicety */ }
   if (PERF || BENCH) perf = G.perf = await import('./perf.js').then((P) => P.perfOverlay(renderer, quality, G)).catch((e) => { console.warn('perf overlay', e); return null; });
   prog(1); $('loading').hidden = true;
-  last = performance.now(); requestAnimationFrame(frame);
+  clock.last = performance.now(); requestAnimationFrame(frame);
   setTimeout(() => G.world.finishGround(), 250); // 2.35: the ground's close detail, made while the title is up (src/world.js)
   if (BENCH && perf) import('./bench.js').then((B) => B.runBench(G, quality)).catch((e) => console.warn('bench', e)); // 2.34: ?bench, the fixed scenes for measuring a device
   if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});

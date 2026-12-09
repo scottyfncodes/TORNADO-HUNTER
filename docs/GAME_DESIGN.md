@@ -181,6 +181,22 @@ The Daily Storm opens on the title once the first storm has been beaten, so nobo
 
 ---
 
+## Repeatable simulations (2.45, in development)
+
+Nothing a player sees or plays changed. The browser simulations (`tests/firstminute.mjs`, `tests/fullfight.mjs`) judge every gameplay change, and until now the same commit and seed did not play the same twice (2.44's validation record: 26.13, 32.6 and 32.6 s for one run-down). A seeded fight under `G.fast` now plays identically however fast the machine is and however long it sat on the title or between fights. Five things leaked the real time, or the time spent on the title, into a fight:
+
+| Leak | What it did | Fix |
+|---|---|---|
+| The frame clock | Hit-stop, the camera shake (which draws a random number every frame), the HUD, the sky, the input clock and the quality governor ran on the real frame time; the sim clock carried the title's time into the fight, and the funnel's thrash reads it | `src/clock.js`: under `G.fast` with a mission, every clock takes the fixed 1/60 s step, the sim clock restarts at each fight and the governor holds its level. In play the real clock is unchanged (`tests/clock.test.mjs` checks it against the old computation) |
+| The ground's detail textures | Built on timers once the title is up; each new texture takes an id from `Math.random`, so one finished inside a fight drew from its seeded stream | `World.groundReady`; the harnesses wait for it |
+| The dust pool | Not cleared between fights; a full pool draws a random number to pick what it recycles | `Fx.reset` clears it |
+| The trails' own stream | Carried on from the last fight, advanced by the frames between | `Fx.reset` restarts it |
+| The lens-hit timer | A fight that ended in hail left it running down on the title by the real time, so the next fight's first lens hit, and the six random numbers it draws, came at a different step | `Weather.begin` resets it |
+
+`tests/repeat.mjs` holds this: it plays seeded openings in two fresh browsers, one with its CPU slowed four times and left longer on the title and between fights, plays on into the hail, and requires their timelines, sampled every 0.5 s of game time (not every step), to agree at every sample, down to how many random numbers each has drawn. It fails on 2.44 (four of four openings part, run-downs up to 4.6 s apart) and on each partial fix above, and passes with all five.
+
+**Validation (2.45).** `fullfight.mjs` run twice at once on the final commit: byte-identical output, 96 fights, 6/6 checks each (before the lens-hit fix the same pair passed its checks but parted at Skinny Pete thumb 1, 147 s in, and differed in 14 of the 96 fights). `firstminute.mjs` run twice at once on the final commit: byte-identical output, 683/683 checks each, run-down medians 32.8 s for a good driver and 39.44 s for a sloppy one, sloppy past a minute in 0 of 48 storms. Unit 157/157, `e2e.mjs` 493/493, `layout.mjs` 346/346, `windbreaks.mjs` 16/16. No threshold, tuning number or balance changed. One finding left as it is: under `G.fast` the weather takes one step a frame while the fight takes several, so a test's hail comes later in game time than a player's (80 to 120 s into a fight at `G.fast` 4); it is the same in every run, and changing it would move every calibrated test number.
+
 ## Fair ground (2.44)
 
 *A first chase that is short, buildings that never hold the truck, and one ruler per storm.*
