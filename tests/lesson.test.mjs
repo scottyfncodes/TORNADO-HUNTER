@@ -50,7 +50,7 @@ test('what a lesson teaches waits for it: crosswinds, the beam, herding and the 
 test('weaken: hold FIRE, stay outside the ring, fire into the opening, then (later) the turret', () => {
   const L = new Lesson(); const w = (o) => view({ step: 'weaken', runDown: true, dist: 220, inRange: true, ...o });
   run(L, view({ steering: true }), 3); run(L, view({ dist: 200 }), 8.5);
-  assert.match(L.line(w(), true), /HOLD FIRE/);
+  assert.match(L.line(w(), true), /HOLD THE FIRE BUTTON/);
   run(L, w({ holding: true }), 2.1); assert.equal(L.current.id, 'ring');
   assert.match(L.line(w({ inReach: true, dist: 120 }), true), /TOO CLOSE/);
   run(L, w({ inReach: true, dist: 120 }), 5); assert.equal(L.current.id, 'ring', 'inside its reach it is not learnt');

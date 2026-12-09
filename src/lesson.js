@@ -23,7 +23,7 @@ const STEPS = [
     done: () => true },
   // 2 · WEAKEN
   { id: 'fire', step: 'weaken', wheel: true, min: 2, max: 9,
-    line: (m, t) => (t ? 'HOLD FIRE · THE TURRET AIMS ITSELF' : 'HOLD SPACE TO FIRE · THE TURRET AIMS ITSELF'),
+    line: (m, t) => (t ? 'HOLD THE FIRE BUTTON · THE TURRET AIMS ITSELF' : 'HOLD SPACE TO FIRE · THE TURRET AIMS ITSELF'),
     done: (m, L) => L.held > 1 },
   { id: 'ring', step: 'weaken', wheel: true, min: 4, max: 14,
     line: (m) => (m.inReach ? 'TOO CLOSE · GET OUT OF THE RING: ITS REACH' : 'STAY OUTSIDE THE RING · THERE IT CAN ONLY THROW'),

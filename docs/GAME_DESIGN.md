@@ -242,6 +242,21 @@ What this says, and what it does not:
 
 **Open gate failures (not waived).** Against the step 0 floors, which stand unchanged as the gates: (1) the day telegraph, ring and disc, under both floors in every 2.45 run; (2) the readability measurement itself is not repeatable, so no single run can pass or fail a floor. Neither is waived. Before Phase 5 step 1: the readability measurement made repeatable (the fixed clock and a seed, as `tests/repeat.mjs` uses since 2.45); the day telegraph's drop found, when and why, in its own change, without touching the telegraph to pass the measurement; and the floors kept as they are unless repeatable evidence is reviewed and a change approved.
 
+## The fight says "keep firing" (2.45, in development)
+
+In English *hold fire* means stop shooting. Until 2.45 the fight said it in six places and meant the opposite: the run-down call (RUN DOWN: HOLD FIRE), its coach line, the coach line outside the ring, the grab (IT HAS YOU: HOLD FIRE ON IT TO BREAK FREE), the first lesson's line, and the fire button's own label, HOLD, which it shows for most of the weaken phase (in a scripted Skinny Pete fight, at the wheel, from 31 s to 100 s it read HOLD whenever the storm was not open). A player who does what the words say stops shooting.
+
+| Where | Until 2.45 | 2.45 |
+|---|---|---|
+| Run-down call | RUN DOWN: HOLD FIRE | RUN DOWN: OPEN FIRE |
+| Run-down coach line | RUN DOWN: HOLD FIRE AND KEEP DRIVING | RUN DOWN: KEEP FIRING, KEEP DRIVING |
+| Coach line, outside the ring (touch) | HOLD FIRE · OUTSIDE THE RING IT CAN ONLY THROW | KEEP FIRING · OUTSIDE THE RING IT CAN ONLY THROW |
+| Grabbed, at the wheel | IT HAS YOU: HOLD FIRE ON IT TO BREAK FREE | IT HAS YOU: KEEP FIRING ON IT TO BREAK FREE |
+| First lesson (touch) | HOLD FIRE · THE TURRET AIMS ITSELF | HOLD THE FIRE BUTTON · THE TURRET AIMS ITSELF |
+| Fire button, in range, not open | HOLD | KEEP FIRING |
+
+Only words changed; no timing, damage or threshold. tests/wording.test.mjs fails on any string in src/ that says HOLD FIRE, or HOLD alone (it fails on the 2.44 sources). The keyboard lines (HOLD SPACE TO FIRE) were already plain and are unchanged. The table at "The first 60 seconds" above records what 2.44 said and is left as it was.
+
 ## Repeatable simulations (2.45, in development)
 
 Nothing a player sees or plays changed. The browser simulations (`tests/firstminute.mjs`, `tests/fullfight.mjs`) judge every gameplay change, and until now the same commit and seed did not play the same twice (2.44's validation record: 26.13, 32.6 and 32.6 s for one run-down). A seeded fight under `G.fast` now plays identically however fast the machine is and however long it sat on the title or between fights. Five things leaked the real time, or the time spent on the title, into a fight:
