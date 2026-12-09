@@ -6,6 +6,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { rig } from './driving.lib.mjs';
 import { Chase } from '../src/chase.js';
+import fs from 'node:fs';
 import { FEEL } from '../src/config.js';
 import { World, KIT, ovalArc } from '../src/world.js';
 
@@ -67,4 +68,35 @@ test('across a cell edge: an elevator in the next cell is seen out to the end of
   const el = elevator(93, 40);
   assert.equal(lay(el, 112, 40), false, 'laid 0.4 m off the annex\'s end');
   assert.equal(lay(el, 121, 40), true, 'not laid 9.4 m past it');
+});
+
+// the worst a cell edge can do: World.near() hands buildings back by the 96 m cell their middle is in, so the one a ramp most
+// easily misses has its middle just inside a cell's edge and reaches furthest across it. The elevator reaches 18.6 m along its
+// annex and is kept 9 m clear of: 27.6 m (it was looked for out to 26 m, and a ramp 26 to 27.6 m off the end of its annex, in the
+// next cell, was laid 7.4 m from it). Every heading of the annex, its middle at the edge and a little in from it
+test('a cell edge at its worst: the elevator\'s middle just inside it, its annex reaching across it, at every heading', () => {
+  const [L, r] = KIT.elevator.oval, reach = L + r + 9;
+  for (let k = 0; k < 16; k++) for (const e of [0.01, 0.5, 1.6, 4, 12]) {
+    const rot = k / 16 * Math.PI * 2, ux = Math.cos(rot), uz = -Math.sin(rot); // (the annex's way in the world: local +x)
+    const edge = (u) => (u > 1e-9 ? 96 - e : u < -1e-9 ? e : 48), el = elevator(edge(ux), edge(uz), rot);
+    const at = (d) => lay(el, el.x + ux * d, el.z + uz * d);
+    assert.equal(at(reach - 0.05), false, `laid 8.95 m off the end of the annex (heading ${k}/16, ${e} m in from the edge)`);
+    assert.equal(at(reach + 0.05), true, `not laid 9.05 m off the end of the annex (heading ${k}/16, ${e} m in from the edge)`);
+  }
+});
+
+// and every building in the real world (assets/models/terrain_scatter.json, as World.layout lays it), each type at the largest it
+// is laid, at the worst edge: a ramp just inside its 9 m is not laid, just outside it is. A building that reached further than the
+// ramp looks would fail here
+test('every building as the world lays it, at its largest, at the worst cell edge: kept 9 m clear', () => {
+  const w = Object.create(World.prototype); w.env = { low: false };
+  w.layout(JSON.parse(fs.readFileSync(new URL('../assets/models/terrain_scatter.json', import.meta.url))));
+  const big = {}; for (const p of w.placements) { const kit = KIT[p.type]; if (kit && !kit.deco && !kit.soft && !(big[p.type] >= p.scale)) big[p.type] = p.scale; }
+  assert.ok(big.elevator && big.barn && big.house, `the world's buildings were laid (${Object.keys(big).join(', ')})`);
+  for (const [type, scale] of Object.entries(big)) {
+    const kit = KIT[type], p = { type, kit, x: 96 - 0.01, z: 40, y: 0, rot: 0, scale, r: (kit.r || 0) * scale, state: 0 };
+    const reach = (kit.oval ? (kit.oval[0] + kit.oval[1]) * scale : p.r || 3) + 9;
+    assert.equal(lay(p, p.x + reach - 0.05, p.z), false, `${type} (scale ${scale}): laid 8.95 m from it`);
+    assert.equal(lay(p, p.x + reach + 0.05, p.z), true, `${type} (scale ${scale}): not laid 9.05 m from it`);
+  }
 });
