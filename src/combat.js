@@ -704,12 +704,15 @@ export class Mission {
   chaseDown() {
     const a = this.ai, G = this.G;
     if (!this.tiredSaid && a.wind < INSTINCT.tiring && this.phase === 'chase') { this.tiredSaid = true; this.call('IT IS TIRING: STAY ON IT', 'good', 1.2, 1); } // (2.44: chatter: the coach line says it too)
-    if (a.wind <= INSTINCT.winded && this.phase === 'chase') {
-      this.runDown = true; this.runDownAt = this.time; this.rec.chase[this.stage] = +(this.time - (this.bandAt || 0)).toFixed(1); this.earn(6);
-      G.hud.burst('rundown', 'RUN DOWN!', this.coach && !this.escaped ? 'PHASE 2 OF 5 · WEAKEN IT' : 'IT TURNS TO FIGHT', this.coach && !this.escaped ? 1600 : undefined); G.audio.ping && G.audio.ping(); G.audio.roar(0.6); G.fx.shake(4); this.clearCalls(); this.call('RUN DOWN: HOLD FIRE', 'good', 1.2, 4);
-      this.note('RUN DOWN: HOLD FIRE AND KEEP DRIVING', this.lesson && !this.lesson.finished ? null : () => (this.G.input.usingTouch ? 'HIT IT WHEN IT IS OPEN · TURRET TO AIM IT YOURSELF' : 'HIT IT WHEN IT IS OPEN · F FOR THE TURRET'));
-      if (this.cr) { this.cr.stop(); this.cr.act('roar', { speed: 1.2, on: { impact: () => this.cr.release() } }); } this.attackT = Math.max(this.attackT, 1.6); // it turns round and roars at you
-    }
+    if (a.wind <= INSTINCT.winded && this.phase === 'chase') this.runItDown();
+  }
+  // run down: the guns come up. (2.45: its own step, so ?bench's gun scene comes to the gun the way a fight does)
+  runItDown() {
+    const G = this.G;
+    this.runDown = true; this.runDownAt = this.time; this.rec.chase[this.stage] = +(this.time - (this.bandAt || 0)).toFixed(1); this.earn(6);
+    G.hud.burst('rundown', 'RUN DOWN!', this.coach && !this.escaped ? 'PHASE 2 OF 5 · WEAKEN IT' : 'IT TURNS TO FIGHT', this.coach && !this.escaped ? 1600 : undefined); G.audio.ping && G.audio.ping(); G.audio.roar(0.6); G.fx.shake(4); this.clearCalls(); this.call('RUN DOWN: HOLD FIRE', 'good', 1.2, 4);
+    this.note('RUN DOWN: HOLD FIRE AND KEEP DRIVING', this.lesson && !this.lesson.finished ? null : () => (this.G.input.usingTouch ? 'HIT IT WHEN IT IS OPEN · TURRET TO AIM IT YOURSELF' : 'HIT IT WHEN IT IS OPEN · F FOR THE TURRET'));
+    if (this.cr) { this.cr.stop(); this.cr.act('roar', { speed: 1.2, on: { impact: () => this.cr.release() } }); } this.attackT = Math.max(this.attackT, 1.6); // it turns round and roars at you
   }
   // a new band's pursuit: it bolts with the wind that band allows (tearFree: with what it got back)
   freshRun(wind) { this.runDown = false; this.bandAt = this.time; this.ai.rest(wind ?? INSTINCT.windBands[Math.min(this.stage, INSTINCT.windBands.length - 1)]); this.tiredSaid = this.ai.wind < INSTINCT.tiring; } // (2.44: a pursuit that starts tired, a break-away or a later band, is not news)
