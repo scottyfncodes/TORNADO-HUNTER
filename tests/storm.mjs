@@ -23,7 +23,7 @@ const { chromium } = require('playwright');
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const PORT = 8000 + Math.floor(Math.random() * 900), URL = `http://127.0.0.1:${PORT}/`;
 const server = spawn('python3', ['-m', 'http.server', String(PORT), '--bind', '127.0.0.1'], { cwd: ROOT, stdio: 'ignore' });
-const RESULT = {};
+const RESULT = {}, GUNFAIL = [];
 
 async function open(browser, width, height) {
   const page = await browser.newPage({ viewport: { width, height }, deviceScaleFactor: 2 });
@@ -40,6 +40,13 @@ async function open(browser, width, height) {
     const H = window.__H = { OD, B, P, THREE, frame,
       async scene(id, storm, gun) { const sc = { ...B.SCENES.find((s) => s.id === id) }; if (storm) sc.storm = storm; if (gun !== undefined) sc.gun = gun; G.paused = false; await B.setScene(G, sc); const m = G.mission; while (m.time < 3) await frame(); return m; },
       freeze() { G.paused = true; },
+      // (2.45) on the gun, really: src/bench.js gunView (the camera at the gunner's eye, down the gun's line, the weapon drawn), and
+      // the weapon's own pixels in the finished picture, the frame drawn with it and without it. Until 2.45 the gun scene had been
+      // measured from the wheel since 2.42 (the turret waits for the run-down), and nothing said so
+      onGun() { const v = H.B.gunView(G), root = G.mission.gn.root, was = root.visible, W = gl.drawingBufferWidth, Hh = gl.drawingBufferHeight, a = new Uint8Array(W * Hh * 4), b = new Uint8Array(W * Hh * 4);
+        H.draw(); gl.readPixels(0, 0, W, Hh, gl.RGBA, gl.UNSIGNED_BYTE, a); root.visible = false; H.draw(); gl.readPixels(0, 0, W, Hh, gl.RGBA, gl.UNSIGNED_BYTE, b); root.visible = was;
+        let n = 0, low = 0; for (let i = 0; i < a.length; i += 4) if (Math.abs(a[i] - b[i]) + Math.abs(a[i + 1] - b[i + 1]) + Math.abs(a[i + 2] - b[i + 2]) > 24) { n++; if ((i >> 2) < W * Hh / 2) low++; }
+        v.weaponPx = +(n / (W * Hh)).toFixed(4); v.weaponLow = n ? +(low / n).toFixed(2) : 0; v.ok = v.ok && v.weaponPx > 0.01 && v.weaponLow > 0.6; return v; },
       // the parts, as objects to hide: the storm's own, the sky's and the effects'
       parts() { const m = G.mission, s = m.storm, o = { funnel: [s.funnel], skirt: s.skirt ? [s.skirt] : [], debris: [s.debris], 'flying cows': s.cows ? [s.cows] : [], 'wall cloud': [G.sky.wall], rain: [G.sky.rain], dust: [G.fx.dustBatch.mesh] };
         if (m.sats && m.sats.length) o.satellites = m.sats.flatMap((q) => [q.storm.group, q.mark]); return o; },
@@ -91,10 +98,11 @@ try {
         const frame = H.cost([]); cost.frame = { ms: +frame.with.toFixed(1) };
         const vis = all.filter((o) => o.visible); cost['whole storm'] = { ms: +H.alone(vis).toFixed(1), ...H.tally(vis) };
         for (const [k, list] of Object.entries(parts)) { const v = list.filter((o) => o.visible); if (!v.length) continue; cost[k] = { ms: +H.alone(v).toFixed(1), ...H.tally(v) }; }
-        return { regions: reg, od, cost, frameMs: frame.with };
+        return { regions: reg, od, cost, frameMs: frame.with, view: gun ? H.onGun() : null };
       }, [storm, gun]);
       const key = gun ? `${storm} on the gun` : storm; RESULT[label][key] = R;
       console.log(`\n${key}: frame ${R.frameMs.toFixed(0)} ms in software`);
+      if (R.view) { console.log(`  view: ${JSON.stringify(R.view)}`); if (!R.view.ok) GUNFAIL.push(`${label} ${key}`); }
       for (const r of ['screen', 'base', 'storm']) console.log(`  layers, all, ${r.padEnd(6)} ${fmt(R.od.all[r])}`);
       for (const [k, v] of Object.entries(R.od.byPart)) console.log(`  layers, ${k.padEnd(11)} screen ${v.screen.shaded.toFixed(2)}, base ${v.base ? v.base.shaded.toFixed(2) : '-'}, storm ${v.storm ? v.storm.shaded.toFixed(2) : '-'} (max ${Math.max(v.screen.max)})`);
       for (const [k, v] of Object.entries(R.cost)) if (k !== 'frame') console.log(`  cost, ${k.padEnd(12)} ${String(v.ms).padStart(6)} ms (${Math.round(v.ms / R.frameMs * 100)}% of the frame) · ${v.calls} calls, ${v.tris} tris`);
@@ -107,7 +115,7 @@ try {
         const m = await H.scene('gun', storm); const t0 = m.time; while (m.time - t0 < 2.5) await H.frame(); H.freeze(); for (let i = 0; i < 4; i++) await H.frame();
         const s = m.storm, c = G.camera.position, hp = s.heart.clone(), toCam = c.clone().sub(hp).normalize(), side = new THREE.Vector3().crossVectors(toCam, new THREE.Vector3(0, 1, 0)).normalize(), up = new THREE.Vector3().crossVectors(side, toCam).normalize();
         const ring = (r, n = 32) => Array.from({ length: n }, (_, i) => { const a = i / n * Math.PI * 2; return hp.clone().addScaledVector(side, Math.cos(a) * r).addScaledVector(up, Math.sin(a) * r).addScaledVector(toCam, 1); });
-        const R = s.heartR; out[storm] = { heartR: +R.toFixed(1), heartK: +s.heartK.toFixed(2), night: +G.sky.uniforms.uNight.value.toFixed(2), ...H.compare(H.sample([hp, ...ring(R * 0.25, 8), ...ring(R * 0.45, 12)]), H.sample(ring(R * 2.2, 32))) };
+        const R = s.heartR; out[storm] = { view: H.onGun(), heartR: +R.toFixed(1), heartK: +s.heartK.toFixed(2), night: +G.sky.uniforms.uNight.value.toFixed(2), ...H.compare(H.sample([hp, ...ring(R * 0.25, 8), ...ring(R * 0.45, 12)]), H.sample(ring(R * 2.2, 32))) };
       }
       // telegraphs: one 26 m ahead of the truck, half closed, by day (Agnes) and at night (Old Midnight)
       for (const storm of ['agnes', 'midnight']) {
@@ -122,16 +130,17 @@ try {
     });
     RESULT.readability = read; console.log('\nreadability (finished picture)');
     for (const [k, v] of Object.entries(read)) if (v.ring) { console.log(`  ${k}: ring ${v.ring.ratio}:1, colour distance ${v.ring.dist} (${v.ring.rgb[0]} on ${v.ring.rgb[1]}); disc ${v.disc.ratio}:1, ${v.disc.dist}`); }
-      else console.log(`  heart, ${k}${v.night ? ' (night)' : ''}: ${v.ratio}:1 against the funnel round it, colour distance ${v.dist} (${v.rgb[0]} on ${v.rgb[1]}), heart radius ${v.heartR} m`);
+      else { console.log(`  heart, ${k}${v.night ? ' (night)' : ''}: ${v.ratio}:1 against the funnel round it, colour distance ${v.dist} (${v.rgb[0]} on ${v.rgb[1]}), heart radius ${v.heartR} m, glow ${v.heartK}`); console.log(`    view: ${JSON.stringify(v.view)}`); if (!v.view.ok) GUNFAIL.push(`heart, ${k}`); }
     // 1, as played: the translucent layers in the five ?bench scenes, a frame a second for six seconds of each
     const live = await page.evaluate(async () => {
       const G = window.__G, H = window.__H, out = {};
       for (const sc of H.B.SCENES) { G.paused = false; await H.B.setScene(G, sc); const m = G.mission; while (m.time < 2.5) await H.frame(); const v = [];
-        for (let i = 0; i < 6; i++) { const t0 = m.time; while (m.time - t0 < 1) await H.frame(); const reg = H.OD.stormRegions(G.renderer, G.camera, m.storm), r = H.OD.measure(G.renderer, G.scene, G.camera, G, { base: reg.base }, { parts: false }); v.push({ screen: r.all.screen.shaded, base: r.all.base ? r.all.base.shaded : null, max: r.all.screen.max }); }
+        for (let i = 0; i < 6; i++) { const t0 = m.time; while (m.time - t0 < 1) await H.frame(); const reg = H.OD.stormRegions(G.renderer, G.camera, m.storm), r = H.OD.measure(G.renderer, G.scene, G.camera, G, { base: reg.base }, { parts: false }); v.push({ screen: r.all.screen.shaded, base: r.all.base ? r.all.base.shaded : null, max: r.all.screen.max, ...(sc.gun ? { view: H.B.gunView(G) } : {}) }); }
         out[sc.id] = v; }
       return out;
     });
     RESULT.live = live; console.log('\ntranslucent layers as the bench scenes play (a frame a second, six seconds)');
+    for (const [k, v] of Object.entries(live)) { const g = v.filter((q) => q.view); if (!g.length) continue; const bad = g.filter((q) => !q.view.ok); console.log(`  ${k} scene, as played: on the turret at ${g.length - bad.length} of ${g.length} samples${bad.length ? ': ' + JSON.stringify(bad[0].view) : ''}`); if (bad.length) GUNFAIL.push(`${k} scene, as played`); }
     for (const [k, v] of Object.entries(live)) { const s = v.map((q) => q.screen), b = v.map((q) => q.base).filter((q) => q !== null); console.log(`  ${k.padEnd(6)} screen ${Math.min(...s).toFixed(2)} to ${Math.max(...s).toFixed(2)}${b.length ? `, storm's base ${Math.min(...b).toFixed(2)} to ${Math.max(...b).toFixed(2)} (${b.length} of 6 in view)` : ''}, deepest ${Math.max(...v.map((q) => q.max))}`); }
     // 4. pacing in the storm scene and, for comparison, open country: ?bench's own measurement and account
     const pace = await page.evaluate(async () => {
@@ -151,4 +160,6 @@ try {
   }
   await browser.close();
   if (process.env.OUT) writeFileSync(process.env.OUT, JSON.stringify(RESULT, null, 1));
+  console.log(GUNFAIL.length ? `\nFAIL: not measured from the turret: ${GUNFAIL.join(', ')}` : '\nevery measurement on the gun was taken from the turret (src/bench.js gunView, and the weapon in the picture)');
+  if (GUNFAIL.length) process.exitCode = 1;
 } finally { server.kill(); }
