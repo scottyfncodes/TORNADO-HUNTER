@@ -71,7 +71,7 @@ node tests/windbreaks.mjs      # the windbreaks in play: your truck against one,
 node tests/driving.probe.mjs   # what the handling numbers mean: corners, drifts, the cost of a tree
 node tests/modelshots.mjs      # the vehicles, looked at: a walk-round of each rig and each convoy vehicle, the chase camera at phone size, the convoy in formation (OUT=dir; it checks nothing, the pictures are the result)
 node tests/fullfight.mjs       # whole fights by the test aimer at three skills: what the grade sees (GRADE is calibrated from it); DRIVERS=chase,herd plays each fight chased and herded and compares the damage prevented
-node tests/repeat.mjs          # the simulations are repeatable: seeded openings in two fresh browsers, one slowed 4x, must play identically (run it when the frame loop changes)
+node tests/repeat.mjs          # the simulations are repeatable: seeded openings in two fresh browsers, one slowed 4x, must play identically and draw the same random numbers (run it when the frame loop or a reset between fights changes)
 ```
 
 ## Where things are

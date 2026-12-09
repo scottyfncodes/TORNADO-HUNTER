@@ -37,7 +37,7 @@ export class Weather {
   br(a, b) { return a + this.rb() * (b - a); }
   begin(m) {
     const seeded = m.seed !== null && m.seed !== undefined; this.rnd = seeded ? stream(m.seed, 'weather') : Math.random; this.rb = seeded ? stream(m.seed, 'bolts') : Math.random;
-    this.hail = 0; this.spell = 0; this.nextHail = this.wr(...FEEL.hailFirst) + (m.coach ? 14 : 0); this.boltT = this.br(4, 8); this.reveal = 0; this.spells = 0; this.bolts = 0;
+    this.hail = 0; this.spell = 0; this.nextHail = this.wr(...FEEL.hailFirst) + (m.coach ? 14 : 0); this.boltT = this.br(4, 8); this.reveal = 0; this.spells = 0; this.bolts = 0; this.lensT = 0; // (2.45: lensT too: a fight that ended in hail ran it down on the title by the real time)
     for (const k of this.marks) { k.until = 0; k.e.style.opacity = 0; }
   }
 
