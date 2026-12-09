@@ -2,8 +2,7 @@
 // firstminute.mjs and fullfight.mjs judge every gameplay change, so a seeded fight under G.fast must play the same however fast the
 // machine is. Until 2.45 it did not: the same seed ran Skinny Pete down in 26.1 s in one fresh browser and 32.6 s in the next,
 // because the frame's camera shake, hit-stop, input clock and title-screen clock still ran on the real time (src/main.js, frame).
-// This plays the same seeded openings in two fresh browsers, one with its CPU slowed four times and left on the title three times as
-// long, and requires the two timelines to be identical, step for step. A few minutes; run it whenever the frame loop changes.
+// This plays the same seeded openings in two fresh browsers, one with its CPU slowed four times and left on the title, and between fights, longer, and requires the two timelines to be identical, step for step. A few minutes; run it whenever the frame loop changes.
 // Options: ONLY=pete,midnight  SEEDS=2,10  SECS=45 (game seconds an opening is played for)
 import { createRequire } from 'node:module';
 import { spawn } from 'node:child_process';
@@ -46,14 +45,14 @@ async function opening(page, { id, seed, secs }) {
   }, { id, seed, secs });
 }
 
-async function run(browser, { slow, title }) {
+async function run(browser, { slow, title, gap }) {
   const page = await browser.newPage({ viewport: { width: 844, height: 390 }, deviceScaleFactor: 1, hasTouch: true, isMobile: true });
   const errors = []; page.on('pageerror', (e) => errors.push(String(e)));
   if (slow > 1) { const cdp = await page.context().newCDPSession(page); await cdp.send('Emulation.setCPUThrottlingRate', { rate: slow }); }
   await page.goto(URL); await page.waitForFunction(() => window.__G && window.__G.ui && document.getElementById('loading').hidden && window.__G.world.groundReady, null, { timeout: 120000 });
   await page.waitForTimeout(title); // on the title, the real clock runs: a different time in each browser
   const out = {};
-  for (const id of ONLY) for (const seed of SEEDS) out[`${id}/${seed}`] = await opening(page, { id, seed, secs: SECS });
+  for (const id of ONLY) for (const seed of SEEDS) { await page.waitForTimeout(gap); out[`${id}/${seed}`] = await opening(page, { id, seed, secs: SECS }); } // (between fights the last one runs on: a different time in each)
   await page.close();
   return { out, errors };
 }
@@ -62,7 +61,7 @@ const server = spawn('python3', ['-m', 'http.server', String(PORT), '--bind', '1
 try {
   await new Promise((r) => setTimeout(r, 600));
   const browser = await chromium.launch();
-  const A = await run(browser, { slow: 1, title: 1000 }), B = await run(browser, { slow: 4, title: 3000 });
+  const A = await run(browser, { slow: 1, title: 1000, gap: 0 }), B = await run(browser, { slow: 4, title: 3000, gap: 2500 });
   await browser.close();
   for (const k of Object.keys(A.out)) {
     const a = A.out[k], b = B.out[k];
