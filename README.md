@@ -71,6 +71,7 @@ node tests/windbreaks.mjs      # the windbreaks in play: your truck against one,
 node tests/driving.probe.mjs   # what the handling numbers mean: corners, drifts, the cost of a tree
 node tests/modelshots.mjs      # the vehicles, looked at: a walk-round of each rig and each convoy vehicle, the chase camera at phone size, the convoy in formation (OUT=dir; it checks nothing, the pictures are the result)
 node tests/fullfight.mjs       # whole fights by the test aimer at three skills: what the grade sees (GRADE is calibrated from it); DRIVERS=chase,herd plays each fight chased and herded and compares the damage prevented
+node tests/repeat.mjs          # the simulations are repeatable: seeded openings in two fresh browsers, one slowed 4x, must play identically (run it when the frame loop changes)
 ```
 
 ## Where things are
@@ -106,6 +107,7 @@ node tests/fullfight.mjs       # whole fights by the test aimer at three skills:
 | `src/convoy.js` | The crew's vehicles: Winch's harpoon truck, Doc's science bus, Sparks' rocket truck, and the seats on them |
 | `src/main.js` | Boot, camera, state machine, frame loop |
 | `src/governor.js` | The quality governor: what the game gives up to hold its frame rate, and in what order |
+| `src/clock.js` | 2.45: the frame's clock: the real one in play, a fixed 1/60 s step under the tests' `G.fast`, so a seeded fight plays the same on any machine |
 | `src/perf.js` | The `?perf` readout (loaded only with `?perf` or `?bench`) |
 | `src/bench.js` | `?bench`: five fixed scenes played and measured, for testing real phones |
 | `ui/styles.css` | The interface |
