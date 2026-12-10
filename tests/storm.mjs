@@ -1,6 +1,9 @@
 // Phase 5, step 0 (2.38): what the storm costs today, part by part, and how well what must stay readable reads.
 //   node tests/storm.mjs            (Playwright + Chromium; serves the repo itself; about five minutes)   OUT=file.json keeps the numbers
-// The baseline each step of Phase 5 is measured against before the next is begun. It checks nothing; the numbers are the result.
+// The baseline each step of Phase 5 is measured against before the next is begun. It fails if a measurement on the gun was not
+// taken from the turret (2.45), or if a readability measure's mean is under its step 0 floor (2.45: FLOORS below); the rest is numbers.
+// READ=1 measures readability alone (about fifteen minutes here). Readability is repeatable (2.45): each scene a fresh fight on the
+// fixed clock (src/clock.js) with Math.random seeded, the heart over half a second of one named state, the ring over a whole pulse.
 // On the full tier (the GPU's name masked, as tests/perf.mjs does), at the iPhone's own picture: 402x666 CSS px at a render scale
 // of 2, as the governor held it on the phone (804x1332 pixels), and once in landscape (844x390).
 //   1. Translucent layers (src/overdraw.js) over the screen, the storm's base and the whole storm, all parts and each part, for
@@ -23,6 +26,10 @@ const { chromium } = require('playwright');
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const PORT = 8000 + Math.floor(Math.random() * 900), URL = `http://127.0.0.1:${PORT}/`;
 const server = spawn('python3', ['-m', 'http.server', String(PORT), '--bind', '127.0.0.1'], { cwd: ROOT, stdio: 'ignore' });
+// The readability floors from step 0 (2.38, docs/GAME_DESIGN.md), unchanged: each measured mean must be at least its floor (2.45:
+// until then nothing checked them). A mean, because each floor is one frame of 2.38 taken at a moment nobody chose, and what that
+// frame could show is spread over the ring's pulse and the heart's half second; the mean is what one such frame shows on average
+const FLOORS = { pete: 1.98, agnes: 2.86, sisters: 2.88, midnight: 3.56, 'telegraph, day': { ring: 1.26, disc: 1.16 }, 'telegraph, night': { ring: 4.07, disc: 1.9 } }, UNDER = [];
 const RESULT = {}, GUNFAIL = [], READ = !!process.env.READ; // READ=1: the readability measurement (3) alone
 
 async function open(browser, width, height) {
@@ -140,6 +147,10 @@ try {
       // telegraphs: one 26 m ahead of the truck, half closed, by day (Agnes) and at night (Old Midnight)
       for (const storm of ['agnes', 'midnight']) {
         seed(11); const m = await H.scene('open', storm, false); const r = m.rig, hx = Math.sin(r.heading), hz = Math.cos(r.heading), x = r.x + hx * 26, z = r.z + hz * 26, rad = 7;
+        // (2.45) the truck stopped first, so the telegraph is still 26 m ahead when it is measured. Until 2.45 the scene's truck drove
+        // on at about 12 m/s and was 2 m short of it by then: the ring and disc were measured under its front wheels, through its
+        // wheel dust (drawn where Math.random put each puff), and the dust, not the telegraph, was most of what moved run to run
+        const axes0 = G.input.axes; r.vx = r.vz = r.speed = 0; G.input.axes = () => ({ steer: 0, throttle: 0 });
         G.fx.clearTelegraphs(); const t = G.fx.telegraph(x, z, rad, 4, null); const t0 = m.time; while (m.time - t0 < 1.8) await H.frame();
         // (2.45) the ring pulses (src/fx.js: its opacity 0.4 to 1, 3.5 times a second, until it locks and stays at 1), so one frame is
         // one point on that pulse: until 2.45 a different one each run. Measured on every frame of one whole pulse (17 frames of the
@@ -151,13 +162,14 @@ try {
         const st = (k) => { const v = cyc.map((c) => c[k].ratio); return { min: Math.min(...v), mean: +(v.reduce((a, b) => a + b, 0) / v.length).toFixed(2), max: Math.max(...v) }; };
         const full = cyc.reduce((a, c) => (c.op > a.op ? c : a));
         out[`telegraph, ${storm === 'midnight' ? 'night' : 'day'}`] = { ring: { ...full.ring, ...st('ring'), op: full.op }, disc: { ...full.disc, ...st('disc') }, opacity: [Math.min(...cyc.map((c) => c.op)), Math.max(...cyc.map((c) => c.op))] };
-        G.fx.clearTelegraphs();
+        G.fx.clearTelegraphs(); G.input.axes = axes0; out[`telegraph, ${storm === 'midnight' ? 'night' : 'day'}`].ahead = +Math.hypot(t.x - r.x, t.z - r.z).toFixed(1);
       }
       } finally { G.fast = 0; Math.random = R0; }
       return out;
     });
     RESULT.readability = read; console.log('\nreadability (finished picture)');
-    for (const [k, v] of Object.entries(read)) if (v.ring) { console.log(`  ${k}: ring over its pulse (opacity ${v.opacity[0]} to ${v.opacity[1]}) ${v.ring.min} to ${v.ring.max}:1, mean ${v.ring.mean}; at full strength ${v.ring.ratio}:1, colour distance ${v.ring.dist} (${v.ring.rgb[0]} on ${v.ring.rgb[1]}); disc ${v.disc.min} to ${v.disc.max}:1, mean ${v.disc.mean}, colour distance ${v.disc.dist}`); }
+    for (const [k, f] of Object.entries(FLOORS)) { const v = read[k]; if (typeof f === 'number') { if (!(v.mean >= f)) UNDER.push(`heart, ${k}: ${v.mean} under ${f}`); } else for (const p of ['ring', 'disc']) if (!(v[p].mean >= f[p])) UNDER.push(`${k} ${p}: ${v[p].mean} under ${f[p]}`); }
+    for (const [k, v] of Object.entries(read)) if (v.ring) { console.log(`  ${k} (${v.ahead} m ahead of the truck): ring over its pulse (opacity ${v.opacity[0]} to ${v.opacity[1]}) ${v.ring.min} to ${v.ring.max}:1, mean ${v.ring.mean}; at full strength ${v.ring.ratio}:1, colour distance ${v.ring.dist} (${v.ring.rgb[0]} on ${v.ring.rgb[1]}); disc ${v.disc.min} to ${v.disc.max}:1, mean ${v.disc.mean}, colour distance ${v.disc.dist}`); }
       else { console.log(`  heart, ${k}${v.night ? ' (night)' : ''}: over half a second ${v.min} to ${v.max}:1, mean ${v.mean}, against the funnel round it; colour distance mean ${v.distMean} (the median frame ${v.rgb[0]} on ${v.rgb[1]}), heart radius ${v.heartR} m, ${JSON.stringify(v.state)}`); console.log(`    view: ${JSON.stringify(v.view)}`); if (!v.view.ok) GUNFAIL.push(`heart, ${k}`); }
     if (READ) { await page.close(); continue; }
     // 1, as played: the translucent layers in the five ?bench scenes, a frame a second for six seconds of each
@@ -190,5 +202,6 @@ try {
   await browser.close();
   if (process.env.OUT) writeFileSync(process.env.OUT, JSON.stringify(RESULT, null, 1));
   console.log(GUNFAIL.length ? `\nFAIL: not measured from the turret: ${GUNFAIL.join(', ')}` : '\nevery measurement on the gun was taken from the turret (src/bench.js gunView, and the weapon in the picture)');
-  if (GUNFAIL.length) process.exitCode = 1;
+  if (RESULT.readability) console.log(UNDER.length ? `FAIL: under the step 0 readability floors: ${UNDER.join('; ')}` : 'every readability measure is at or above its step 0 floor');
+  if (GUNFAIL.length || UNDER.length) process.exitCode = 1;
 } finally { server.kill(); }
