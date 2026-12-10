@@ -29,7 +29,10 @@ const server = spawn('python3', ['-m', 'http.server', String(PORT), '--bind', '1
 // The readability floors from step 0 (2.38, docs/GAME_DESIGN.md), unchanged: each measured mean must be at least its floor (2.45:
 // until then nothing checked them). A mean, because each floor is one frame of 2.38 taken at a moment nobody chose, and what that
 // frame could show is spread over the ring's pulse and the heart's half second; the mean is what one such frame shows on average
-const FLOORS = { pete: 1.98, agnes: 2.86, sisters: 2.88, midnight: 3.56, 'telegraph, day': { ring: 1.26, disc: 1.16 }, 'telegraph, night': { ring: 4.07, disc: 1.9 } }, UNDER = [];
+// The two ring floors re-baselined in 2.45 (approved 2026-12-10): 2.38 measured by this same method (its fixed clock backported,
+// the truck stopped, the storm held 440 m ahead, the whole pulse), the same in every run. 1.26 and 4.07 until then: one frame of
+// a ring under the truck's wheels, through its dust, at a point on the pulse nobody chose. The hearts and discs are as step 0 set them
+const FLOORS = { pete: 1.98, agnes: 2.86, sisters: 2.88, midnight: 3.56, 'telegraph, day': { ring: 1.03, disc: 1.16 }, 'telegraph, night': { ring: 3.77, disc: 1.9 } }, UNDER = [];
 const RESULT = {}, GUNFAIL = [], READ = !!process.env.READ; // READ=1: the readability measurement (3) alone
 
 async function open(browser, width, height) {
