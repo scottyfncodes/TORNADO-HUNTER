@@ -122,11 +122,20 @@ try {
         // (2.45) one state, named: on the gun, inside its zone, its guard up (not open), the glow settled. The heart's glow is the game
         // telling you where you are (dimmer out of range since 2.11, brighter when it opens since 2.42), so a frame in another state
         // measures another picture: until 2.45 whichever state the moment caught was measured, and nothing said which
-        const t1 = m.time; while (!(m.inZone && m.zoneT >= 1 && m.openT <= 0) && m.time - t1 < 30) await H.frame();
-        H.freeze(); for (let i = 0; i < 4; i++) await H.frame();
-        const s = m.storm, c = G.camera.position, hp = s.heart.clone(), toCam = c.clone().sub(hp).normalize(), side = new THREE.Vector3().crossVectors(toCam, new THREE.Vector3(0, 1, 0)).normalize(), up = new THREE.Vector3().crossVectors(side, toCam).normalize();
-        const ring = (r, n = 32) => Array.from({ length: n }, (_, i) => { const a = i / n * Math.PI * 2; return hp.clone().addScaledVector(side, Math.cos(a) * r).addScaledVector(up, Math.sin(a) * r).addScaledVector(toCam, 1); });
-        const R = s.heartR; out[storm] = { view: H.onGun(), heartR: +R.toFixed(1), heartK: +s.heartK.toFixed(2), state: { inZone: m.inZone, open: m.openT > 0, glow: +s.mat.uniforms.uHeartK.value.toFixed(2), at: +m.time.toFixed(2) }, night: +G.sky.uniforms.uNight.value.toFixed(2), ...H.compare(H.sample([hp, ...ring(R * 0.25, 8), ...ring(R * 0.45, 12)]), H.sample(ring(R * 2.2, 32))) };
+        const settled = () => m.inZone && m.zoneT >= 1 && !(m.openT > 0) && Math.abs(m.storm.mat.uniforms.uHeartK.value - m.storm.heartK) < 0.02;
+        const t1 = m.time; while (!settled() && m.time - t1 < 30) await H.frame();
+        // ... and measured over half a second of it (30 frames of the fixed clock), not one: the gun is firing, and a hit flashes the
+        // veins and throws sparks over the heart for a frame or two. Each frame's heart against the funnel round it in that frame
+        const cyc = [], state = { inZone: m.inZone, open: m.openT > 0, glow: +m.storm.mat.uniforms.uHeartK.value.toFixed(2), at: +m.time.toFixed(2), settled: settled() };
+        for (let i = 0; i < 30; i++) {
+          await H.frame(); const s = m.storm, c = G.camera.position, hp = s.heart.clone(), toCam = c.clone().sub(hp).normalize(), side = new THREE.Vector3().crossVectors(toCam, new THREE.Vector3(0, 1, 0)).normalize(), up = new THREE.Vector3().crossVectors(side, toCam).normalize();
+          const ring = (r, n = 32) => Array.from({ length: n }, (_, i) => { const a = i / n * Math.PI * 2; return hp.clone().addScaledVector(side, Math.cos(a) * r).addScaledVector(up, Math.sin(a) * r).addScaledVector(toCam, 1); });
+          const R = s.heartR; cyc.push(H.compare(H.sample([hp, ...ring(R * 0.25, 8), ...ring(R * 0.45, 12)]), H.sample(ring(R * 2.2, 32))));
+        }
+        H.freeze(); for (let i = 0; i < 2; i++) await H.frame();
+        const v = cyc.map((c) => c.ratio), d = cyc.map((c) => c.dist), mid = cyc.slice().sort((a, b) => a.ratio - b.ratio)[cyc.length >> 1], s = m.storm;
+        out[storm] = { view: H.onGun(), heartR: +s.heartR.toFixed(1), heartK: +s.heartK.toFixed(2), state, night: +G.sky.uniforms.uNight.value.toFixed(2), ...mid,
+          min: Math.min(...v), mean: +(v.reduce((a, b) => a + b, 0) / v.length).toFixed(2), max: Math.max(...v), distMean: Math.round(d.reduce((a, b) => a + b, 0) / d.length) };
       }
       // telegraphs: one 26 m ahead of the truck, half closed, by day (Agnes) and at night (Old Midnight)
       for (const storm of ['agnes', 'midnight']) {
@@ -149,7 +158,7 @@ try {
     });
     RESULT.readability = read; console.log('\nreadability (finished picture)');
     for (const [k, v] of Object.entries(read)) if (v.ring) { console.log(`  ${k}: ring over its pulse (opacity ${v.opacity[0]} to ${v.opacity[1]}) ${v.ring.min} to ${v.ring.max}:1, mean ${v.ring.mean}; at full strength ${v.ring.ratio}:1, colour distance ${v.ring.dist} (${v.ring.rgb[0]} on ${v.ring.rgb[1]}); disc ${v.disc.min} to ${v.disc.max}:1, mean ${v.disc.mean}, colour distance ${v.disc.dist}`); }
-      else { console.log(`  heart, ${k}${v.night ? ' (night)' : ''}: ${v.ratio}:1 against the funnel round it, colour distance ${v.dist} (${v.rgb[0]} on ${v.rgb[1]}), heart radius ${v.heartR} m, glow ${v.heartK}, ${JSON.stringify(v.state)}`); console.log(`    view: ${JSON.stringify(v.view)}`); if (!v.view.ok) GUNFAIL.push(`heart, ${k}`); }
+      else { console.log(`  heart, ${k}${v.night ? ' (night)' : ''}: over half a second ${v.min} to ${v.max}:1, mean ${v.mean}, against the funnel round it; colour distance mean ${v.distMean} (the median frame ${v.rgb[0]} on ${v.rgb[1]}), heart radius ${v.heartR} m, ${JSON.stringify(v.state)}`); console.log(`    view: ${JSON.stringify(v.view)}`); if (!v.view.ok) GUNFAIL.push(`heart, ${k}`); }
     if (READ) { await page.close(); continue; }
     // 1, as played: the translucent layers in the five ?bench scenes, a frame a second for six seconds of each
     const live = await page.evaluate(async () => {
