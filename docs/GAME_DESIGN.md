@@ -270,7 +270,7 @@ What this says, and what it does not:
 | Telegraph at night, ring | 4.07 | 3.76 | 3.76 | 3.76 |
 | Telegraph at night, disc | 1.90 | 3.10 | 3.10 | 3.10 |
 
-The telegraphs are identical run to run. The hearts still vary by up to a tenth. What carries over is not found; the game code has no real-time source left. The widest spread, Skinny Pete's 0.22 (2.30 to 2.52), is smaller than the smallest margin, the same heart's 0.32 over its floor (2.30 against 1.98), but not by much.
+The telegraphs are identical run to run. The hearts still vary by up to a tenth. What carries over is not found; the game code has no real-time source left. A fourth run, the whole of `storm.mjs` (readability after sections 1 and 2 in the same page), read the same telegraphs to the hundredth and hearts of 2.50, 4.34, 4.04 and 8.29: what an earlier scene leaves behind moves the hearts a little more. Skinny Pete's spread across all four runs (2.30 to 2.52) is the one close to its margin (2.30 against 1.98); the Sisters' (4.04 to 4.49) is wider but far over theirs.
 
 **The day telegraph's drop: not a change to the telegraph.** The same corrected measurement run on 2.38 (the build the floors came from) and on 2.45:
 
