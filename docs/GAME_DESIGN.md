@@ -240,7 +240,59 @@ What this says, and what it does not:
 3. *The day telegraph reads lower on 2.45 than on 2.38, and under both its floors in every run:* the ring a median of 1.17 against 1.27, the disc 1.12 against 1.19, the disc's ranges not even overlapping. That is a failure against the step 0 floors, and it is not this change's (the telegraphs are measured in open country, which nothing here touches): one run of 2.44 read 1.22 and 1.14 and one of the 2.45 base 1.21 and 1.12, so it is older than 2.45, but which release brought it is not established. Its cause is not found; it is reported, not adjusted.
 4. *Night telegraphs and the night disc:* the ring's spread is as wide on 2.38 as on 2.45 (2.3 to 4.3), so it says nothing either way; the disc holds its floor in every run.
 
-**Open gate failures (not waived).** Against the step 0 floors, which stand unchanged as the gates: (1) the day telegraph, ring and disc, under both floors in every 2.45 run; (2) the readability measurement itself is not repeatable, so no single run can pass or fail a floor. Neither is waived. Before Phase 5 step 1: the readability measurement made repeatable (the fixed clock and a seed, as `tests/repeat.mjs` uses since 2.45); the day telegraph's drop found, when and why, in its own change, without touching the telegraph to pass the measurement; and the floors kept as they are unless repeatable evidence is reviewed and a change approved.
+**Open gate failures (not waived).** (2.45, later: the measurement is repeatable now, and what it finds is in *Readability made repeatable (2.45)*.) Against the step 0 floors, which stand unchanged as the gates: (1) the day telegraph, ring and disc, under both floors in every 2.45 run; (2) the readability measurement itself is not repeatable, so no single run can pass or fail a floor. Neither is waived. Before Phase 5 step 1: the readability measurement made repeatable (the fixed clock and a seed, as `tests/repeat.mjs` uses since 2.45); the day telegraph's drop found, when and why, in its own change, without touching the telegraph to pass the measurement; and the floors kept as they are unless repeatable evidence is reviewed and a change approved.
+
+## Readability made repeatable, and the day telegraph's drop found (2.45, in development)
+
+**Why no two runs agreed.** `tests/storm.mjs` measured each heart and telegraph from one frame of a live scene, on the real clock, with Math.random unseeded. Three things moved in that frame from run to run:
+1. *The telegraph ring pulses.* Its opacity runs from 0.4 to 1, 3.5 times a second, until it locks (`src/fx.js`). One frame caught a different point on that pulse each time. Over one pulse, the night ring on 2.45 runs from 2.67:1 to 4.49:1.
+2. *The truck had driven onto the telegraph.* The telegraph is placed 26 m ahead of the truck, but the open-country scene's truck kept driving at about 12 m/s. By the time it was measured it was 1.9 m short of it, so the ring and disc were measured under its front wheels, through wheel dust that Math.random placed differently every run.
+3. *The heart's glow is the game saying where you are.* It is 0.5 out of range, 0.85 in range (1.0 and 0.6 in 2.38) and 1.35 when the storm opens (since 2.42). It settles over half a second, and the gun throws sparks and flashes the veins over it on a hit. A frame took whichever state it caught: Old Midnight's heart read anywhere from 2.09:1 to 10:1.
+
+**What changed (tests only; the game is unchanged).**
+- Each readability scene is now a fresh fight on the fixed clock (`src/clock.js`, `G.fast`), with Math.random seeded.
+- Each heart is measured in one named state (on the gun, inside its zone, guard up, glow settled), over 30 frames.
+- Each telegraph is measured 26 m ahead of a stopped truck, on all 17 frames of one pulse.
+- Every measure reports its minimum, mean and maximum.
+- The step 0 floors, unchanged, are now checked by the test: the mean must be at or above its floor, and `storm.mjs` exits 1 when one is not. A mean because each floor was one frame of 2.38 taken at a moment nobody chose, and the mean is what such a frame shows on average. Until 2.45 nothing checked the floors.
+- `READ=1` runs the readability part alone.
+
+**Repeated runs** (three fresh browsers, 2.45; means, with each run's frame range):
+
+| Measure | Floor | Run 1 | Run 2 | Run 3 |
+|---|---|---|---|---|
+| Heart, Skinny Pete | 1.98 | 2.30 (1.41–3.39) | 2.52 (1.52–3.68) | 2.30 (1.41–3.40) |
+| Heart, Big Agnes | 2.86 | 4.13 | 4.36 | 4.33 |
+| Heart, the Sisters | 2.88 | 4.44 | 4.34 | 4.49 |
+| Heart, Old Midnight (night) | 3.56 | 8.34 | 8.15 | 8.29 |
+| Telegraph by day, ring | 1.26 | 1.06 | 1.06 | 1.06 |
+| Telegraph by day, disc | 1.16 | 1.16 | 1.16 | 1.16 |
+| Telegraph at night, ring | 4.07 | 3.76 | 3.76 | 3.76 |
+| Telegraph at night, disc | 1.90 | 3.10 | 3.10 | 3.10 |
+
+The telegraphs are identical run to run. The hearts still vary by up to a tenth. What carries over is not found; the game code has no real-time source left. The widest spread, Skinny Pete's 0.22 (2.30 to 2.52), is smaller than the smallest margin, the same heart's 0.32 over its floor (2.30 against 1.98), but not by much.
+
+**The day telegraph's drop: not a change to the telegraph.** The same corrected measurement run on 2.38 (the build the floors came from) and on 2.45:
+
+| Telegraph, truck stopped | 2.38 | 2.45 |
+|---|---|---|
+| Day ring, mean (at full strength) | 1.04 (1.12) | 1.06 (1.15) |
+| Day disc | 1.17 | 1.16 |
+| Night ring, mean (at full strength) | 3.77 (4.49) | 3.76 (4.44) |
+| Night disc | 3.12 | 3.10 |
+
+What was measured as a drop came from the truck and its dust over the telegraph, not the telegraph. It was there in 2.38 too:
+- With the dust hidden and the truck still driving onto the telegraph, the day disc reads 1.26 on 2.45 and 1.30 on 2.38.
+- The camera's steeper tilt since 2.42 is not it: put back to 2.38's, the numbers do not move, and the camera is in the same place on both builds.
+
+The telegraph's colours, opacities and drawing are as they were.
+
+**What the corrected measurement shows, and is not waived.**
+- **Day ring: 1.06 against its floor of 1.26.** By day the ring reads by its colour (colour distance 141), not its brightness: pink on tan ground is about as bright as the ground. 2.38 read 1.04 the same way, so the floor of 1.26 was set from a frame that was mostly truck dust, and the ring itself has never met it.
+- **Night ring: 3.76 against its floor of 4.07.** The floor is the ring at the top of its pulse (it reads 4.44 there). Over the whole pulse it averages 3.76; 2.38 averages 3.77.
+- **Both are open gate failures. The floors stand.** Meeting them needs a decision: either the telegraph itself is made to meet them, or the floors are re-baselined from the corrected 2.38 measurement. Either way it is decided, not defaulted. Phase 5 stays paused until then.
+
+**Also found: every heart dims at rest since 2.42.** On the same measurement, 2.38's resting hearts read 5.7 (Pete), 5.8 (Agnes), 6.9 (the Sisters) and 8.2 to 9.8 (Old Midnight). 2.45's read 2.3 to 2.5, 4.1 to 4.4, 4.3 to 4.5 and 8.2 to 8.3. 2.42 lowered the resting glow from 1.0 to 0.85 so that the 1.35 flare when it opens stands out. Every heart is above its floor. Skinny Pete's is the nearest, and some frames read 1.41.
 
 ## The fight says "keep firing" (2.45, in development)
 
@@ -1108,7 +1160,7 @@ Against the criteria (README, testing a real phone; the iPhone gate of 2.36 and 
 | **Performance** (closed at 2.39) | The phase is complete: 2.38 measured the world and the storm, 2.39 fixed what a fight leaves behind, and the 2.39 iPhone run is the checkpoint (see 10. Technical notes). Deferred, as a decision: the storm's materials reused, or their shader programs handed over, for its two shaders compiled each fight. Open, as validation in play rather than known issues: long sessions, and transitions in real fights. No runtime change is planned. |
 | **Measure next** (from the first iPhone baseline, above) | The same phone in landscape; sustained play, ten minutes or more, for thermal throttling; a slower phone (an older or Android one) to find where the governor starts to work; boot time on a phone. `?bench` now reports the least the governor reached in each scene (2.35). |
 | **The world, Phase 3 on** (the world audit's plan) | Phase 1, the ground, is in (2.35); Phase 2, the trees (2.36). Next: the farm set (barn, silos, house, windmill, bales, fences, cattle) to the vehicle standard, instances switching detail one by one as the trees now do; then the towns, the storm's edges; the low tier as a distance setting last. Windbreaks are in (2.37), as their own phase. |
-| **The storm's edges** (Phase 5, brought forward; decisions and step 0's review items approved, step 0 done in 2.38 and its iPhone runs reviewed; not scheduled) | A wall cloud with depth, a base that frays and kicks up dust, debris shaped like what the storm eats, rain curtains in the storm's rain core; each step replaces a part measured in step 0 and is measured against it. The second iPhone run that step 1 waited for is done (2.38 was run twice, then 2.39; Agnes's 50 fps has not come back in three runs). 2.45 restored the gun scene, which had been measured from the wheel since 2.42, and re-measured the storm on 2.45 (see *The gun scene, on the gun (2.45)*). Paused. Open gate failures, not waived (see *The gun scene, on the gun (2.45)*): the day telegraph reads under both its floors in every 2.45 run, and the readability measurement is not repeatable run to run. Next: the measurement made repeatable and the day telegraph's drop found, before step 1 (the wall cloud) is begun; the floors stand. |
+| **The storm's edges** (Phase 5, brought forward; decisions and step 0's review items approved, step 0 done in 2.38 and its iPhone runs reviewed; not scheduled) | A wall cloud with depth, a base that frays and kicks up dust, debris shaped like what the storm eats, rain curtains in the storm's rain core; each step replaces a part measured in step 0 and is measured against it. The second iPhone run that step 1 waited for is done (2.38 was run twice, then 2.39; Agnes's 50 fps has not come back in three runs). 2.45 restored the gun scene, which had been measured from the wheel since 2.42, and re-measured the storm on 2.45 (see *The gun scene, on the gun (2.45)*). Paused. The readability measurement is repeatable since 2.45, and the day telegraph's drop was the measurement's, not the telegraph's (see *Readability made repeatable (2.45)*). Two open gate failures, not waived: the day ring (1.06 against 1.26) and the night ring (3.76 against 4.07), on 2.38 as on 2.45. Next: a decision on those two, either the telegraph made to meet them or the floors re-baselined from the corrected measurement, before step 1 (the wall cloud) is begun. |
 | **Windbreaks** | Farmstead shelterbelts are in (2.37). Next, if the budgets allow: a few field windbreaks, single or double rows along field edges, by the same rules. |
 | **Second technology** | COLD FRONT and CORKSCREW as swaps for the DOROTHY slot |
 | **Set pieces** | Built: the grain elevator (2.9), the power lines (2.10). Next: a bridge, with the river valley |
