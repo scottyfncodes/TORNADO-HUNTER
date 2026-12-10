@@ -151,25 +151,29 @@ try {
         // on at about 12 m/s and was 2 m short of it by then: the ring and disc were measured under its front wheels, through its
         // wheel dust (drawn where Math.random put each puff), and the dust, not the telegraph, was most of what moved run to run
         const axes0 = G.input.axes; r.vx = r.vz = r.speed = 0; G.input.axes = () => ({ steer: 0, throttle: 0 });
-        G.fx.clearTelegraphs(); const t = G.fx.telegraph(x, z, rad, 4, null); const t0 = m.time; while (m.time - t0 < 1.8) await H.frame();
+        // ... and the storm held 440 m dead ahead, so the scene is the same whatever the storm's mind does with its first seconds (it
+        // darkens the ground round it: 2.40's living tornado stood 465 m off here where 2.38's stood 418, and the ground at night
+        // read a shade lighter for it). Put back before every frame; a frame's own step moves it a fraction of a metre
+        const sx = r.x + hx * 440, sz = r.z + hz * 440, pin = () => { m.storm.x = sx; m.storm.z = sz; };
+        G.fx.clearTelegraphs(); const t = G.fx.telegraph(x, z, rad, 4, null); const t0 = m.time; while (m.time - t0 < 1.8) { pin(); await H.frame(); }
         // (2.45) the ring pulses (src/fx.js: its opacity 0.4 to 1, 3.5 times a second, until it locks and stays at 1), so one frame is
         // one point on that pulse: until 2.45 a different one each run. Measured on every frame of one whole pulse (17 frames of the
         // fixed clock), each frame's ring and disc against the ground round it in that same frame
         const y = G.fx.ground(t.x, t.z) + 0.5, at = (k, n) => Array.from({ length: n }, (_, i) => { const a = i / n * Math.PI * 2; return new THREE.Vector3(t.x + Math.cos(a) * rad * k, y, t.z + Math.sin(a) * rad * k); });
         const cyc = [];
-        for (let i = 0; i < 17; i++) { await H.frame(); const ground = H.sample(at(1.35, 48)).concat(H.sample(at(1.6, 48))); cyc.push({ op: +t.ring.material.opacity.toFixed(3), ring: H.compare(H.sample(at(0.95, 48)), ground), disc: H.compare(H.sample(at(0.4, 24)), ground) }); }
+        for (let i = 0; i < 17; i++) { pin(); await H.frame(); const ground = H.sample(at(1.35, 48)).concat(H.sample(at(1.6, 48))); cyc.push({ op: +t.ring.material.opacity.toFixed(3), ring: H.compare(H.sample(at(0.95, 48)), ground), disc: H.compare(H.sample(at(0.4, 24)), ground) }); }
         H.freeze();
         const st = (k) => { const v = cyc.map((c) => c[k].ratio); return { min: Math.min(...v), mean: +(v.reduce((a, b) => a + b, 0) / v.length).toFixed(2), max: Math.max(...v) }; };
         const full = cyc.reduce((a, c) => (c.op > a.op ? c : a));
         out[`telegraph, ${storm === 'midnight' ? 'night' : 'day'}`] = { ring: { ...full.ring, ...st('ring'), op: full.op }, disc: { ...full.disc, ...st('disc') }, opacity: [Math.min(...cyc.map((c) => c.op)), Math.max(...cyc.map((c) => c.op))] };
-        G.fx.clearTelegraphs(); G.input.axes = axes0; out[`telegraph, ${storm === 'midnight' ? 'night' : 'day'}`].ahead = +Math.hypot(t.x - r.x, t.z - r.z).toFixed(1);
+        G.fx.clearTelegraphs(); G.input.axes = axes0; out[`telegraph, ${storm === 'midnight' ? 'night' : 'day'}`].ahead = +Math.hypot(t.x - r.x, t.z - r.z).toFixed(1); out[`telegraph, ${storm === 'midnight' ? 'night' : 'day'}`].storm = +Math.hypot(m.storm.x - r.x, m.storm.z - r.z).toFixed(1);
       }
       } finally { G.fast = 0; Math.random = R0; }
       return out;
     });
     RESULT.readability = read; console.log('\nreadability (finished picture)');
     for (const [k, f] of Object.entries(FLOORS)) { const v = read[k]; if (typeof f === 'number') { if (!(v.mean >= f)) UNDER.push(`heart, ${k}: ${v.mean} under ${f}`); } else for (const p of ['ring', 'disc']) if (!(v[p].mean >= f[p])) UNDER.push(`${k} ${p}: ${v[p].mean} under ${f[p]}`); }
-    for (const [k, v] of Object.entries(read)) if (v.ring) { console.log(`  ${k} (${v.ahead} m ahead of the truck): ring over its pulse (opacity ${v.opacity[0]} to ${v.opacity[1]}) ${v.ring.min} to ${v.ring.max}:1, mean ${v.ring.mean}; at full strength ${v.ring.ratio}:1, colour distance ${v.ring.dist} (${v.ring.rgb[0]} on ${v.ring.rgb[1]}); disc ${v.disc.min} to ${v.disc.max}:1, mean ${v.disc.mean}, colour distance ${v.disc.dist}`); }
+    for (const [k, v] of Object.entries(read)) if (v.ring) { console.log(`  ${k} (${v.ahead} m ahead of the truck, the storm ${v.storm} m): ring over its pulse (opacity ${v.opacity[0]} to ${v.opacity[1]}) ${v.ring.min} to ${v.ring.max}:1, mean ${v.ring.mean}; at full strength ${v.ring.ratio}:1, colour distance ${v.ring.dist} (${v.ring.rgb[0]} on ${v.ring.rgb[1]}); disc ${v.disc.min} to ${v.disc.max}:1, mean ${v.disc.mean}, colour distance ${v.disc.dist}`); }
       else { console.log(`  heart, ${k}${v.night ? ' (night)' : ''}: over half a second ${v.min} to ${v.max}:1, mean ${v.mean}, against the funnel round it; colour distance mean ${v.distMean} (the median frame ${v.rgb[0]} on ${v.rgb[1]}), heart radius ${v.heartR} m, ${JSON.stringify(v.state)}`); console.log(`    view: ${JSON.stringify(v.view)}`); if (!v.view.ok) GUNFAIL.push(`heart, ${k}`); }
     if (READ) { await page.close(); continue; }
     // 1, as played: the translucent layers in the five ?bench scenes, a frame a second for six seconds of each
