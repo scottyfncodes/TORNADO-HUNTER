@@ -23,7 +23,7 @@ const { chromium } = require('playwright');
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const PORT = 8000 + Math.floor(Math.random() * 900), URL = `http://127.0.0.1:${PORT}/`;
 const server = spawn('python3', ['-m', 'http.server', String(PORT), '--bind', '127.0.0.1'], { cwd: ROOT, stdio: 'ignore' });
-const RESULT = {}, GUNFAIL = [];
+const RESULT = {}, GUNFAIL = [], READ = !!process.env.READ; // READ=1: the readability measurement (3) alone
 
 async function open(browser, width, height) {
   const page = await browser.newPage({ viewport: { width, height }, deviceScaleFactor: 2 });
@@ -85,12 +85,13 @@ const fmt = (s) => s ? `${s.shaded.toFixed(2)} shaded, ${s.seen.toFixed(2)} seen
 try {
   await new Promise((r) => setTimeout(r, 600));
   const browser = await chromium.launch();
-  for (const [label, w, h] of [['portrait', 402, 666], ['landscape', 844, 390]]) {
+  for (const [label, w, h] of READ ? [['portrait', 402, 666]] : [['portrait', 402, 666], ['landscape', 844, 390]]) {
     const page = await open(browser, w, h); RESULT[label] = {};
     console.log(`\n=== ${label}, ${w}x${h} at x2 ===`);
     // 1 and 2: every storm at the bench's storm-edge placement, frozen; Agnes on the gun as well
     for (const [storm, gun] of [['agnes', false], ['pete', false], ['sisters', false], ['midnight', false], ['agnes', true]]) {
       if (label === 'landscape' && storm !== 'agnes') continue; // one orientation is enough for the rest
+      if (READ) continue;
       const R = await page.evaluate(async ([storm, gun]) => {
         const G = window.__G, H = window.__H; await H.scene('storm', storm, gun); for (let i = 0; i < 10; i++) await H.frame(); H.freeze(); for (let i = 0; i < 4; i++) await H.frame();
         const m = G.mission, reg = H.OD.stormRegions(G.renderer, G.camera, m.storm), od = H.OD.measure(G.renderer, G.scene, G.camera, G, reg);
@@ -110,27 +111,34 @@ try {
     if (label === 'landscape') { await page.close(); continue; }
     // 3. readability. The heart, on the gun, against the funnel round it; a telegraph, from the chase, against the ground round it
     const read = await page.evaluate(async () => {
-      const G = window.__G, H = window.__H, THREE = H.THREE, out = {};
+      const G = window.__G, H = window.__H, THREE = H.THREE, out = {}, R0 = Math.random;
+      // (2.45) repeatable: each scene from a fresh fight on the fixed clock (src/clock.js, G.fast), with Math.random seeded the same
+      // way every run. Until 2.45 these were single frames of a live scene on the real clock, unseeded, and no two runs agreed
+      const seed = (k) => { let x = k >>> 0; Math.random = () => { x = (x + 0x6d2b79f5) >>> 0; let t = x; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; };
+      G.fast = 1;
+      try {
       for (const storm of ['pete', 'agnes', 'sisters', 'midnight']) {
-        const m = await H.scene('gun', storm); const t0 = m.time; while (m.time - t0 < 2.5) await H.frame(); H.freeze(); for (let i = 0; i < 4; i++) await H.frame();
+        seed(7); const m = await H.scene('gun', storm); const t0 = m.time; while (m.time - t0 < 2.5) await H.frame(); H.freeze(); for (let i = 0; i < 4; i++) await H.frame();
         const s = m.storm, c = G.camera.position, hp = s.heart.clone(), toCam = c.clone().sub(hp).normalize(), side = new THREE.Vector3().crossVectors(toCam, new THREE.Vector3(0, 1, 0)).normalize(), up = new THREE.Vector3().crossVectors(side, toCam).normalize();
         const ring = (r, n = 32) => Array.from({ length: n }, (_, i) => { const a = i / n * Math.PI * 2; return hp.clone().addScaledVector(side, Math.cos(a) * r).addScaledVector(up, Math.sin(a) * r).addScaledVector(toCam, 1); });
         const R = s.heartR; out[storm] = { view: H.onGun(), heartR: +R.toFixed(1), heartK: +s.heartK.toFixed(2), night: +G.sky.uniforms.uNight.value.toFixed(2), ...H.compare(H.sample([hp, ...ring(R * 0.25, 8), ...ring(R * 0.45, 12)]), H.sample(ring(R * 2.2, 32))) };
       }
       // telegraphs: one 26 m ahead of the truck, half closed, by day (Agnes) and at night (Old Midnight)
       for (const storm of ['agnes', 'midnight']) {
-        const m = await H.scene('open', storm, false); const r = m.rig, hx = Math.sin(r.heading), hz = Math.cos(r.heading), x = r.x + hx * 26, z = r.z + hz * 26, rad = 7;
+        seed(11); const m = await H.scene('open', storm, false); const r = m.rig, hx = Math.sin(r.heading), hz = Math.cos(r.heading), x = r.x + hx * 26, z = r.z + hz * 26, rad = 7;
         G.fx.clearTelegraphs(); const t = G.fx.telegraph(x, z, rad, 4, null); const t0 = m.time; while (m.time - t0 < 1.8) await H.frame(); H.freeze(); for (let i = 0; i < 4; i++) await H.frame();
         const y = G.fx.ground(t.x, t.z) + 0.5, at = (k, n) => Array.from({ length: n }, (_, i) => { const a = i / n * Math.PI * 2; return new THREE.Vector3(t.x + Math.cos(a) * rad * k, y, t.z + Math.sin(a) * rad * k); });
         const ground = H.sample(at(1.35, 48)).concat(H.sample(at(1.6, 48)));
         out[`telegraph, ${storm === 'midnight' ? 'night' : 'day'}`] = { ring: H.compare(H.sample(at(0.95, 48)), ground), disc: H.compare(H.sample(at(0.4, 24)), ground) };
         G.fx.clearTelegraphs();
       }
+      } finally { G.fast = 0; Math.random = R0; }
       return out;
     });
     RESULT.readability = read; console.log('\nreadability (finished picture)');
     for (const [k, v] of Object.entries(read)) if (v.ring) { console.log(`  ${k}: ring ${v.ring.ratio}:1, colour distance ${v.ring.dist} (${v.ring.rgb[0]} on ${v.ring.rgb[1]}); disc ${v.disc.ratio}:1, ${v.disc.dist}`); }
       else { console.log(`  heart, ${k}${v.night ? ' (night)' : ''}: ${v.ratio}:1 against the funnel round it, colour distance ${v.dist} (${v.rgb[0]} on ${v.rgb[1]}), heart radius ${v.heartR} m, glow ${v.heartK}`); console.log(`    view: ${JSON.stringify(v.view)}`); if (!v.view.ok) GUNFAIL.push(`heart, ${k}`); }
+    if (READ) { await page.close(); continue; }
     // 1, as played: the translucent layers in the five ?bench scenes, a frame a second for six seconds of each
     const live = await page.evaluate(async () => {
       const G = window.__G, H = window.__H, out = {};
