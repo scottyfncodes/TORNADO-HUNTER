@@ -1,6 +1,9 @@
 // Phase 5, step 0 (2.38): what the storm costs today, part by part, and how well what must stay readable reads.
 //   node tests/storm.mjs            (Playwright + Chromium; serves the repo itself; about five minutes)   OUT=file.json keeps the numbers
-// The baseline each step of Phase 5 is measured against before the next is begun. It checks nothing; the numbers are the result.
+// The baseline each step of Phase 5 is measured against before the next is begun. It fails if a measurement on the gun was not
+// taken from the turret (2.45), or if a readability measure's mean is under its step 0 floor (2.45: FLOORS below); the rest is numbers.
+// READ=1 measures readability alone (about fifteen minutes here). Readability is repeatable (2.45): each scene a fresh fight on the
+// fixed clock (src/clock.js) with Math.random seeded, the heart over half a second of one named state, the ring over a whole pulse.
 // On the full tier (the GPU's name masked, as tests/perf.mjs does), at the iPhone's own picture: 402x666 CSS px at a render scale
 // of 2, as the governor held it on the phone (804x1332 pixels), and once in landscape (844x390).
 //   1. Translucent layers (src/overdraw.js) over the screen, the storm's base and the whole storm, all parts and each part, for
@@ -23,7 +26,14 @@ const { chromium } = require('playwright');
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const PORT = 8000 + Math.floor(Math.random() * 900), URL = `http://127.0.0.1:${PORT}/`;
 const server = spawn('python3', ['-m', 'http.server', String(PORT), '--bind', '127.0.0.1'], { cwd: ROOT, stdio: 'ignore' });
-const RESULT = {}, GUNFAIL = [];
+// The readability floors from step 0 (2.38, docs/GAME_DESIGN.md), unchanged: each measured mean must be at least its floor (2.45:
+// until then nothing checked them). A mean, because each floor is one frame of 2.38 taken at a moment nobody chose, and what that
+// frame could show is spread over the ring's pulse and the heart's half second; the mean is what one such frame shows on average
+// The two ring floors re-baselined in 2.45 (approved 2026-12-10): 2.38 measured by this same method (its fixed clock backported,
+// the truck stopped, the storm held 440 m ahead, the whole pulse), the same in every run. 1.26 and 4.07 until then: one frame of
+// a ring under the truck's wheels, through its dust, at a point on the pulse nobody chose. The hearts and discs are as step 0 set them
+const FLOORS = { pete: 1.98, agnes: 2.86, sisters: 2.88, midnight: 3.56, 'telegraph, day': { ring: 1.03, disc: 1.16 }, 'telegraph, night': { ring: 3.77, disc: 1.9 } }, UNDER = [];
+const RESULT = {}, GUNFAIL = [], READ = !!process.env.READ; // READ=1: the readability measurement (3) alone
 
 async function open(browser, width, height) {
   const page = await browser.newPage({ viewport: { width, height }, deviceScaleFactor: 2 });
@@ -85,12 +95,13 @@ const fmt = (s) => s ? `${s.shaded.toFixed(2)} shaded, ${s.seen.toFixed(2)} seen
 try {
   await new Promise((r) => setTimeout(r, 600));
   const browser = await chromium.launch();
-  for (const [label, w, h] of [['portrait', 402, 666], ['landscape', 844, 390]]) {
+  for (const [label, w, h] of READ ? [['portrait', 402, 666]] : [['portrait', 402, 666], ['landscape', 844, 390]]) {
     const page = await open(browser, w, h); RESULT[label] = {};
     console.log(`\n=== ${label}, ${w}x${h} at x2 ===`);
     // 1 and 2: every storm at the bench's storm-edge placement, frozen; Agnes on the gun as well
     for (const [storm, gun] of [['agnes', false], ['pete', false], ['sisters', false], ['midnight', false], ['agnes', true]]) {
       if (label === 'landscape' && storm !== 'agnes') continue; // one orientation is enough for the rest
+      if (READ) continue;
       const R = await page.evaluate(async ([storm, gun]) => {
         const G = window.__G, H = window.__H; await H.scene('storm', storm, gun); for (let i = 0; i < 10; i++) await H.frame(); H.freeze(); for (let i = 0; i < 4; i++) await H.frame();
         const m = G.mission, reg = H.OD.stormRegions(G.renderer, G.camera, m.storm), od = H.OD.measure(G.renderer, G.scene, G.camera, G, reg);
@@ -110,27 +121,64 @@ try {
     if (label === 'landscape') { await page.close(); continue; }
     // 3. readability. The heart, on the gun, against the funnel round it; a telegraph, from the chase, against the ground round it
     const read = await page.evaluate(async () => {
-      const G = window.__G, H = window.__H, THREE = H.THREE, out = {};
+      const G = window.__G, H = window.__H, THREE = H.THREE, out = {}, R0 = Math.random;
+      // (2.45) repeatable: each scene from a fresh fight on the fixed clock (src/clock.js, G.fast), with Math.random seeded the same
+      // way every run. Until 2.45 these were single frames of a live scene on the real clock, unseeded, and no two runs agreed
+      const seed = (k) => { let x = k >>> 0; Math.random = () => { x = (x + 0x6d2b79f5) >>> 0; let t = x; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; };
+      G.fast = 1;
+      try {
       for (const storm of ['pete', 'agnes', 'sisters', 'midnight']) {
-        const m = await H.scene('gun', storm); const t0 = m.time; while (m.time - t0 < 2.5) await H.frame(); H.freeze(); for (let i = 0; i < 4; i++) await H.frame();
-        const s = m.storm, c = G.camera.position, hp = s.heart.clone(), toCam = c.clone().sub(hp).normalize(), side = new THREE.Vector3().crossVectors(toCam, new THREE.Vector3(0, 1, 0)).normalize(), up = new THREE.Vector3().crossVectors(side, toCam).normalize();
-        const ring = (r, n = 32) => Array.from({ length: n }, (_, i) => { const a = i / n * Math.PI * 2; return hp.clone().addScaledVector(side, Math.cos(a) * r).addScaledVector(up, Math.sin(a) * r).addScaledVector(toCam, 1); });
-        const R = s.heartR; out[storm] = { view: H.onGun(), heartR: +R.toFixed(1), heartK: +s.heartK.toFixed(2), night: +G.sky.uniforms.uNight.value.toFixed(2), ...H.compare(H.sample([hp, ...ring(R * 0.25, 8), ...ring(R * 0.45, 12)]), H.sample(ring(R * 2.2, 32))) };
+        seed(7); const m = await H.scene('gun', storm); const t0 = m.time; while (m.time - t0 < 2.5) await H.frame();
+        // (2.45) one state, named: on the gun, inside its zone, its guard up (not open), the glow settled. The heart's glow is the game
+        // telling you where you are (dimmer out of range since 2.11, brighter when it opens since 2.42), so a frame in another state
+        // measures another picture: until 2.45 whichever state the moment caught was measured, and nothing said which
+        const settled = () => m.inZone && m.zoneT >= 1 && !(m.openT > 0) && Math.abs(m.storm.mat.uniforms.uHeartK.value - m.storm.heartK) < 0.02;
+        const t1 = m.time; while (!settled() && m.time - t1 < 30) await H.frame();
+        // ... and measured over half a second of it (30 frames of the fixed clock), not one: the gun is firing, and a hit flashes the
+        // veins and throws sparks over the heart for a frame or two. Each frame's heart against the funnel round it in that frame
+        const cyc = [], state = { inZone: m.inZone, open: m.openT > 0, glow: +m.storm.mat.uniforms.uHeartK.value.toFixed(2), at: +m.time.toFixed(2), settled: settled() };
+        for (let i = 0; i < 30; i++) {
+          await H.frame(); const s = m.storm, c = G.camera.position, hp = s.heart.clone(), toCam = c.clone().sub(hp).normalize(), side = new THREE.Vector3().crossVectors(toCam, new THREE.Vector3(0, 1, 0)).normalize(), up = new THREE.Vector3().crossVectors(side, toCam).normalize();
+          const ring = (r, n = 32) => Array.from({ length: n }, (_, i) => { const a = i / n * Math.PI * 2; return hp.clone().addScaledVector(side, Math.cos(a) * r).addScaledVector(up, Math.sin(a) * r).addScaledVector(toCam, 1); });
+          const R = s.heartR; cyc.push(H.compare(H.sample([hp, ...ring(R * 0.25, 8), ...ring(R * 0.45, 12)]), H.sample(ring(R * 2.2, 32))));
+        }
+        H.freeze(); for (let i = 0; i < 2; i++) await H.frame();
+        const v = cyc.map((c) => c.ratio), d = cyc.map((c) => c.dist), mid = cyc.slice().sort((a, b) => a.ratio - b.ratio)[cyc.length >> 1], s = m.storm;
+        out[storm] = { view: H.onGun(), heartR: +s.heartR.toFixed(1), heartK: +s.heartK.toFixed(2), state, night: +G.sky.uniforms.uNight.value.toFixed(2), ...mid,
+          min: Math.min(...v), mean: +(v.reduce((a, b) => a + b, 0) / v.length).toFixed(2), max: Math.max(...v), distMean: Math.round(d.reduce((a, b) => a + b, 0) / d.length) };
       }
       // telegraphs: one 26 m ahead of the truck, half closed, by day (Agnes) and at night (Old Midnight)
       for (const storm of ['agnes', 'midnight']) {
-        const m = await H.scene('open', storm, false); const r = m.rig, hx = Math.sin(r.heading), hz = Math.cos(r.heading), x = r.x + hx * 26, z = r.z + hz * 26, rad = 7;
-        G.fx.clearTelegraphs(); const t = G.fx.telegraph(x, z, rad, 4, null); const t0 = m.time; while (m.time - t0 < 1.8) await H.frame(); H.freeze(); for (let i = 0; i < 4; i++) await H.frame();
+        seed(11); const m = await H.scene('open', storm, false); const r = m.rig, hx = Math.sin(r.heading), hz = Math.cos(r.heading), x = r.x + hx * 26, z = r.z + hz * 26, rad = 7;
+        // (2.45) the truck stopped first, so the telegraph is still 26 m ahead when it is measured. Until 2.45 the scene's truck drove
+        // on at about 12 m/s and was 2 m short of it by then: the ring and disc were measured under its front wheels, through its
+        // wheel dust (drawn where Math.random put each puff), and the dust, not the telegraph, was most of what moved run to run
+        const axes0 = G.input.axes; r.vx = r.vz = r.speed = 0; G.input.axes = () => ({ steer: 0, throttle: 0 });
+        // ... and the storm held 440 m dead ahead, so the scene is the same whatever the storm's mind does with its first seconds (it
+        // darkens the ground round it: 2.40's living tornado stood 465 m off here where 2.38's stood 418, and the ground at night
+        // read a shade lighter for it). Put back before every frame; a frame's own step moves it a fraction of a metre
+        const sx = r.x + hx * 440, sz = r.z + hz * 440, pin = () => { m.storm.x = sx; m.storm.z = sz; };
+        G.fx.clearTelegraphs(); const t = G.fx.telegraph(x, z, rad, 4, null); const t0 = m.time; while (m.time - t0 < 1.8) { pin(); await H.frame(); }
+        // (2.45) the ring pulses (src/fx.js: its opacity 0.4 to 1, 3.5 times a second, until it locks and stays at 1), so one frame is
+        // one point on that pulse: until 2.45 a different one each run. Measured on every frame of one whole pulse (17 frames of the
+        // fixed clock), each frame's ring and disc against the ground round it in that same frame
         const y = G.fx.ground(t.x, t.z) + 0.5, at = (k, n) => Array.from({ length: n }, (_, i) => { const a = i / n * Math.PI * 2; return new THREE.Vector3(t.x + Math.cos(a) * rad * k, y, t.z + Math.sin(a) * rad * k); });
-        const ground = H.sample(at(1.35, 48)).concat(H.sample(at(1.6, 48)));
-        out[`telegraph, ${storm === 'midnight' ? 'night' : 'day'}`] = { ring: H.compare(H.sample(at(0.95, 48)), ground), disc: H.compare(H.sample(at(0.4, 24)), ground) };
-        G.fx.clearTelegraphs();
+        const cyc = [];
+        for (let i = 0; i < 17; i++) { pin(); await H.frame(); const ground = H.sample(at(1.35, 48)).concat(H.sample(at(1.6, 48))); cyc.push({ op: +t.ring.material.opacity.toFixed(3), ring: H.compare(H.sample(at(0.95, 48)), ground), disc: H.compare(H.sample(at(0.4, 24)), ground) }); }
+        H.freeze();
+        const st = (k) => { const v = cyc.map((c) => c[k].ratio); return { min: Math.min(...v), mean: +(v.reduce((a, b) => a + b, 0) / v.length).toFixed(2), max: Math.max(...v) }; };
+        const full = cyc.reduce((a, c) => (c.op > a.op ? c : a));
+        out[`telegraph, ${storm === 'midnight' ? 'night' : 'day'}`] = { ring: { ...full.ring, ...st('ring'), op: full.op }, disc: { ...full.disc, ...st('disc') }, opacity: [Math.min(...cyc.map((c) => c.op)), Math.max(...cyc.map((c) => c.op))] };
+        G.fx.clearTelegraphs(); G.input.axes = axes0; out[`telegraph, ${storm === 'midnight' ? 'night' : 'day'}`].ahead = +Math.hypot(t.x - r.x, t.z - r.z).toFixed(1); out[`telegraph, ${storm === 'midnight' ? 'night' : 'day'}`].storm = +Math.hypot(m.storm.x - r.x, m.storm.z - r.z).toFixed(1);
       }
+      } finally { G.fast = 0; Math.random = R0; }
       return out;
     });
     RESULT.readability = read; console.log('\nreadability (finished picture)');
-    for (const [k, v] of Object.entries(read)) if (v.ring) { console.log(`  ${k}: ring ${v.ring.ratio}:1, colour distance ${v.ring.dist} (${v.ring.rgb[0]} on ${v.ring.rgb[1]}); disc ${v.disc.ratio}:1, ${v.disc.dist}`); }
-      else { console.log(`  heart, ${k}${v.night ? ' (night)' : ''}: ${v.ratio}:1 against the funnel round it, colour distance ${v.dist} (${v.rgb[0]} on ${v.rgb[1]}), heart radius ${v.heartR} m, glow ${v.heartK}`); console.log(`    view: ${JSON.stringify(v.view)}`); if (!v.view.ok) GUNFAIL.push(`heart, ${k}`); }
+    for (const [k, f] of Object.entries(FLOORS)) { const v = read[k]; if (typeof f === 'number') { if (!(v.mean >= f)) UNDER.push(`heart, ${k}: ${v.mean} under ${f}`); } else for (const p of ['ring', 'disc']) if (!(v[p].mean >= f[p])) UNDER.push(`${k} ${p}: ${v[p].mean} under ${f[p]}`); }
+    for (const [k, v] of Object.entries(read)) if (v.ring) { console.log(`  ${k} (${v.ahead} m ahead of the truck, the storm ${v.storm} m): ring over its pulse (opacity ${v.opacity[0]} to ${v.opacity[1]}) ${v.ring.min} to ${v.ring.max}:1, mean ${v.ring.mean}; at full strength ${v.ring.ratio}:1, colour distance ${v.ring.dist} (${v.ring.rgb[0]} on ${v.ring.rgb[1]}); disc ${v.disc.min} to ${v.disc.max}:1, mean ${v.disc.mean}, colour distance ${v.disc.dist}`); }
+      else { console.log(`  heart, ${k}${v.night ? ' (night)' : ''}: over half a second ${v.min} to ${v.max}:1, mean ${v.mean}, against the funnel round it; colour distance mean ${v.distMean} (the median frame ${v.rgb[0]} on ${v.rgb[1]}), heart radius ${v.heartR} m, ${JSON.stringify(v.state)}`); console.log(`    view: ${JSON.stringify(v.view)}`); if (!v.view.ok) GUNFAIL.push(`heart, ${k}`); }
+    if (READ) { await page.close(); continue; }
     // 1, as played: the translucent layers in the five ?bench scenes, a frame a second for six seconds of each
     const live = await page.evaluate(async () => {
       const G = window.__G, H = window.__H, out = {};
@@ -161,5 +209,6 @@ try {
   await browser.close();
   if (process.env.OUT) writeFileSync(process.env.OUT, JSON.stringify(RESULT, null, 1));
   console.log(GUNFAIL.length ? `\nFAIL: not measured from the turret: ${GUNFAIL.join(', ')}` : '\nevery measurement on the gun was taken from the turret (src/bench.js gunView, and the weapon in the picture)');
-  if (GUNFAIL.length) process.exitCode = 1;
+  if (RESULT.readability) console.log(UNDER.length ? `FAIL: under the step 0 readability floors: ${UNDER.join('; ')}` : 'every readability measure is at or above its step 0 floor');
+  if (GUNFAIL.length || UNDER.length) process.exitCode = 1;
 } finally { server.kill(); }
