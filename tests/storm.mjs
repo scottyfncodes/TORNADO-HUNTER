@@ -118,26 +118,38 @@ try {
       G.fast = 1;
       try {
       for (const storm of ['pete', 'agnes', 'sisters', 'midnight']) {
-        seed(7); const m = await H.scene('gun', storm); const t0 = m.time; while (m.time - t0 < 2.5) await H.frame(); H.freeze(); for (let i = 0; i < 4; i++) await H.frame();
+        seed(7); const m = await H.scene('gun', storm); const t0 = m.time; while (m.time - t0 < 2.5) await H.frame();
+        // (2.45) one state, named: on the gun, inside its zone, its guard up (not open), the glow settled. The heart's glow is the game
+        // telling you where you are (dimmer out of range since 2.11, brighter when it opens since 2.42), so a frame in another state
+        // measures another picture: until 2.45 whichever state the moment caught was measured, and nothing said which
+        const t1 = m.time; while (!(m.inZone && m.zoneT >= 1 && m.openT <= 0) && m.time - t1 < 30) await H.frame();
+        H.freeze(); for (let i = 0; i < 4; i++) await H.frame();
         const s = m.storm, c = G.camera.position, hp = s.heart.clone(), toCam = c.clone().sub(hp).normalize(), side = new THREE.Vector3().crossVectors(toCam, new THREE.Vector3(0, 1, 0)).normalize(), up = new THREE.Vector3().crossVectors(side, toCam).normalize();
         const ring = (r, n = 32) => Array.from({ length: n }, (_, i) => { const a = i / n * Math.PI * 2; return hp.clone().addScaledVector(side, Math.cos(a) * r).addScaledVector(up, Math.sin(a) * r).addScaledVector(toCam, 1); });
-        const R = s.heartR; out[storm] = { view: H.onGun(), heartR: +R.toFixed(1), heartK: +s.heartK.toFixed(2), night: +G.sky.uniforms.uNight.value.toFixed(2), ...H.compare(H.sample([hp, ...ring(R * 0.25, 8), ...ring(R * 0.45, 12)]), H.sample(ring(R * 2.2, 32))) };
+        const R = s.heartR; out[storm] = { view: H.onGun(), heartR: +R.toFixed(1), heartK: +s.heartK.toFixed(2), state: { inZone: m.inZone, open: m.openT > 0, glow: +s.mat.uniforms.uHeartK.value.toFixed(2), at: +m.time.toFixed(2) }, night: +G.sky.uniforms.uNight.value.toFixed(2), ...H.compare(H.sample([hp, ...ring(R * 0.25, 8), ...ring(R * 0.45, 12)]), H.sample(ring(R * 2.2, 32))) };
       }
       // telegraphs: one 26 m ahead of the truck, half closed, by day (Agnes) and at night (Old Midnight)
       for (const storm of ['agnes', 'midnight']) {
         seed(11); const m = await H.scene('open', storm, false); const r = m.rig, hx = Math.sin(r.heading), hz = Math.cos(r.heading), x = r.x + hx * 26, z = r.z + hz * 26, rad = 7;
-        G.fx.clearTelegraphs(); const t = G.fx.telegraph(x, z, rad, 4, null); const t0 = m.time; while (m.time - t0 < 1.8) await H.frame(); H.freeze(); for (let i = 0; i < 4; i++) await H.frame();
+        G.fx.clearTelegraphs(); const t = G.fx.telegraph(x, z, rad, 4, null); const t0 = m.time; while (m.time - t0 < 1.8) await H.frame();
+        // (2.45) the ring pulses (src/fx.js: its opacity 0.4 to 1, 3.5 times a second, until it locks and stays at 1), so one frame is
+        // one point on that pulse: until 2.45 a different one each run. Measured on every frame of one whole pulse (17 frames of the
+        // fixed clock), each frame's ring and disc against the ground round it in that same frame
         const y = G.fx.ground(t.x, t.z) + 0.5, at = (k, n) => Array.from({ length: n }, (_, i) => { const a = i / n * Math.PI * 2; return new THREE.Vector3(t.x + Math.cos(a) * rad * k, y, t.z + Math.sin(a) * rad * k); });
-        const ground = H.sample(at(1.35, 48)).concat(H.sample(at(1.6, 48)));
-        out[`telegraph, ${storm === 'midnight' ? 'night' : 'day'}`] = { ring: H.compare(H.sample(at(0.95, 48)), ground), disc: H.compare(H.sample(at(0.4, 24)), ground) };
+        const cyc = [];
+        for (let i = 0; i < 17; i++) { await H.frame(); const ground = H.sample(at(1.35, 48)).concat(H.sample(at(1.6, 48))); cyc.push({ op: +t.ring.material.opacity.toFixed(3), ring: H.compare(H.sample(at(0.95, 48)), ground), disc: H.compare(H.sample(at(0.4, 24)), ground) }); }
+        H.freeze();
+        const st = (k) => { const v = cyc.map((c) => c[k].ratio); return { min: Math.min(...v), mean: +(v.reduce((a, b) => a + b, 0) / v.length).toFixed(2), max: Math.max(...v) }; };
+        const full = cyc.reduce((a, c) => (c.op > a.op ? c : a));
+        out[`telegraph, ${storm === 'midnight' ? 'night' : 'day'}`] = { ring: { ...full.ring, ...st('ring'), op: full.op }, disc: { ...full.disc, ...st('disc') }, opacity: [Math.min(...cyc.map((c) => c.op)), Math.max(...cyc.map((c) => c.op))] };
         G.fx.clearTelegraphs();
       }
       } finally { G.fast = 0; Math.random = R0; }
       return out;
     });
     RESULT.readability = read; console.log('\nreadability (finished picture)');
-    for (const [k, v] of Object.entries(read)) if (v.ring) { console.log(`  ${k}: ring ${v.ring.ratio}:1, colour distance ${v.ring.dist} (${v.ring.rgb[0]} on ${v.ring.rgb[1]}); disc ${v.disc.ratio}:1, ${v.disc.dist}`); }
-      else { console.log(`  heart, ${k}${v.night ? ' (night)' : ''}: ${v.ratio}:1 against the funnel round it, colour distance ${v.dist} (${v.rgb[0]} on ${v.rgb[1]}), heart radius ${v.heartR} m, glow ${v.heartK}`); console.log(`    view: ${JSON.stringify(v.view)}`); if (!v.view.ok) GUNFAIL.push(`heart, ${k}`); }
+    for (const [k, v] of Object.entries(read)) if (v.ring) { console.log(`  ${k}: ring over its pulse (opacity ${v.opacity[0]} to ${v.opacity[1]}) ${v.ring.min} to ${v.ring.max}:1, mean ${v.ring.mean}; at full strength ${v.ring.ratio}:1, colour distance ${v.ring.dist} (${v.ring.rgb[0]} on ${v.ring.rgb[1]}); disc ${v.disc.min} to ${v.disc.max}:1, mean ${v.disc.mean}, colour distance ${v.disc.dist}`); }
+      else { console.log(`  heart, ${k}${v.night ? ' (night)' : ''}: ${v.ratio}:1 against the funnel round it, colour distance ${v.dist} (${v.rgb[0]} on ${v.rgb[1]}), heart radius ${v.heartR} m, glow ${v.heartK}, ${JSON.stringify(v.state)}`); console.log(`    view: ${JSON.stringify(v.view)}`); if (!v.view.ok) GUNFAIL.push(`heart, ${k}`); }
     if (READ) { await page.close(); continue; }
     // 1, as played: the translucent layers in the five ?bench scenes, a frame a second for six seconds of each
     const live = await page.evaluate(async () => {
