@@ -50,6 +50,8 @@ b, .num { font-variant-numeric: tabular-nums; }
 .buy:hover { background: #86ffab; }
 .icon-btn:hover { border-color: var(--primary); }
 .slab[disabled] { opacity: 0.45; cursor: default; }
+/* 2.46: ?playtest's Copy record: an instrument, not an action of the game, so the smallest a touch target goes */
+#res-record { flex-basis: 100%; min-height: 44px; font-size: var(--t-sm); }
 .chip { display: inline-flex; align-items: center; gap: var(--s2); min-height: 32px; padding: 0 var(--s3); background: var(--surface); border: 1px solid var(--line); border-radius: 0; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; font-size: var(--t-sm); }
 .chip-data b { color: var(--signal); font-size: var(--t-md); }
 
@@ -400,10 +402,10 @@ body:not(.playing) #lens { display: none; }
   .screen-results .panel > .tally { grid-column: 2; grid-row: 1 / span 5; padding: var(--s2) 0; }
   .screen-results .panel > .unlock { grid-column: 2; grid-row: 5; align-self: end; }
   .screen-results .panel:has(> .unlock:not([hidden])) > .tally { grid-row: 1 / span 4; }
-  /* the Daily Storm's three buttons take the left column's foot: the damage prevented goes under the tally instead */
-  .screen-results .panel:has(#res-share:not([hidden])) > .saved { grid-column: 2; grid-row: 5; align-self: end; }
-  .screen-results .panel:has(#res-share:not([hidden])) > .tally { grid-row: 1 / span 4; }
-  .screen-results .panel:has(#res-share:not([hidden])) > .btn-row { grid-row: 4 / span 2; }
+  /* the Daily Storm's three buttons (or ?playtest's, 2.46) take the left column's foot: the damage prevented goes under the tally instead */
+  .screen-results .panel:is(:has(#res-share:not([hidden])), :has(#res-record:not([hidden]))) > .saved { grid-column: 2; grid-row: 5; align-self: end; }
+  .screen-results .panel:is(:has(#res-share:not([hidden])), :has(#res-record:not([hidden]))) > .tally { grid-row: 1 / span 4; }
+  .screen-results .panel:is(:has(#res-share:not([hidden])), :has(#res-record:not([hidden]))) > .btn-row { grid-row: 4 / span 2; }
   .saved-head .lbl { flex-basis: auto; } .saved-head b { font-size: var(--t-lg); } .saved-pct { font-size: var(--t-md); }
   .unlock.has-rig { padding: var(--s1) var(--s2); } .unlock img { width: 96px; height: 60px; } .unlock .bp p { display: none; }
   .screen-results .panel h2 { font-size: 26px; }
