@@ -48,6 +48,8 @@ python3 -m http.server 8000
 
 Then open `http://localhost:8000`. Any static host works.
 
+**Playtesting on a phone (2.46):** add `?playtest` (`https://tornado-hunter.vercel.app/?playtest`) and the results screen gets a **Copy record** button: the fight's numbers as plain text (the time and grade, seconds in each of the five phases, hull, accuracy, crits, near misses, damage prevented, grabs, the share rows, and the screen size, tier and iOS version), sent through the share sheet or copied. Nothing else in the game changes, and nothing leaves the phone any other way. [docs/PLAYTEST.md](docs/PLAYTEST.md) is what to play and what to look for.
+
 **Measuring a device:** add `?perf` to the address (`https://tornado-hunter.vercel.app/?perf`) for a small readout: frames a second, frame time (mean and the worst frame in each half second), the render scale and distant detail the governor has settled on (amber when detail is below full or the scale is under the clarity floor; `low` on the low-detail tier), the picture's height in device pixels, and the draw calls and triangles each frame asks of the GPU. Wide screens have it at the right edge; tall ones in the bottom-left corner while you play (above the pad on phones narrower than 380). On a phone either way up it is the compact plate: the same numbers under short names (`max` the worst frame, `res` the render scale, `det` distant detail, `px` the picture's height), in about half the space. It never takes a touch. Without `?perf` it is not loaded at all.
 
 **Testing a real phone (2.34):**

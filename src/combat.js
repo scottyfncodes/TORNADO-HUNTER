@@ -90,7 +90,7 @@ export class Mission {
     this.seatT = -9; this.attacks = 0; this.lastAttack = ''; this.lastAimed = false; this.pipT = 0; this.seatWhy = ''; this.seatNote = null; this.skipped = false;
     this.stats = { snaps: 0, shot: 0, rockets: 0, direct: 0, hits: 0, close: 0, dorothys: 0, fired: 0, rounds: 0, crits: 0, sats: 0, intercepts: 0, airtime: 0, jumps: 0, grabs: 0, freed: 0, turned: 0 }; // turned (2.40): towns it gave up because you were in the way // fired: turret rounds that hit something, rounds: all of them
     // how each phase went, for the share text: hull lost at the wheel and the turret's rounds per band, each window of the finale
-    this.rec = { wheel: [], rounds: [], hits: [], harpoon: [], dorothy: [], kill: [], busHits: 0, chase: [] }; // chase (2.41): s to run each band down
+    this.rec = { wheel: [], rounds: [], hits: [], harpoon: [], dorothy: [], kill: [], busHits: 0, chase: [] }; this.spent = { chase: 0, weaken: 0, restrain: 0, dorothy: 0, kill: 0 }; // 2.46: seconds in each of the five phases (?playtest's fight record) // chase (2.41): s to run each band down
     this.gn = new Gunner(this, upgrades);
     this.dorothy = new THREE.Mesh(DOROTHY_GEO, new THREE.MeshLambertMaterial({ vertexColors: true })); this.dorothy.scale.setScalar(1.5); this.dorothy.visible = false; G.scene.add(this.dorothy);
     this.say('start'); this.spawnSats(); this.sp = new SetPiece(this); this.chase = new Chase(this); this.ambushT = 0;
@@ -649,7 +649,7 @@ export class Mission {
       for (let i = 0; i < 4; i++) fx.anim(0.25 + i * 0.3, () => {}, () => { fx.explode(s.x + rand(-20, 20), s.groundY + 20 + i * 28, s.z + rand(-20, 20), 22); this.G.audio.boom(0.8); fx.shake(8); });
       fx.shardBurst(s.x, s.groundY + 14, s.z, 20, this.rig, (i) => this.G.audio.pickup(i));
     } else { if (this.cr) { this.cr.stop(); this.cr.act('taunt'); } this.G.audio.fail(); this.rig.dead = true; this.G.hud.burst('wreck', 'WRECKED!', reason === 'wrecked' ? 'THE HULL IS GONE' : '', 1700); /* it holds until the results come up */ fx.shake(14); fx.flash(0.6, PALETTE.accent); const d = this.dist || 1; this.rig.fling((this.rig.x - s.x) / d, (this.rig.z - s.z) / d, 24, 13); fx.explode(this.rig.x, this.rig.y + 2, this.rig.z, 14); this.G.audio.boom(0.9); }
-    this.result = { won, reason, storm: this.def, data: Math.round(this.data), lines, time: this.time, stats: this.stats, rematch: this.rematch, hull: Math.max(0, this.rig.hull), hullMax: this.rig.hullMax, rows: this.rows(), daily: this.daily, hunt: this.measure(won), lostIn, lostOn, dmgBy: { ...this.dmgBy } };
+    this.result = { won, reason, storm: this.def, data: Math.round(this.data), lines, time: this.time, stats: this.stats, rematch: this.rematch, hull: Math.max(0, this.rig.hull), hullMax: this.rig.hullMax, rows: this.rows(), daily: this.daily, hunt: this.measure(won), lostIn, lostOn, spent: { ...this.spent }, dmgBy: { ...this.dmgBy } };
   }
 
   // ---- 2.42: it tries to break away (once, halfway through the first band): it panics, finds a little wind, and runs ----
@@ -811,7 +811,7 @@ export class Mission {
     // the tap that started a cinematic (DEPLOY, FIRE) is not a request to skip it: only a tap once it is under way counts
     if (input && input.take && input.take('skip') && this.cine && this.time - (this.cine.at ?? -9) > FEEL.gunGuard) this.skipCine();
     const G = this.G, s = this.storm, r = this.rig, fx = G.fx, w = G.world;
-    this.time += dt; this.phaseT += dt; this.barkT -= dt; this.tickCall(dt); this.reload = Math.max(0, this.reload - dt); this.shotgunCd = Math.max(0, this.shotgunCd - dt); this.firing = Math.max(0, this.firing - dt); this.autoHold = Math.max(0, this.autoHold - dt);
+    this.time += dt; this.phaseT += dt; if (!this.result && this.phase !== 'won' && this.phase !== 'lost') this.spent[this.step] += dt; this.barkT -= dt; this.tickCall(dt); this.reload = Math.max(0, this.reload - dt); this.shotgunCd = Math.max(0, this.shotgunCd - dt); this.firing = Math.max(0, this.firing - dt); this.autoHold = Math.max(0, this.autoHold - dt);
     const over = this.phase === 'won' || this.phase === 'lost';
     let dx = r.x - s.x, dz = r.z - s.z, dist = Math.hypot(dx, dz) || 0.01; this.dist = dist; let nx = dx / dist, nz = dz / dist;
     r.aim = Math.atan2(-dx, -dz); r.alert = dist < 420 && s.alive ? 1 : 0;

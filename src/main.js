@@ -311,4 +311,4 @@ async function boot() {
   if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 }
 boot().catch((e) => { console.error(e); const p = $('loading').querySelector('p'); if (p) p.textContent = 'Could not load the storm. Reload to try again.'; });
-G.quality = quality; G.debug = debugApi(G); window.__G = G;
+G.quality = quality; G.playtest = QS.has('playtest'); /* 2.46: ?playtest, the fight record on the results screen (src/playtest.js) */ G.debug = debugApi(G); window.__G = G;

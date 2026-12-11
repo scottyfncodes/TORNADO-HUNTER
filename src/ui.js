@@ -4,6 +4,7 @@ import { TOWNS } from './world.js';
 import { save, crewOf, tapCrew, CREW_LEADS } from './save.js';
 import { dayKey, dailyFor, liveStreak, shareText, clock } from './daily.js';
 import { money } from './hunt.js';
+import { fightRecord, deviceName } from './playtest.js';
 
 const $ = (id) => document.getElementById(id);
 function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; }
@@ -34,6 +35,7 @@ export class UI {
     click('btn-hq', () => this.show('hq'));
     click('btn-daily', () => G.startDaily('scored')); // spends today's scored attempt, or practice once it is spent
     $('res-share').addEventListener('click', () => { G.audio.unlock(); G.audio.ui(); this.share(); });
+    $('res-record').addEventListener('click', () => { G.audio.unlock(); G.audio.ui(); this.record(); });
     click('btn-roll', () => { const def = STORMS.find((s) => s.id === save.s.loadout.storm) || STORMS[0]; G.startMission(def, { rematch: save.s.loadout.rematch && save.s.kills[def.id] ? 1 : 0, coach: !save.s.kills.pete }); });
     click('btn-pause', () => G.setPaused(true));
     click('p-resume', () => G.setPaused(false));
@@ -179,10 +181,18 @@ export class UI {
   // what the pause menu's buttons mean depends on the run: a scored Daily Storm restarts as practice, and quitting spends it
   syncPause(m) { const scored = m && m.daily === 'scored' && !m.result; $('p-restart').textContent = scored ? 'Restart as practice' : 'Restart storm'; $('p-quit').textContent = scored ? 'Quit: run is spent' : 'Headquarters'; }
   // the share text goes to the system share sheet, or the clipboard: it never leaves the device any other way
-  async share() {
-    const r = this.lastRes, s = save.s, b = $('res-share'); if (!r || !r.daily) return;
-    const text = shareText({ day: s.daily.day, storm: r.storm.name, letter: r.grade && r.grade.letter, time: r.time, won: r.won, rows: r.rows, saved: r.hunt ? r.hunt.share : undefined });
-    const say = (t) => { b.textContent = t; clearTimeout(this.shareT); this.shareT = setTimeout(() => { b.textContent = 'Share'; }, 1800); };
+  share() {
+    const r = this.lastRes, s = save.s; if (!r || !r.daily) return;
+    this.send(shareText({ day: s.daily.day, storm: r.storm.name, letter: r.grade && r.grade.letter, time: r.time, won: r.won, rows: r.rows, saved: r.hunt ? r.hunt.share : undefined }), $('res-share'), 'Share');
+  }
+  // 2.46: ?playtest's fight record (src/playtest.js), the same way
+  record() {
+    const r = this.lastRes, G = this.G; if (!r) return; const q = G.quality || {};
+    const rig = RIGS.find((x) => x.id === save.s.loadout.rig);
+    this.send(fightRecord(r, r.grade, { rig: rig ? rig.name : save.s.loadout.rig, when: new Date(), device: { w: innerWidth, h: innerHeight, dpr: devicePixelRatio, touch: G.input.usingTouch, low: !!G.low, scale: q.scale, ua: deviceName(navigator.userAgent) } }), $('res-record'), 'Copy record');
+  }
+  async send(text, b, label) {
+    const say = (t) => { b.textContent = t; clearTimeout(this.shareT); this.shareT = setTimeout(() => { b.textContent = label; }, 1800); };
     try { if (navigator.share && (!navigator.canShare || navigator.canShare({ text }))) { await navigator.share({ text }); return; } }
     catch (e) { if (e && e.name === 'AbortError') return; } // the player closed the sheet: nothing to say
     try { await navigator.clipboard.writeText(text); say('Copied'); return; } catch { /* no async clipboard here */ }
@@ -236,7 +246,7 @@ export class UI {
     }
     const p = $('res-primary'), q = $('res-secondary'), sh = $('res-share');
     const again = () => { this.G.audio.unlock(); this.G.audio.ui(); this.G.restart(); }, hq = () => { this.G.audio.ui(); this.G.toHQ(); };
-    sh.hidden = daily !== 'scored'; sh.textContent = 'Share';
+    sh.hidden = daily !== 'scored'; sh.textContent = 'Share'; const rc = $('res-record'); rc.hidden = !this.G.playtest; rc.textContent = 'Copy record';
     if (daily) { p.textContent = daily === 'scored' ? 'Practise' : 'Practise again'; q.textContent = 'Headquarters'; p.onclick = again; q.onclick = hq; p.className = 'slab ' + (daily === 'scored' ? 'slab-quiet' : 'slab-primary'); }
     else { p.textContent = res.won ? 'Continue' : 'Retry'; q.textContent = res.won ? 'Fight it again' : 'Headquarters'; p.onclick = res.won ? hq : again; q.onclick = res.won ? again : hq; p.className = 'slab slab-primary'; }
     this.show('results');
