@@ -3,7 +3,7 @@
 // a minute). Each scene is set up the same way every time, then plays for real, with the governor (src/governor.js) doing what it
 // does for a player: the scale and detail it settles on are part of the result. Nothing is saved; the truck cannot be hurt.
 // Loaded only with ?bench (src/main.js); tests/perf.mjs uses the same scenes.
-import { STORMS } from './config.js';
+import { STORMS, INSTINCT } from './config.js';
 import { TOWNS } from './world.js';
 import { frameStats, attribute, attributionLine } from './perf.js';
 
@@ -28,7 +28,10 @@ export async function setScene(G, sc) {
   G.setpiece = 'never'; G.startMission(STORMS.find((s) => s.id === sc.storm)); const m = G.mission; while (m.time < 0.5) await frame();
   const r = m.rig, p = sc.place(G); if (p) { r.place(p[0], p[1], p[2], G.world); m.convoy.place(r); }
   r.damage = () => false; m.autoHold = 1e9; // (not by immunity: an immune truck blinks) G.input.axes = () => ({ steer: 0, throttle: 0.7 });
-  if (sc.gun) { m.enterGun('manual'); G.bot = 'storm'; } else G.bot = null;
+  // the gun scene: run the storm down first, as a fight does (its wind spent, then the run-down step itself), then take the turret.
+  // (2.45: since 2.42 the turret waits for the run-down, so asking for it at the start of the chase was refused and this scene
+  // measured the view from the wheel; tests/perf.mjs and tests/storm.mjs now fail if it is not on the gun)
+  if (sc.gun) { m.ai.blow(m.ai.wind - INSTINCT.winded); m.runItDown(); m.enterGun('manual'); G.bot = 'storm'; } else G.bot = null;
   return m;
 }
 
@@ -122,4 +125,18 @@ function panel() {
       el.querySelector('#bench-close').onclick = () => el.remove();
     },
   };
+}
+
+// 2.45: is the picture really the turret's? Not the turret's flag alone: the camera stands at the gunner's eye (not behind the truck,
+// where the chase camera is), looks down the gun's own line, and the weapon is drawn in front of it. The tests that measure the gun
+// scene (tests/perf.mjs, tests/storm.mjs) fail on anything else; tests/storm.mjs also counts the weapon's pixels in the picture
+export function gunView(G) {
+  const m = G.mission, gn = m.gn, cam = G.camera, e = cam.position.clone(), d = cam.position.clone(), f = cam.position.clone();
+  gn.eye(e); gn.dir(d); cam.getWorldDirection(f);
+  const eyeOff = Math.hypot(cam.position.x - e.x, cam.position.z - e.z), eyeDy = Math.abs(cam.position.y - e.y);
+  const aimDeg = Math.acos(Math.max(-1, Math.min(1, d.normalize().dot(f.normalize())))) * 180 / Math.PI;
+  const weapon = gn.models[gn.weapon], weaponDrawn = !!(gn.root.visible && weapon && weapon.visible);
+  const r = { view: m.view, turret: gn.on, seat: gn.seatId, weapon: gn.weapon, runDown: m.runDown, phase: m.phase, eyeOff: +eyeOff.toFixed(3), eyeDy: +eyeDy.toFixed(3), aimDeg: +aimDeg.toFixed(2), weaponDrawn };
+  r.ok = r.view === 'gun' && r.turret && eyeOff < 0.5 && eyeDy < 0.6 && aimDeg < 3 && weaponDrawn;
+  return r;
 }

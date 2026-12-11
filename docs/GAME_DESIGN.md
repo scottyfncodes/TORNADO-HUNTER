@@ -181,6 +181,164 @@ The Daily Storm opens on the title once the first storm has been beaten, so nobo
 
 ---
 
+## The gun scene, on the gun (2.45, in development)
+
+Nothing a player sees or plays changed. `?bench`'s fifth scene, *On the gun*, is measured from the turret again, and the storm is re-measured on 2.45 as the baseline Phase 5 starts from.
+
+**What was wrong.** Since 2.42 (`4e6527c`) the turret waits for the run-down (`RUN IT DOWN FIRST`). The gun scene asked for the turret at the start of the chase, was refused, and played from the wheel. So from 2.42 to 2.44 every on-the-gun measurement was taken from the chase camera:
+- `?bench`'s gun scene. No phone was run on it: the last iPhone run is 2.39's, before the rule, so no phone figure is affected.
+- `tests/perf.mjs`'s gun scene (its draw calls and triangles, and the five-scene means, the 2.42 creature's figure among them).
+- `tests/storm.mjs`'s *on the gun* rows, and every heart reading (the hearts are measured on the gun).
+
+Unaffected: the other four scenes, the layers over the storm's base that `tests/perf.mjs` holds (the storm scene), the telegraphs (open country), and every gameplay test.
+
+**Fix.** `Mission.runItDown` is the run-down on its own; the fight calls it exactly as before (`chaseDown`). The gun scene spends the storm's wind, runs it down and then takes the turret, as a fight does. `src/bench.js` `gunView` says whether the picture is the turret's, not only whether the turret is on: the camera at the gunner's eye (not behind the truck), looking down the gun's own line, the weapon drawn. `tests/perf.mjs` and `tests/storm.mjs` fail if any gun measurement is not, and `tests/storm.mjs` also counts the weapon's own pixels in the finished picture (drawn with it and without it).
+
+**Verified on the gun.** In every gun measurement: the camera 0.000 to 0.002 m from the gunner's eye across the ground and at most 0.063 m in height (the chase camera stands 18.8 m off), 0.00 to 0.34 degrees off the gun's line, the weapon drawn, and 2.7 to 4.3% of the picture's pixels its own, all of them in the lower half. As played, the gun scene is on the turret at 6 of 6 samples. The real `?bench` page, as a phone runs it (here on the low tier, at speed), watched from outside with its own copy of the check and sampled through its gun scene: on 2.45 on the turret at 16 of 17 samples, the one other taken 0.1 s in, while the scene was being set up and before its measured window opens at 2.5 s (the camera then within 0.032 m of the gunner's eye across the ground and 0.37 m in height, the eye's height eased over the suspension as in play, and 0.00 to 0.34 degrees off the gun's line); on the 2.45 base at 0 of 16, the camera 18.8 to 20.3 m from where the gunner's eye would be and 91 degrees off the gun's line, the screenshots showing the chase camera behind the truck and RUN IT DOWN.
+
+**Play unchanged.** On the original base (`ca02b8a`) and on this branch, `firstminute.mjs` and `fullfight.mjs` print byte-identical output (683/683 checks, run-down medians 32.8 and 39.44 s; 96 fights, 6/6). That is the harnesses' printed results; what `tests/repeat.mjs` checks is a sampled timeline, not every step. Unit 157/157, `e2e.mjs` 493/493, `layout.mjs` 346/346, `windbreaks.mjs` 16/16, `repeat.mjs` 10/10, `perf.mjs` passes.
+
+**The full tier, on the gun** (`tests/perf.mjs`; the other four scenes are unchanged to the triangle):
+
+| Gun scene | draw calls | triangles | trees (near) | five-scene mean |
+|---|---|---|---|---|
+| 2.42 to 2.44, from the wheel (2.45 base) | 238 | 310,510 | 57,928 (55) | 216 calls, 289k |
+| 2.45, on the gun | 195 | 260,188 | 55,466 (37) | 207 calls, 279k |
+
+**The storm on the gun, Big Agnes, portrait** (`tests/storm.mjs`; shares of the frame are this machine's software timing, so only runs of the same day compare):
+
+| | 2.38, on the gun | 2.45 base, from the wheel | 2.45, on the gun |
+|---|---|---|---|
+| layers on screen | 1.37 | 0.54 | 1.47 |
+| over the storm's base: mean, p95, deepest | 1.53, 3, 5 | 1.29, 2, 3 | 1.77, 3, 6 |
+| wall cloud, on screen | 0.47 | 0.27 | 0.48 |
+| funnel, on screen | 0.30 | 0.15 | 0.39 |
+| skirt, on screen | 0.28 | 0.07 | 0.39 |
+| creature's face, on screen | (none) | 0.01 | 0.05 |
+| the whole storm's share of the frame | 13% | 8% | 17% |
+| funnel, skirt, wall cloud | 5%, 5%, 4% | 3%, 2%, 2% | 7%, 7%, 4% |
+| as played: on screen; over the base; deepest | 1.07 to 1.46; 1.41 to 2.08; 9 | 0.33 to 1.63; 1.21 to 3.72; 14 | 1.16 to 1.57; 1.44 to 2.04; 12 |
+
+In landscape on the gun: 0.93 layers on screen, 1.31 over the base (p95 3, deepest 7), 13% of the frame (2.38: 0.74, 1.34, 11%). At the storm's edge, a scene this change does not touch, Agnes reads as in 2.38 (0.53 on screen and 1.29 over the base, against 0.53 and 1.31), and `BUDGET.layers`, held in that scene, passes at 1.16 and p95 2. The layer counts move between runs too: Skinny Pete's edge read 0.94 over the base on the 2.45 base and 1.25 on this branch, the same scene and code (the Sisters 1.36 and 1.51). So the gun's 1.77 over the base against 2.38's 1.53, one run each, does not say the gun scene is deeper than it was. `BUDGET.layers` does not hold the gun scene; that is not changed here.
+
+**Readability: not repeatable run to run.** The heart and telegraph contrasts are single frames of a live scene that runs on the real clock with unseeded randomness, so one run can differ from the next by more than the margins the floors are about. Measured seven times on 2.45 and seven on 2.38 here, on the same day (`tests/storm.mjs` once and its readability part six times more, on two fresh pages) (minimum, median, maximum; the floor is step 0's single 2.38 reading):
+
+| Contrast ratio | floor (step 0) | 2.38, 7 runs | 2.45 on the gun, 7 runs | 2.45 runs under the floor |
+|---|---|---|---|---|
+| heart, Skinny Pete | 1.98 | 1.10, 1.29, 2.22 | 2.21, 3.27, 3.96 | 0 of 7 |
+| heart, Big Agnes | 2.86 | 1.90, 2.31, 3.09 | 2.02, 3.69, 4.57 | 2 of 7 |
+| heart, the Sisters | 2.88 | 1.68, 2.42, 3.21 | 2.33, 3.17, 3.75 | 2 of 7 |
+| heart, Old Midnight | 3.56 | 2.13, 3.09, 3.80 | 3.07, 8.36, 10.14 | 1 of 7 |
+| telegraph by day, ring | 1.26 | 1.17, 1.27, 1.32 | 1.11, 1.17, 1.25 | 7 of 7 |
+| telegraph by day, disc | 1.16 | 1.15, 1.19, 1.23 | 1.10, 1.12, 1.13 | 7 of 7 |
+| telegraph at night, ring | 4.07 | 2.34, 2.88, 4.24 | 2.61, 3.36, 4.30 | 4 of 7 |
+| telegraph at night, disc | 1.90 | 1.91, 2.00, 2.09 | 2.11, 2.16, 2.20 | 0 of 7 |
+
+What this says, and what it does not:
+1. *The floors were single readings.* 2.38 itself falls under its own heart floors in five or six of seven runs; step 0's figures were readings on the high side of their spread. No floor is changed here.
+2. *The hearts on the gun read better on 2.45 than on 2.38,* by the median in every storm (Pete 3.27 against 1.29, Agnes 3.69 against 2.31, the Sisters 3.17 against 2.42, Old Midnight 8.36 against 3.09). The heart readings of 2.42 to 2.44 (1.0 to 1.5) were the chase camera's, not a loss.
+3. *The day telegraph reads lower on 2.45 than on 2.38, and under both its floors in every run:* the ring a median of 1.17 against 1.27, the disc 1.12 against 1.19, the disc's ranges not even overlapping. That is a failure against the step 0 floors, and it is not this change's (the telegraphs are measured in open country, which nothing here touches): one run of 2.44 read 1.22 and 1.14 and one of the 2.45 base 1.21 and 1.12, so it is older than 2.45, but which release brought it is not established. Its cause is not found; it is reported, not adjusted.
+4. *Night telegraphs and the night disc:* the ring's spread is as wide on 2.38 as on 2.45 (2.3 to 4.3), so it says nothing either way; the disc holds its floor in every run.
+
+**Open gate failures (not waived).** (2.45, later: the measurement is repeatable now, and what it finds is in *Readability made repeatable (2.45)*.) Against the step 0 floors, which stand unchanged as the gates: (1) the day telegraph, ring and disc, under both floors in every 2.45 run; (2) the readability measurement itself is not repeatable, so no single run can pass or fail a floor. Neither is waived. Before Phase 5 step 1: the readability measurement made repeatable (the fixed clock and a seed, as `tests/repeat.mjs` uses since 2.45); the day telegraph's drop found, when and why, in its own change, without touching the telegraph to pass the measurement; and the floors kept as they are unless repeatable evidence is reviewed and a change approved.
+
+## Readability made repeatable, and the day telegraph's drop found (2.45, in development)
+
+**Why no two runs agreed.** `tests/storm.mjs` measured each heart and telegraph from one frame of a live scene, on the real clock, with Math.random unseeded. Three things moved in that frame from run to run:
+1. *The telegraph ring pulses.* Its opacity runs from 0.4 to 1, 3.5 times a second, until it locks (`src/fx.js`). One frame caught a different point on that pulse each time. Over one pulse, the night ring on 2.45 runs from 2.67:1 to 4.49:1.
+2. *The truck had driven onto the telegraph.* The telegraph is placed 26 m ahead of the truck, but the open-country scene's truck kept driving at about 12 m/s. By the time it was measured it was 1.9 m short of it, so the ring and disc were measured under its front wheels, through wheel dust that Math.random placed differently every run.
+3. *The heart's glow is the game saying where you are.* It is 0.5 out of range, 0.85 in range (1.0 and 0.6 in 2.38) and 1.35 when the storm opens (since 2.42). It settles over half a second, and the gun throws sparks and flashes the veins over it on a hit. A frame took whichever state it caught: Old Midnight's heart read anywhere from 2.09:1 to 10:1.
+
+**What changed (tests only; the game is unchanged).**
+- Each readability scene is now a fresh fight on the fixed clock (`src/clock.js`, `G.fast`), with Math.random seeded.
+- Each heart is measured in one named state (on the gun, inside its zone, guard up, glow settled), over 30 frames.
+- Each telegraph is measured 26 m ahead of a stopped truck, on all 17 frames of one pulse.
+- Every measure reports its minimum, mean and maximum.
+- The step 0 floors, unchanged, are now checked by the test: the mean must be at or above its floor, and `storm.mjs` exits 1 when one is not. A mean because each floor was one frame of 2.38 taken at a moment nobody chose, and the mean is what such a frame shows on average. Until 2.45 nothing checked the floors.
+- `READ=1` runs the readability part alone.
+
+**Repeated runs** (three fresh browsers, 2.45; means, with each run's frame range):
+
+| Measure | Floor | Run 1 | Run 2 | Run 3 |
+|---|---|---|---|---|
+| Heart, Skinny Pete | 1.98 | 2.30 (1.41–3.39) | 2.52 (1.52–3.68) | 2.30 (1.41–3.40) |
+| Heart, Big Agnes | 2.86 | 4.13 | 4.36 | 4.33 |
+| Heart, the Sisters | 2.88 | 4.44 | 4.34 | 4.49 |
+| Heart, Old Midnight (night) | 3.56 | 8.34 | 8.15 | 8.29 |
+| Telegraph by day, ring | 1.26 (1.03 since the re-baseline) | 1.06 | 1.06 | 1.06 |
+| Telegraph by day, disc | 1.16 | 1.16 | 1.16 | 1.16 |
+| Telegraph at night, ring | 4.07 (3.77 since the re-baseline) | 3.76 | 3.76 | 3.76 |
+| Telegraph at night, disc | 1.90 | 3.10 | 3.10 | 3.10 |
+
+These runs were taken before the storm was held in place (below); with it held, 2.45 reads day ring 1.03, night ring 3.80, discs 1.20 and 3.12. The telegraphs are identical run to run. The hearts still vary by up to a tenth. What carries over is not found; the game code has no real-time source left. A fourth run, the whole of `storm.mjs` (readability after sections 1 and 2 in the same page), read the same telegraphs to the hundredth and hearts of 2.50, 4.34, 4.04 and 8.29: what an earlier scene leaves behind moves the hearts a little more. Skinny Pete's spread across all four runs (2.30 to 2.52) is the one close to its margin (2.30 against 1.98); the Sisters' (4.04 to 4.49) is wider but far over theirs.
+
+**The day telegraph's drop: not a change to the telegraph.** The same corrected measurement run on 2.38 (the build the floors came from) and on 2.45:
+
+| Telegraph, truck stopped | 2.38 | 2.45 |
+|---|---|---|
+| Day ring, mean (at full strength) | 1.04 (1.12) | 1.06 (1.15) |
+| Day disc | 1.17 | 1.16 |
+| Night ring, mean (at full strength) | 3.77 (4.49) | 3.76 (4.44) |
+| Night disc | 3.12 | 3.10 |
+
+What was measured as a drop came from the truck and its dust over the telegraph, not the telegraph. It was there in 2.38 too:
+- With the dust hidden and the truck still driving onto the telegraph, the day disc reads 1.26 on 2.45 and 1.30 on 2.38.
+- The camera's steeper tilt since 2.42 is not it: put back to 2.38's, the numbers do not move, and the camera is in the same place on both builds.
+
+The telegraph's colours, opacities and drawing are as they were.
+
+**What the corrected measurement showed.**
+- **Day ring: 1.06 against its floor of 1.26.** By day the ring reads by its colour (colour distance 141), not its brightness: pink on tan ground is about as bright as the ground. 2.38 read 1.04 the same way, so the floor of 1.26 was set from a frame that was mostly truck dust, and the ring itself never met it.
+- **Night ring: 3.76 against its floor of 4.07.** The floor is the ring at the top of its pulse (it reads 4.44 there). Over the whole pulse it averages 3.76; 2.38 averages 3.77.
+
+**The two ring floors, re-baselined (approved 2026-12-10).** The decision was to re-baseline both ring floors from 2.38, measured by the same method, and to keep the gates strict. The telegraph is not changed to meet a floor that came from a contaminated frame. Same method meant two more things:
+1. *2.38 on the fixed clock.* Measured on its own real clock, 2.38 still varied a little (night ring 3.77 to 3.80 over four runs). With 2.45's fixed clock backported into a copy of 2.38 for the measurement only (`src/clock.js` and its call in `src/main.js`, the dust pool cleared, the ground's detail awaited), it reads the same every run.
+2. *The same scene.* On that clock 2.38 read 3.78 at night and 2.45 read 3.76. Bisecting the merges between them put the step at 2.40 (PR #50, the living tornado): from then on the storm stood 465 m from the telegraph at the moment of measuring, not 418 m, and the ground round the telegraph at night read a shade lighter. The telegraph and its drawing did not change. The measurement now holds the storm 440 m ahead of the truck, on every build.
+
+Measured that way, twice on each build, every number identical between runs:
+
+| Mean over the pulse | 2.38 | 2.45 | Floor |
+|---|---|---|---|
+| Day ring | 1.03 | 1.03 | **1.03** (was 1.26) |
+| Day disc | 1.20 | 1.20 | 1.16 (unchanged) |
+| Night ring | 3.77 | 3.80 | **3.77** (was 4.07) |
+| Night disc | 3.13 | 3.12 | 1.90 (unchanged) |
+
+The new floors are 2.38's own values. 2.45 meets the day ring with nothing to spare and the night ring by 0.03; a step that lowers either fails. The day ring's brightness cue is on the visual polish list (*11. Roadmap*), to be judged in play.
+
+**Also found: every heart dims at rest since 2.42.** On the same measurement, 2.38's resting hearts read 5.7 (Pete), 5.8 (Agnes), 6.9 (the Sisters) and 8.2 to 9.8 (Old Midnight). 2.45's read 2.3 to 2.5, 4.1 to 4.4, 4.3 to 4.5 and 8.2 to 8.3. 2.42 lowered the resting glow from 1.0 to 0.85 so that the 1.35 flare when it opens stands out. Every heart is above its floor. Skinny Pete's is the nearest, and some frames read 1.41.
+
+## The fight says "keep firing" (2.45, in development)
+
+In English *hold fire* means stop shooting. Until 2.45 the fight said it in six places and meant the opposite: the run-down call (RUN DOWN: HOLD FIRE), its coach line, the coach line outside the ring, the grab (IT HAS YOU: HOLD FIRE ON IT TO BREAK FREE), the first lesson's line, and the fire button's own label, HOLD, which it shows for most of the weaken phase (in a scripted Skinny Pete fight, at the wheel, from 31 s to 100 s it read HOLD whenever the storm was not open). A player who does what the words say stops shooting.
+
+| Where | Until 2.45 | 2.45 |
+|---|---|---|
+| Run-down call | RUN DOWN: HOLD FIRE | RUN DOWN: OPEN FIRE |
+| Run-down coach line | RUN DOWN: HOLD FIRE AND KEEP DRIVING | RUN DOWN: KEEP FIRING, KEEP DRIVING |
+| Coach line, outside the ring (touch) | HOLD FIRE · OUTSIDE THE RING IT CAN ONLY THROW | KEEP FIRING · OUTSIDE THE RING IT CAN ONLY THROW |
+| Grabbed, at the wheel | IT HAS YOU: HOLD FIRE ON IT TO BREAK FREE | IT HAS YOU: KEEP FIRING ON IT TO BREAK FREE |
+| First lesson (touch) | HOLD FIRE · THE TURRET AIMS ITSELF | HOLD THE FIRE BUTTON · THE TURRET AIMS ITSELF |
+| Fire button, in range, not open | HOLD | KEEP FIRING |
+
+Only words changed; no timing, damage or threshold. tests/wording.test.mjs fails on any string in src/ that says HOLD FIRE, or HOLD alone (it fails on the 2.44 sources). The keyboard lines (HOLD SPACE TO FIRE) were already plain and are unchanged. The table at "The first 60 seconds" above records what 2.44 said and is left as it was.
+
+## Repeatable simulations (2.45, in development)
+
+Nothing a player sees or plays changed. The browser simulations (`tests/firstminute.mjs`, `tests/fullfight.mjs`) judge every gameplay change, and until now the same commit and seed did not play the same twice (2.44's validation record: 26.13, 32.6 and 32.6 s for one run-down). A seeded fight under `G.fast` now plays identically however fast the machine is and however long it sat on the title or between fights. Five things leaked the real time, or the time spent on the title, into a fight:
+
+| Leak | What it did | Fix |
+|---|---|---|
+| The frame clock | Hit-stop, the camera shake (which draws a random number every frame), the HUD, the sky, the input clock and the quality governor ran on the real frame time; the sim clock carried the title's time into the fight, and the funnel's thrash reads it | `src/clock.js`: under `G.fast` with a mission, every clock takes the fixed 1/60 s step, the sim clock restarts at each fight and the governor holds its level. In play the real clock is unchanged (`tests/clock.test.mjs` checks it against the old computation) |
+| The ground's detail textures | Built on timers once the title is up; each new texture takes an id from `Math.random`, so one finished inside a fight drew from its seeded stream | `World.groundReady`; the harnesses wait for it |
+| The dust pool | Not cleared between fights; a full pool draws a random number to pick what it recycles | `Fx.reset` clears it |
+| The trails' own stream | Carried on from the last fight, advanced by the frames between | `Fx.reset` restarts it |
+| The lens-hit timer | A fight that ended in hail left it running down on the title by the real time, so the next fight's first lens hit, and the six random numbers it draws, came at a different step | `Weather.begin` resets it |
+
+`tests/repeat.mjs` holds this: it plays seeded openings in two fresh browsers, one with its CPU slowed four times and left longer on the title and between fights, plays on into the hail, and requires their timelines, sampled every 0.5 s of game time (not every step), to agree at every sample, down to how many random numbers each has drawn. It fails on 2.44 (four of four openings part, run-downs up to 4.6 s apart) and on each partial fix above, and passes with all five.
+
+**Validation (2.45).** `fullfight.mjs` run twice at once on the final commit: byte-identical output, 96 fights, 6/6 checks each (before the lens-hit fix the same pair passed its checks but parted at Skinny Pete thumb 1, 147 s in, and differed in 14 of the 96 fights). `firstminute.mjs` run twice at once on the final commit: byte-identical output, 683/683 checks each, run-down medians 32.8 s for a good driver and 39.44 s for a sloppy one, sloppy past a minute in 0 of 48 storms. Unit 157/157, `e2e.mjs` 493/493, `layout.mjs` 346/346, `windbreaks.mjs` 16/16. No threshold, tuning number or balance changed. One finding left as it is: under `G.fast` the weather takes one step a frame while the fight takes several, so a test's hail comes later in game time than a player's (80 to 120 s into a fight at `G.fast` 4); it is the same in every run, and changing it would move every calibrated test number.
+
 ## Fair ground (2.44)
 
 *A first chase that is short, buildings that never hold the truck, and one ruler per storm.*
@@ -280,7 +438,7 @@ Until 2.41 the storm was a funnel with a glowing heart, and the fight came down 
 - **Damage shows on it**: it flinches at every hit in an opening (face, body and arms), its arms fray as it loses bands, it wobbles harder and darkens with rage; weakened it pants; on the lines it panics.
 - On the title it plays to the camera: it sneers, laughs, beckons and roars.
 
-Three draw calls (face, arms, the arms' dust) and a fourth while it holds something. The arms are opaque cut-outs (no translucent layer over the storm or the sky) and the face draws only its features: `tests/perf.mjs` reads a mean of 215 draw calls in the five ?bench scenes (budget 250) and 1.14 translucent layers over the storm's base, p95 2 (budget 1.3 and 3; 1.19 in 2.37). The first build, with soft translucent arms and the whole face patch shaded, read 1.37.
+Three draw calls (face, arms, the arms' dust) and a fourth while it holds something. The arms are opaque cut-outs (no translucent layer over the storm or the sky) and the face draws only its features: `tests/perf.mjs` reads a mean of 215 draw calls in the five ?bench scenes (budget 250; its gun scene was played from the wheel from 2.42 to 2.44, see *The gun scene, on the gun (2.45)*; on the gun it reads a mean of 207) and 1.14 translucent layers over the storm's base, p95 2 (budget 1.3 and 3; 1.19 in 2.37). The first build, with soft translucent arms and the whole face patch shaded, read 1.37.
 
 ### The five phases
 
@@ -1010,13 +1168,15 @@ Against the criteria (README, testing a real phone; the iPhone gate of 2.36 and 
 
 | Phase | Goal |
 |---|---|
-| **Now** | People play it on real iPhones and answer the questions below |
+| **Now** | People play it on real iPhones and answer the questions below. In those sessions, also look at the resting heart: 2.42 lowered its glow from 1.0 to 0.85 so the flare when it opens stands out, and on the 2.45 measurement Skinny Pete's resting heart reads 2.3 to 2.5:1 against 5.7 on 2.38. Is it easy to find and hit at rest, and does the flare still read as the moment to fire? |
+| **Next, from that play** | The fight's coach text cut to one line at a time; the grades calibrated from human fights (the scripted sharp gunner grades C and B, never A or S, and bots aim worse than people) |
 | **Feel pass** | Tune aim sensitivity and assist, wreckage rate, rocket count and the hail from that play; haptics; recorded audio where synthesis falls short |
+| **Visual polish, to evaluate in play** | A dark edge under the telegraph ring. By day the pink ring stands out by colour, not brightness (1.06:1 against tan ground, the same on 2.38). An edge would give it a brightness cue, which matters most to colour-blind players. To be judged in real play, including by a colour-blind player if one can be found, not as a way to pass a benchmark. |
 | **Carried into the feel pass** (from the 2.32 checks in play) | Doc's bus is a near-black silhouette at Old Midnight's foot, when you drive it there (it was in 2.31 too: the scene's light, not the model). Winch's truck stands a little less clear of wheat fields than the block-built one did (faded yellow on tan). Neither stops play; both are about the light and the colour of the world round them |
 | **Performance** (closed at 2.39) | The phase is complete: 2.38 measured the world and the storm, 2.39 fixed what a fight leaves behind, and the 2.39 iPhone run is the checkpoint (see 10. Technical notes). Deferred, as a decision: the storm's materials reused, or their shader programs handed over, for its two shaders compiled each fight. Open, as validation in play rather than known issues: long sessions, and transitions in real fights. No runtime change is planned. |
 | **Measure next** (from the first iPhone baseline, above) | The same phone in landscape; sustained play, ten minutes or more, for thermal throttling; a slower phone (an older or Android one) to find where the governor starts to work; boot time on a phone. `?bench` now reports the least the governor reached in each scene (2.35). |
 | **The world, Phase 3 on** (the world audit's plan) | Phase 1, the ground, is in (2.35); Phase 2, the trees (2.36). Next: the farm set (barn, silos, house, windmill, bales, fences, cattle) to the vehicle standard, instances switching detail one by one as the trees now do; then the towns, the storm's edges; the low tier as a distance setting last. Windbreaks are in (2.37), as their own phase. |
-| **The storm's edges** (Phase 5, brought forward; decisions and step 0's review items approved, step 0 done in 2.38 and its iPhone runs reviewed; not scheduled) | A wall cloud with depth, a base that frays and kicks up dust, debris shaped like what the storm eats, rain curtains in the storm's rain core; each step replaces a part measured in step 0 and is measured against it. Next: the second iPhone run, then a review of step 0 before step 1. |
+| **The storm's edges** (Phase 5, brought forward; decisions and step 0's review items approved, step 0 done in 2.38 and its iPhone runs reviewed; not scheduled) | A wall cloud with depth, a base that frays and kicks up dust, debris shaped like what the storm eats, rain curtains in the storm's rain core; each step replaces a part measured in step 0 and is measured against it. The second iPhone run that step 1 waited for is done (2.38 was run twice, then 2.39; Agnes's 50 fps has not come back in three runs). 2.45 restored the gun scene, which had been measured from the wheel since 2.42, and re-measured the storm on 2.45 (see *The gun scene, on the gun (2.45)*). Paused. The readability measurement is repeatable since 2.45, and the day telegraph's drop was the measurement's, not the telegraph's (see *Readability made repeatable (2.45)*). The two ring floors were re-baselined from 2.38 by the same method (day 1.03, night 3.77; approved 2026-12-10), and every readability gate passes on 2.45. Unblocked: step 1 (the wall cloud) can begin, measured against these figures. |
 | **Windbreaks** | Farmstead shelterbelts are in (2.37). Next, if the budgets allow: a few field windbreaks, single or double rows along field edges, by the same rules. |
 | **Second technology** | COLD FRONT and CORKSCREW as swaps for the DOROTHY slot |
 | **Set pieces** | Built: the grain elevator (2.9), the power lines (2.10). Next: a bridge, with the river valley |
@@ -1055,7 +1215,7 @@ Investigated 2026-11-30 against 2.37. Step 0 (measurement) is in 2.38; nothing o
 4. **Rain curtains:** grey shafts hanging from the shelf in the storm's rain core, placed in the storm's own frame from its smoothed heading: the main curtain on the forward flank, ahead of the funnel and to the left of its travel, a thinner one wrapping the rear flank (round the funnel for Old Midnight); wherever that puts them from the camera (decision a). The near streaks stay. The one step with nothing to replace in pixels (step 0, finding 4).
 5. **Checks:** the overdraw numbers within `BUDGET.layers` (step 0 set them at 2.37's level: a mean of 1.3 layers over the storm's base and 3 at the 95th percentile, the audit's figure); the heart's contrast measured against its background before and after; first minute, e2e, the bot fights; night (Old Midnight) and calm mode looked at; the iPhone gate, the storm scene first.
 
-**Step 0: the storm measured (2.38, 2026-11-30).** Everything here was measured on this machine, which needs no phone: the full tier with the GPU's name masked, at the iPhone's own picture (402x666 CSS px at a render scale of 2, 804x1332 pixels, as the governor held it there), in the bench's storm-edge placement held still at three seconds in, and on the gun. Layers are translucent fragments a pixel, counted behind the opaque world's depth (`src/overdraw.js`): 1.00 is a whole screen's worth. A part's share of the frame is its time drawn alone over the world's depth in this machine's software renderer, against the whole frame through the film grade: software rasterises on the CPU, so the share stands for pixel work; the milliseconds mean nothing for a phone. `node tests/storm.mjs` repeats all of it.
+**Step 0: the storm measured (2.38, 2026-11-30).** (2.45: this was measured on 2.37 and 2.38, before the turret waited for the run-down, so its on-the-gun rows were taken on the gun; from 2.42 to 2.44 the same rows were taken from the wheel, and 2.45 re-measured them: see *The gun scene, on the gun (2.45)*. Every readability figure below is one run of a measurement that 2.45 found is not repeatable run to run.) Everything here was measured on this machine, which needs no phone: the full tier with the GPU's name masked, at the iPhone's own picture (402x666 CSS px at a render scale of 2, 804x1332 pixels, as the governor held it there), in the bench's storm-edge placement held still at three seconds in, and on the gun. Layers are translucent fragments a pixel, counted behind the opaque world's depth (`src/overdraw.js`): 1.00 is a whole screen's worth. A part's share of the frame is its time drawn alone over the world's depth in this machine's software renderer, against the whole frame through the film grade: software rasterises on the CPU, so the share stands for pixel work; the milliseconds mean nothing for a phone. `node tests/storm.mjs` repeats all of it.
 
 | Storm, held still | layers on screen | over the storm's base: mean, p95, deepest | the storm's share of the frame |
 |---|---|---|---|
