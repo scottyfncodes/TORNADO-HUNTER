@@ -39,14 +39,14 @@ const ok = (cond, msg) => { checks++; if (!cond) { fails.push(msg); console.log(
 
 export async function fight(page, { id, skill, seed, daily, rig = 'mule', fast = FAST, driver = 'chase', budget = BUDGET }) {
   return page.evaluate(async ({ id, skill, seed, daily, rig, fast, AIM, TUNE, driver, budget, STALL }) => {
-    const { STORMS, FEEL } = await import('/src/config.js'); const { grade } = await import('/src/grade.js'); Object.assign(FEEL, TUNE); window.__G.save.s.loadout.rig = rig;
+    const { STORMS, FEEL } = await import('/src/config.js'); const { grade } = await import('/src/grade.js'); const { scriptedPlayer } = await import('/tests/bot.js'); // (loaded before the fight starts: no frame may pass between the start and the wheel being taken) Object.assign(FEEL, TUNE); window.__G.save.s.loadout.rig = rig;
     let x = seed >>> 0; const R = Math.random; Math.random = () => { x = (x + 0x6d2b79f5) >>> 0; let t = x; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
     const G = window.__G, frame = () => new Promise((r) => requestAnimationFrame(() => r()));
     G.bot = true; G.botLag = skill === 'sloppy' ? 0.55 : 0; G.botAim = AIM[skill] || null; G.botGunOnly = skill === 'novice'; G.tetherSeed = undefined; G.setpiece = 'never'; // (set pieces are their own test)
     if (daily) G.startDaily('practice', daily); else G.startMission(STORMS.find((s) => s.id === id));
     G.fast = fast; const m = G.mission, s = m.storm, trail = { jukes: [], attacks: [] };
     const jr = m.rj, ra = m.ra; m.rj = () => { const v = jr(); trail.jukes.push(+v.toFixed(6)); return v; }; m.ra = () => { const v = ra(); trail.attacks.push(+v.toFixed(6)); return v; };
-    const P = (await import('/tests/bot.js')).scriptedPlayer(G, { skill, driver, AIM, STALL }), axes0 = P.axes0; // the scripted player (tests/bot.js)
+    const P = scriptedPlayer(G, { skill, driver, AIM, STALL }), axes0 = P.axes0; // the scripted player (tests/bot.js)
     let nextLog = 0, slowT = 0, slowAt = m.time, dumped = false; const log = [];
     // 2.44: the watchdog. A fight that is getting somewhere is given the budget; one that is not is stopped as stuck, whatever the
     // clock says: the storm's state (phase, band, its strength, posts held, its wind) unchanged for 60 s, or the truck stood still
