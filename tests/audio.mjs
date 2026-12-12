@@ -98,9 +98,11 @@ try {
     const sc = A.score.bind(A); A.score = (st) => { const t = performance.now(); sc(st); out.cost += performance.now() - t; out.frames++; }; // what the band costs a frame
     const inc = A.incoming.bind(A); A.incoming = (k, big) => { out.pings.push([+G.mission.time.toFixed(2), +k.toFixed(2), big]); inc(k, big); };
     const cr = A.crit.bind(A); A.crit = (n) => { out.crits.push(n); cr(n); }; const gr = A.grade.bind(A); A.grade = (l, f) => { out.grade = l; gr(l, f); };
-    G.setpiece = 'never'; G.bot = true; G.startMission(STORMS[0]); G.fast = 3; const m = G.mission, s = m.storm;
-    const axes0 = G.input.axes, steer = (r, tx, tz) => { const dx = tx - r.x, dz = tz - r.z, l = Math.hypot(dx, dz) || 1, hx = Math.sin(r.heading), hz = Math.cos(r.heading); return Math.max(-1, Math.min(1, (hx * dz / l - hz * dx / l) * 3)); };
-    G.input.axes = () => { const r = m.rig; if (m.view !== 'drive') return { steer: 0, throttle: 0 }; if (m.phase === 'rip' && m.home) return { steer: steer(r, s.ax, s.az), throttle: m.ringDist - m.dropR > 30 ? 1 : 0.55 }; if (m.surge) return { steer: steer(r, r.x + (r.x - m.surge.x), r.z + (r.z - m.surge.z)), throttle: 1 }; return { steer: steer(r, s.x + s.vx * 1.2, s.z + s.vz * 1.2), throttle: 1 }; };
+    // 2.46: the fight is played by the scripted player of tests/fullfight.mjs (tests/bot.js), a sharp one, on a seeded random
+    // stream. This harness's own driver (2.29) no longer survived a fight, so from 2.42 the band's later sections were never reached
+    let x = 7; const R0 = Math.random; Math.random = () => { x = (x + 0x6d2b79f5) >>> 0; let t = x; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+    G.setpiece = 'never'; G.bot = true; G.botAim = null; G.botLag = 0; G.botGunOnly = false; G.startMission(STORMS[0]); G.fast = 3; const m = G.mission;
+    const P = (await import('/tests/bot.js')).scriptedPlayer(G, { skill: 'sharp' }), axes0 = P.axes0;
     const note = () => { const M = A.musicState(); if (M.section !== out.seen[out.seen.length - 1]) { out.seen.push(M.section); if (!(M.section in out.bpm)) out.bpm[M.section] = M.bpm; } return M; };
     // paused: the audio clock stops, and the band with it
     while (m.time < 3) { note(); await frame(); }
@@ -109,8 +111,8 @@ try {
     const btn = document.getElementById('p-sound'), lab = () => btn.textContent; out.labels = [lab()];
     btn.click(); out.labels.push(lab()); await wait(400); const n1 = A.musicState().notes; await wait(700); out.offNotes = A.musicState().notes - n1; out.offState = A.musicState().on; out.savedMusic = JSON.parse(localStorage.getItem('tornado-hunter/v1')).settings.music;
     btn.click(); out.labels.push(lab()); out.muted = A.muted; btn.click(); out.labels.push(lab()); out.backOn = A.musicState().on && !A.muted;
-    while (!m.result && m.time < 300) { note(); if (m.view === 'drive' && /BOOST/.test(m.coachLine()) && m.rig.boostCharge >= 1) m.rig.boost(); if (m.phase === 'rip' && m.dropped && m.deploySweet()) m.act(); /* (2.29: DEPLOY on the needle) */ await frame(); }
-    out.won = !!(m.result && m.result.won); G.fast = 0; G.bot = false; G.input.axes = axes0;
+    while (!m.result && m.time < 300) { note(); P.tick(); await frame(); }
+    out.won = !!(m.result && m.result.won); G.fast = 0; G.bot = false; G.botWheel = false; G.input.axes = axes0; Math.random = R0;
     // from the kill to the results, and on: how long until the screen, and whether any second of it is silent
     const t0 = performance.now(); out.rms = []; let shown = null, acc = 0, cnt = 0, sec = 0;
     while (performance.now() - t0 < 16000) { note(); const el = (performance.now() - t0) / 1000; if (shown === null && G.resultShown) shown = +el.toFixed(2); acc += window.__rms(); cnt++; if (el >= sec + 1) { out.rms.push(+(acc / cnt).toFixed(4)); acc = 0; cnt = 0; sec++; } await frame(); }
