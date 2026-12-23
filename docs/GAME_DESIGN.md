@@ -200,9 +200,9 @@ A visual pass over the whole game: the same art direction (Storm Footage), the s
 
 | | 2.46 | 2.47 | Budget |
 |---|---|---|---|
-| Draw calls, mean of five scenes | 209 | 237 | 250 |
-| Triangles, mean | 282k | 355k | 450k |
-| Translucent layers over the storm's base | 1.13 | 1.15 | 1.3 |
+| Draw calls, mean of five scenes | 209 | 238 | 250 |
+| Triangles, mean | 282k | 356k | 450k |
+| Translucent layers over the storm's base | 1.13 | 1.2 | 1.3 |
 | Low tier, plain driving (software renderer) | 44 to 48 fps | 42 to 46 fps | |
 
 **Readability** (`READ=1 node tests/storm.mjs`, every measure at or above its floor): the hearts read 3.83 (Pete), 5.56 (Agnes), 4.05 (the Sisters) and 10.16 (Old Midnight) to 1 against the funnel round them; the telegraph's ring 1.27 by day and 3.82 at night. The first cut of the grade lifted the night ground and took the night ring to 3.26, under its 3.77 floor; the film's blacks now go down at night (`uNight` in `src/film.js`).
