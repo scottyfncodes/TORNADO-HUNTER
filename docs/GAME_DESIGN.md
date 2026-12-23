@@ -181,6 +181,32 @@ The Daily Storm opens on the title once the first storm has been beaten, so nobo
 
 ---
 
+## The picture (2.47)
+
+A visual pass over the whole game: the same art direction (Storm Footage), the same mechanics, tuning, saves and signals. No rule, number or timing in `src/config.js` or `src/combat.js` changed.
+
+| | What changed | Where |
+|---|---|---|
+| **The sky** | A supercell instead of a grey ceiling: lumps lit from under by the low sun, bands drawn round the funnel and turning with it, an evening gap along the horizon with rain hanging in it. Each storm has its own light (`MOODS`): Pete's clear evening, Agnes' green hail core, the Sisters' red dusk, Old Midnight's moonlight | `src/sky.js` |
+| **The light** | The sun stands about 40 degrees to one side of the storm and follows slowly, so everything has a lit side and a dark one. It casts shadows within 46 m of the truck (one 1024 map). Sun patches drift over the fields | `src/sky.js`, `src/world.js` |
+| **The storm** | The funnel is a solid body with ridges winding up it, a torn edge and a sunlit flank; the arms are lit ropes of dust; what it carries is planks, tin, clods and laths instead of squares. The heart and telegraphs keep their magenta, which now belongs to nothing else (the tail lamps were the same pink, and are red) | `src/tornado.js`, `src/creature.js`, `src/rig.js` |
+| **The ground** | Leafy crowns with the sun through them, tapered stalks with ears, ploughed earth that reads as earth, chunks and dust that no longer show their quads | `src/world.js`, `src/crops.js`, `src/fx.js` |
+| **The film** | The full tier renders in half float with a soft bloom, and the grade has colour in it: teal shadows, amber highlights, less grain. Devices without float targets keep the plain grade | `src/film.js` |
+| **The interface** | Plates taper into the picture; what a plate has to say is a lit edge. The thumb buttons are dials whose ring is the charge. Headquarters shows the storms (`ui/storms/`, taken in the game), the rigs (their real models) and the crew, with the live storm behind. On the title the storm stands beside the name instead of behind it. The grade is stamped | `ui/styles.css`, `src/ui.js`, `src/hud.js` |
+
+**Two old faults found on the way.** In `Sky.update`, an inline comment had swallowed the code after it on two lines since 2.26: the gold light of 2.15 never came on, and the rain's box stayed at the middle of the map instead of following the camera. `tests/light.test.mjs` holds both.
+
+**What it costs.** The budget in `src/config.js` is unchanged and still met. `tests/perf.mjs`, before and after:
+
+| | 2.46 | 2.47 | Budget |
+|---|---|---|---|
+| Draw calls, mean of five scenes | 209 | 237 | 250 |
+| Triangles, mean | 282k | 355k | 450k |
+| Translucent layers over the storm's base | 1.13 | 1.15 | 1.3 |
+| Low tier, plain driving (software renderer) | 44 to 48 fps | 42 to 46 fps | |
+
+The low tier has no shadows, bloom, leaf or lump detail. On the full tier the shadows fade out, and stop being drawn, once the governor has given up distant detail below 0.6; only chunks with something near the truck, and only a vehicle's large parts, are drawn into the map. **Not measured: a real iPhone.** `?bench` on one is the check to make.
+
 ## The gun scene, on the gun (2.45, in development)
 
 Nothing a player sees or plays changed. `?bench`'s fifth scene, *On the gun*, is measured from the turret again, and the storm is re-measured on 2.45 as the baseline Phase 5 starts from.

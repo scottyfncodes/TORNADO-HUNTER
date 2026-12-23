@@ -93,10 +93,10 @@ export class Hud {
       this.set('alabel', a.label, (v) => { $('action-label').textContent = v; });
       this.set('ahint', a.hint || '', (v) => { $('action-hint').textContent = v; });
       this.set('aready', (a.ready ? 1 : 0) + (a.ready && a.danger ? 2 : 0) + (a.hot ? 4 : 0), (v) => { const b = $('btn-action'); b.classList.toggle('ready', (v & 3) === 1); b.classList.toggle('danger', (v & 3) === 3); b.classList.toggle('hot', v >= 4); if ((v & 3) === 3) this.onReady && this.onReady(); });
-      this.set('afill', Math.round(a.fill * 20), (v) => { $('action-fill').style.transform = `scaleY(${v / 20})`; });
+      this.set('afill', Math.round(a.fill * 20), (v) => { $('btn-action').style.setProperty('--k', v / 20); });
       this.set('afiring', !!a.hold && m.firing > 0, (v) => $('btn-action').classList.toggle('firing', v)); // 2.42: held, it fires
       this.set('turret', m.phase === 'chase' && m.runDown && !m.result && !m.home && (!m.lesson || m.lesson.allows('turret')), (v) => $('btn-turret').classList.toggle('gone', !v));
-      this.set('boost', Math.round(r.boostCharge * 20), (v) => { $('boost-fill').style.transform = `scaleY(${1 - v / 20})`; $('btn-boost').classList.toggle('ready', v >= 20); });
+      this.set('boost', Math.round(r.boostCharge * 20), (v) => { $('btn-boost').style.setProperty('--k', v / 20); $('btn-boost').classList.toggle('ready', v >= 20); });
     }
     this.set('cine', !!m.cine, (v) => this.el.classList.toggle('cine', v));
     this.set('gun', gun, (v) => { this.ret.hidden = !v; if (!v) { $('pip').hidden = true; this.last.pip = false; } // (the lead pip is the sights': it goes with them)
@@ -147,7 +147,7 @@ export class Hud {
     if (pipOn) { _v.copy(g.lead).project(camera); const px = Math.round((_v.x * 0.5 + 0.5) * W), py = Math.round((-_v.y * 0.5 + 0.5) * H); this.set('pipXY', _v.z < 1 ? px * 10000 + py : -1, () => { $('pip').style.transform = `translate(${px}px, ${py}px)`; }); this.set('pipOpen', m.phase === 'kill' ? m.coreOpen : true, (v) => $('pip').classList.toggle('open', v)); }
     // OVERDRIVE: fills with crits on the heart, fired from its own button (or Shift / R)
     this.set('odGone', fin || m.phase !== 'chase', (v) => { $('btn-od').classList.toggle('gone', v); });
-    this.set('od', Math.round(g.od * 20) + (g.odT > 0 ? 100 : 0), (v) => { const b = $('btn-od'); $('od-fill').style.transform = `scaleY(${Math.min(1, (v % 100) / 20)})`; b.classList.toggle('ready', v === 20); b.classList.toggle('on', v >= 100); });
+    this.set('od', Math.round(g.od * 20) + (g.odT > 0 ? 100 : 0), (v) => { const b = $('btn-od'); b.style.setProperty('--k', v >= 100 ? 1 : v / 20); b.classList.toggle('ready', v === 20); b.classList.toggle('on', v >= 100); });
     if (this.targetT > 0) { this.targetT -= dt; if (this.targetT <= 0) this.set('tOn', false, () => { $('ret-info').hidden = true; }); }
     // the pad
     this.set('fLabel', w === 'harpoon' ? 'Harpoon' : kill ? 'Kill shot' : 'Fire', (v) => { $('fire-label').textContent = v; });

@@ -58,7 +58,7 @@ function toGeo(d, pal) {
 // a fetched model (format 2) as geometry per part, colours linear; anything else is refused, and the rig is block-built
 export function readModel(j) {
   if (!j || j.v !== 2 || !j.parts) throw new Error('not a format 2 model');
-  const pal = j.pal.map((h) => new THREE.Color(h)), m = { meta: j.meta || {} };
+  const pal = j.pal.map((h) => new THREE.Color(h === "#ff3f8e" ? "#ff2414" : h)) /* (2.47: tail lamps are red: magenta is the storm heart's and nothing else's) */, m = { meta: j.meta || {} };
   for (const [k, v] of Object.entries(j.parts)) m[k] = toGeo(v, pal);
   return m;
 }
@@ -216,10 +216,13 @@ function buildModel(def, envMap, glowTex, low, ups = {}) {
   return g;
 }
 
+// 2.47: a vehicle's solid parts throw a shadow, and take one (their own too)
+export const shadowed = (model, low) => { if (!low) model.traverse((o) => { if (!o.isMesh || o.material.transparent) return; o.receiveShadow = true; const g = o.geometry; if (!g.boundingSphere) g.computeBoundingSphere(); o.castShadow = g.boundingSphere.radius > 0.6 && g.attributes.position.count > 1500; }); return model; }; // (hubs, lamps and panes fall inside the shadow of what they are set in: drawn into the map, each is a draw call for nothing)
+
 export class Rig {
   constructor(scene, def, envMap, mods) {
     this.def = def; this.mods = mods; this.scene = scene;
-    this.model = buildModel(def, envMap, mods.glow, !!mods.low, mods.ups || {}); scene.add(this.model); this.alert = 0; this.clock = 0; this.ghost = !!mods.ghost; // ghost: handling only, drawn by something else (a crew vehicle you are driving)
+    this.model = buildModel(def, envMap, mods.glow, !!mods.low, mods.ups || {}); shadowed(this.model, mods.low || mods.ghost); scene.add(this.model); this.alert = 0; this.clock = 0; this.ghost = !!mods.ghost; // ghost: handling only, drawn by something else (a crew vehicle you are driving)
     const sh = new THREE.Mesh(new THREE.CircleGeometry(1, 20), new THREE.MeshBasicMaterial({ color: '#000', transparent: true, opacity: 0.32, depthWrite: false, fog: false }));
     sh.rotation.x = -Math.PI / 2; sh.scale.set(def.wid * 1.1, def.len * 0.95, 1); sh.renderOrder = 1; scene.add(sh); this.shadow = sh; if (this.ghost) { this.model.visible = false; sh.visible = false; }
     this.x = 0; this.z = 0; this.y = 0; this.heading = 0; this.vx = 0; this.vz = 0; this.speed = 0;

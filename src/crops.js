@@ -7,7 +7,7 @@
 // grows its crop to its own height (src/ground.js CROP_GROUND), and a ploughed field grows none.
 import * as THREE from '../vendor/three.module.min.js';
 import { WORLD } from './config.js';
-import { LIT, HEAD } from './world.js';
+import { LIT, HEAD, lightUniforms, shadowDefines } from './world.js';
 import { TOWNS } from './world.js';
 
 const CELL = 1.9, HALF = WORLD.size / 2, TELE = 8;
@@ -27,10 +27,10 @@ export class Crops {
   constructor(scene, world, uniforms, low) {
     this.world = world; this.G = low ? 30 : 56; this.cell = low ? 2.4 : CELL; const n = this.G * this.G;
     this.edge = this.G * this.cell * 0.5; this.key = new Int32Array(n * 2).fill(-999999); this.cx = null; this.cz = null;
-    this.u = { uTime: uniforms.uTime, uTint: uniforms.uTint, uFog: uniforms.uFog, uFogNear: uniforms.uFogNear, uFogFar: uniforms.uFogFar, uFlash: uniforms.uFlash, uTor: uniforms.uTor, uTorDir: uniforms.uTorDir, uGoldHaze: uniforms.uGoldHaze, uGoldK: uniforms.uGoldK, uHead: uniforms.uHead, uHeadK: uniforms.uHeadK, uGold: uniforms.uGold, uNoise: uniforms.uNoise,
+    this.u = { ...lightUniforms(uniforms),
       uStorm: { value: new THREE.Vector4(0, 0, 1, 0) }, uRig: { value: new THREE.Vector3(0, 0, -1) }, uTele: { value: Array.from({ length: TELE }, () => new THREE.Vector4(0, 0, 0, 0)) }, uCam: { value: new THREE.Vector3() }, uEdge: { value: this.edge } };
     const mat = new THREE.ShaderMaterial({
-      uniforms: this.u, side: THREE.DoubleSide,
+      defines: shadowDefines(low), uniforms: this.u, side: THREE.DoubleSide,
       vertexShader: `attribute float aH; uniform float uTime, uEdge; uniform vec4 uStorm; uniform vec3 uRig, uCam; uniform vec4 uTele[${TELE}];
         varying vec3 vW, vC; varying float vH; varying vec2 vUv; varying float vSeed;
         void main(){ vUv = uv; vSeed = fract(sin(dot(instanceMatrix[3].xz, vec2(12.9898, 78.233))) * 43758.5453);
@@ -53,13 +53,14 @@ export class Crops {
           wp.y = base.y + (wp.y - base.y) * (1.0 - 0.85 * press);
           wp.y = base.y + (wp.y - base.y) * (1.0 - smoothstep(uEdge * 0.72, uEdge, distance(base.xz, uCam.xz))); // grows out of the field at the edge of the grid
           vW = wp.xyz; vH = h; vC = instanceColor; gl_Position = projectionMatrix * viewMatrix * wp; }`,
-      fragmentShader: `${HEAD} uniform vec3 uGold; varying vec3 vC; varying float vH; varying vec2 vUv; varying float vSeed;
+      fragmentShader: `${HEAD} varying vec3 vC; varying float vH; varying vec2 vUv; varying float vSeed;
         float hh(float n){ return fract(sin(n * 91.345 + vSeed * 47.0) * 43758.5453); }
         void main(){
           // stalks cut out of the card: nine across, each its own height, thin, with an ear at the top
-          float sx = vUv.x * 9.0, id = floor(sx), fs = fract(sx), top = 0.62 + 0.38 * hh(id), ear = smoothstep(top - 0.2, top - 0.12, vUv.y);
-          float w = mix(0.5, 0.86, ear) * (0.8 + 0.3 * hh(id + 3.0)); /* game-scale stalks: real ones would vanish under a pixel */
-          if (abs(fs - 0.5) > w * 0.5 || vUv.y > top) discard; // (2.26: this sat inside the comment above since 2.20, so every card drew whole)
+          float sx = vUv.x * 13.0, id = floor(sx), top = 0.6 + 0.4 * hh(id), y = vUv.y / top; if (y > 1.0) discard;
+          float lean = (hh(id + 5.0) - 0.5) * 0.5 * y * y, ear = smoothstep(0.66, 0.74, y), fs = abs(fract(sx) - 0.5 - lean);
+          float w = mix(0.3 * (1.0 - 0.45 * y), 0.44 * sqrt(max(0.0, sin(clamp((y - 0.64) / 0.36, 0.0, 1.0) * 3.14159))), ear); // (2.47: a stalk that thins as it climbs, and an ear that swells and comes to a point; game-scale: real ones would vanish under a pixel)
+          if (fs > w) discard;
           // the canopy is lighter and warmer than the field under it: dark at the root, bright at the head
           float green = clamp((vC.g - vC.r) * 5.0, 0.0, 1.0); // (2.35: a green crop's heads stay green; only ripe ones go gold)
           vec3 c = mix(vC, vC * mix(vec3(1.25, 1.18, 0.95), vec3(1.06, 1.08, 1.0), green) + vec3(0.04, 0.035, 0.0) * (1.0 - green), vH) * (0.38 + 1.0 * pow(vH, 1.3)) * (0.86 + 0.28 * hh(id + 7.0)) * mix(1.0, 1.15, ear);
