@@ -300,7 +300,7 @@ async function boot() {
   await G.fx.load(); prog(0.95);
   G.crops = G.low ? null : new Crops(scene, G.world, G.sky.uniforms, false); // the near field stands up (src/crops.js); not on the low tier, which keeps its frame rate
   G.weather = new Weather(G);
-  G.film = new Film(renderer, !!G.low);
+  G.film = new Film(renderer, !!G.low, G.sky.uniforms.uNight);
   G.hud = new Hud(); G.fx.flashCb = (s, c) => G.hud.flash(s, c); G.fx.calm = save.s.settings.calm || window.matchMedia('(prefers-reduced-motion: reduce)').matches; document.body.classList.toggle('calm', G.fx.calm);
   G.hud.onReady = () => audio.ready_();
   input.init({ view: canvas, zone: $('stick-zone'), aim: $('aim-zone'), base: $('stick-base'), nub: $('stick-nub'), action: $('btn-action'), boost: $('btn-boost'), fire: $('btn-fire'), swap: $('btn-swap'), drive: $('btn-drive'), od: $('btn-od'), turret: $('btn-turret') });

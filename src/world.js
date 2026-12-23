@@ -94,7 +94,7 @@ export const LIT = `float grn=clamp((c.g-max(c.r,c.b))*5.0,0.0,1.0); c=mix(c,vec
       float sh=(0.46+0.54*smoothstep(uTor.z*0.6,uTor.z*4.5,td))*(0.8+0.2*smoothstep(uTor.z*2.0,uTor.z*9.0,td)); sh=mix(1.0,sh,uGoldK);
       c*=sh*mix(vec3(0.78,0.87,0.97),vec3(1.0),smoothstep(0.46,1.0,sh))*mix(vec3(1.0),vec3(1.05,1.0,0.92),uGoldK*0.6*smoothstep(0.85,1.0,sh));
       vec2 hr=vW.xz-uHead.xy; float ha=dot(hr,uHead.zw), hs=abs(dot(hr,vec2(-uHead.w,uHead.z)));
-      c+=alb*vec3(1.0,0.9,0.72)*uHeadK*0.62*smoothstep(-1.0,4.0,ha)*(1.0-smoothstep(16.0,48.0,ha))*(1.0-smoothstep(ha*0.15+1.2,ha*0.17+4.0,hs))*(1.0-ha*0.012); // the headlights (2.26)
+      c+=alb*vec3(1.0,0.9,0.72)*uHeadK*0.46*smoothstep(-1.0,4.0,ha)*(1.0-smoothstep(16.0,48.0,ha))*(1.0-smoothstep(ha*0.15+1.2,ha*0.17+4.0,hs))*(1.0-ha*0.012); // the headlights (2.26)
       float dd=distance(vW,cameraPosition), f=smoothstep(uFogNear,uFogFar,dd);
       c=mix(c,airCol(normalize(vW.xz-cameraPosition.xz+vec2(1e-4))),1.0-(1.0-f)*(1.0-f*0.5)); gl_FragColor=vec4(c,1.0);
       #include <colorspace_fragment>`;
