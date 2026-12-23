@@ -3,7 +3,7 @@
 // take their seat (src/gunner.js mounts on the unit), and that vehicle closes to range and holds while you work.
 import * as THREE from '../vendor/three.module.min.js';
 import { cyl, merge, bev, ao } from './geo.js';
-import { lite, grime, wheelParts, MODELS, parts } from './rig.js';
+import { lite, grime, wheelParts, MODELS, parts, shadowed } from './rig.js';
 
 const INK = '#1b2224', CHROME = '#c9cdca', GLASS = '#16262a', AMBER = '#ffc531';
 const HOLD = 150, FLEE = 90, PINK = '#ff3f8e', HAZ = '#e8b21c', CREAM = '#f3ecd8', GREEN = '#62f58c';
@@ -88,7 +88,7 @@ export class Convoy {
       for (const sx of [1, -1]) { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: '#fff1c4', blending: THREE.AdditiveBlending, depthWrite: false, fog: false, transparent: true, opacity: 0.85 })); sp.position.set(sx * 0.75, 1.3, len / 2 + 0.3); sp.scale.setScalar(1.2); g.add(sp); lamps.push(sp); }
       const bc = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: AMBER, blending: THREE.AdditiveBlending, depthWrite: false, fog: false, transparent: true })); bc.position.set(...beacon); bc.scale.setScalar(1.6); g.add(bc);
       const sh = new THREE.Mesh(new THREE.CircleGeometry(1, 16), new THREE.MeshBasicMaterial({ color: '#000', transparent: true, opacity: 0.28, depthWrite: false, fog: false })); sh.rotation.x = -Math.PI / 2; sh.scale.set(1.6, len * 0.6, 1); sh.renderOrder = 1;
-      scene.add(g, sh); this.units.push({ role, crew, eye, active: false, driven: false, g, sh, bc, side, back, x: 0, y: 0, z: 0, heading: 0, speed: 0, phase: Math.random() * 6 });
+      shadowed(g, low); scene.add(g, sh); this.units.push({ role, crew, eye, active: false, driven: false, g, sh, bc, side, back, x: 0, y: 0, z: 0, heading: 0, speed: 0, phase: Math.random() * 6 });
     }
   }
   // what the convoy owns is freed with it: each vehicle's geometry, its lamps' and beacon's sprite materials and its shadow (2.39:

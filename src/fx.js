@@ -27,6 +27,7 @@ function softDot() {
 // 2.34: dust in one draw. Until now each puff was its own sprite and its own draw call, up to 150 of them when the convoy is
 // throwing dust in a fight. Now the puffs are instances of one camera-facing quad, drawn exactly as the sprites were (the same
 // soft dot, colour, opacity, size, turn and fog) and sorted far to near each frame, as three.js sorted the sprites
+function shardGeo() { const g = new THREE.BoxGeometry(1.1, 0.5, 0.75), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), h = (k) => { const v = Math.sin(x * 12.9 + y * 78.2 + z * 37.7 + k * 41.3) * 4375.85; return v - Math.floor(v) - 0.5; }; p.setXYZ(i, x + h(1) * 0.5, y + h(2) * 0.4, z + h(3) * 0.5); } g.computeVertexNormals(); return g; } // a broken piece: a box with no two corners square (2.47)
 export class DustBatch {
   constructor(scene, tex, n) {
     this.n = n; this.items = Array.from({ length: n }, () => ({ on: false, t: 0, life: 1, size: 1, rise: 0, vx: 0, vz: 0, x: 0, y: 0, z: 0, rot: 0, r: 1, g: 1, b: 1 }));
@@ -40,6 +41,7 @@ export class DustBatch {
         #include <fog_pars_vertex>
         void main() { vUv = uv; vC = aC; vec4 mvPosition = viewMatrix * vec4(aP.xyz, 1.0); float c = cos(aR), s = sin(aR); vec2 p = position.xy * aP.w;
           mvPosition.xy += vec2(c * p.x - s * p.y, s * p.x + c * p.y); gl_Position = projectionMatrix * mvPosition;
+          vec4 nearer = projectionMatrix * vec4(mvPosition.xy, mvPosition.z + min(aP.w * 0.8, -mvPosition.z * 0.4), 1.0); gl_Position.z = nearer.z / nearer.w * gl_Position.w; // (2.47: its depth is its near side's, so the ground no longer cuts a straight line through it)
           #include <fog_vertex>
         }`,
       fragmentShader: `uniform sampler2D map; varying vec2 vUv; varying vec4 vC;
@@ -129,7 +131,7 @@ export class Fx {
     this.SP = low ? 20 : 44; this.sparkMesh = streakMesh(this.SP, '#ffd27a'); scene.add(this.sparkMesh);
     this.sparkList = []; for (let i = 0; i < this.SP; i++) this.sparkList.push({ on: false, p: new THREE.Vector3(), v: new THREE.Vector3(), t: 0, life: 0.3, w: 0.1 });
     // debris: bits of what you just destroyed, tumbling to the ground
-    this.CH = low ? 20 : 44; this.chunkMesh = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 0.6, 0.8), new THREE.MeshLambertMaterial(), this.CH); this.chunkMesh.frustumCulled = false; scene.add(this.chunkMesh);
+    this.CH = low ? 20 : 44; this.chunkMesh = new THREE.InstancedMesh(shardGeo(), new THREE.MeshLambertMaterial({ flatShading: true }), this.CH); this.chunkMesh.frustumCulled = false; scene.add(this.chunkMesh);
     this.chunks = []; const cc = new THREE.Color('#888');
     for (let i = 0; i < this.CH; i++) { this.chunks.push({ on: false, p: new THREE.Vector3(), v: new THREE.Vector3(), t: 0, life: 1, size: 1, spin: 0 }); dummy.scale.setScalar(0); dummy.updateMatrix(); this.chunkMesh.setMatrixAt(i, dummy.matrix); this.chunkMesh.setColorAt(i, cc); }
     // blast rings: one expanding halo per explosion

@@ -13,6 +13,7 @@
 // follow-through and recovery, with callbacks on the frames that matter (the hand closing, the release, the impact).
 import * as THREE from '../vendor/three.module.min.js';
 import { PALETTE } from './config.js';
+import { AIR } from './sky.js';
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
@@ -44,7 +45,8 @@ uniform float uH,uR0,uR1,uPow,uWob,uTime,uSpin,uThin; uniform vec2 uLean; unifor
 vec2 spine(float v){ float f=(1.0-v)*(1.0-v);
   vec2 g=vec2(-uGait.y,uGait.x)*sin(uGait.z)*uGait.w*f + uGait.xy*cos(uGait.z)*uGait.w*0.45*f*(1.0-v);
   return uLean*v*v*uH*0.45 + vec2(sin(v*4.0+uTime*1.1),cos(v*3.3+uTime*0.9))*uWob*sin(3.14159*v) + g; }
-float radius(float v){ float hd=(v-uHead.y)/uHead.z; return (mix(uR0*uThin,uR1*(0.45+0.55*uThin),pow(v,uPow)) + uR0*uThin*1.3*exp(-v*14.0) + uHead.x*exp(-hd*hd))*uSquash.y; }`; // (uHead: the swell its face sits in)
+float radius(float v){ float hd=(v-uHead.y)/uHead.z; return (mix(uR0*uThin,uR1*(0.45+0.55*uThin),pow(v,uPow)) + uR0*uThin*1.3*exp(-v*14.0) + uHead.x*exp(-hd*hd))*uSquash.y; }
+float skin(float v,float a){ return 1.0+0.05*sin(v*11.0-uTime*2.2+a*2.0)+0.03*sin(v*19.0-uTime*3.1*uSpin+a*3.0)+0.016*sin(v*43.0-uTime*4.0*uSpin+a*5.0); }`; // (2.47: the ridges winding up it: the funnel and the face on it share them) // (uHead: the swell its face sits in)
 
 // ---- the face ----
 const FACE_U = 26, FACE_V = 18;
@@ -62,7 +64,7 @@ function faceMaterial(fu, shared) {
     vertexShader: `${SPINE_GLSL}
       uniform float uFaceA,uFaceV,uFaceH,uFaceW; varying vec2 vQ; varying vec3 vW; varying float vFacing;
       void main(){ vQ=position.xy; float v=uFaceV+position.y*uFaceH, a=uFaceA-position.x*uFaceW; // (x runs to the face's own right)
-        float r=radius(v)*(1.0+0.07*sin(v*11.0-uTime*2.2+a*2.0))*1.05+0.8;
+        float r=radius(v)*skin(v,a)*1.05+0.8;
         vec2 sp=spine(v); vec3 p=vec3(cos(a)*r+sp.x, v*uH*uSquash.x, sin(a)*r+sp.y);
         vec4 w=modelMatrix*vec4(p,1.0); vW=w.xyz; vec3 n=normalize(mat3(modelMatrix)*vec3(cos(a),0.0,sin(a)));
         vFacing=dot(n,normalize(cameraPosition-w.xyz)); gl_Position=projectionMatrix*viewMatrix*w; }`,
@@ -128,7 +130,7 @@ function faceMaterial(fu, shared) {
 }
 
 // ---- the arms: every arm and finger is a tube bent along a chain of points (uP) in the vertex shader ----
-const ARM_N = 14, FING_N = 5, FINGERS = 3, RAD = 7;
+const ARM_N = 14, FING_N = 5, FINGERS = 3, RAD = 12;
 const CHAINS = []; // { base, n, kind: 0 arm, 1 finger, side }
 for (let s = 0; s < 2; s++) CHAINS.push({ base: s * ARM_N, n: ARM_N, kind: 0, side: s });
 for (let s = 0; s < 2; s++) for (let f = 0; f < FINGERS; f++) CHAINS.push({ base: 2 * ARM_N + (s * FINGERS + f) * FING_N, n: FING_N, kind: 1, side: s });
@@ -136,9 +138,9 @@ const NP = 2 * ARM_N + 2 * FINGERS * FING_N;
 const armGeo = (() => {
   const pos = [], t = [], ang = [], ch = [], idx = []; let vi = 0;
   for (const c of CHAINS) {
-    const rings = c.kind ? 6 : 26;
+    const rings = c.kind ? 6 : 44;
     for (let i = 0; i <= rings; i++) for (let j = 0; j <= RAD; j++) { pos.push(0, 0, 0); t.push(i / rings); ang.push(j / RAD * Math.PI * 2); ch.push(c.base, c.n, c.kind, c.side); }
-    for (let i = 0; i < rings; i++) for (let j = 0; j < RAD; j++) { const a = vi + i * (RAD + 1) + j, b = a + RAD + 1; idx.push(a, b, a + 1, a + 1, b, b + 1); }
+    for (let i = 0; i < rings; i++) for (let j = 0; j < RAD; j++) { const a = vi + i * (RAD + 1) + j, b = a + RAD + 1; idx.push(a, a + 1, b, a + 1, b + 1, b); } // (2.47: wound outward: until now you saw the far wall of the tube from inside)
     vi += (rings + 1) * (RAD + 1);
   }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('aT', new THREE.Float32BufferAttribute(t, 1));
@@ -156,8 +158,9 @@ vec4 chainAt(float base, float n, float t, out vec3 tan){
 // (opaque, cut out: the arms draw no translucent layer over the storm or the sky, BUDGET.layers; their edges are eaten by the noise)
 function armMaterial(shared, fu) {
   return new THREE.ShaderMaterial({
-    transparent: false, depthWrite: true, fog: false,
+    transparent: false, depthWrite: true, fog: false, alphaToCoverage: true, // (2.47: its ragged edges softened by the picture's four samples: still no translucent layer)
     uniforms: {
+      uSunDir: shared.uSunDir, uGoldHaze: shared.uGoldHaze, uGoldK: shared.uGoldK, uGold: shared.uGold,
       uNoise: shared.uNoise, uTime: shared.uTime, uFog: shared.uFog, uFogNear: shared.uFogNear, uFogFar: shared.uFogFar, uNight: shared.uNight, uFlash: shared.uFlash, uCloud: shared.uCloud,
       uFade: fu.uFade, uP: { value: Array.from({ length: NP }, () => new THREE.Vector4()) }, uThick: { value: new THREE.Vector4(6, 2.2, 1.6, 1) }, uFray: { value: 0 }, uHit: { value: 0 },
       uColA: { value: new THREE.Color('#1b2423') }, uColB: { value: new THREE.Color('#56625a') }, uDust: { value: new THREE.Color('#9c8455') }, uHot: { value: new THREE.Color(PALETTE.accent) }, uRage: { value: 0 },
@@ -167,23 +170,27 @@ function armMaterial(shared, fu) {
       void main(){ vec3 tan; vec4 c=chainAt(aChain.x,aChain.y,aT,tan); vKind=aChain.z;
         vec3 up=abs(tan.y)>0.95?vec3(1.0,0.0,0.0):vec3(0.0,1.0,0.0); vec3 b1=normalize(cross(tan,up)), b2=cross(tan,b1);
         float r = aChain.z<0.5 ? mix(uThick.x,uThick.y,pow(aT,0.55))*(1.0+0.35*exp(-aT*9.0))+uThick.y*0.6*smoothstep(0.88,1.0,aT) : uThick.z*(1.0-aT*0.85);
-        r*=c.w*(1.0+0.16*sin(aT*23.0-uTime*7.0+aAng*2.0)*(1.0+uFray)); // it is wind: it ripples
+        r*=c.w*(1.0+(0.13*sin(aT*30.0-uTime*7.0+aAng*2.0)+0.07*sin(aT*57.0-uTime*11.0+aAng*3.0))*(1.0+uFray)); // it is wind: it ripples, wound like a rope
         vec3 off=(cos(aAng)*b1+sin(aAng)*b2); vec3 p=c.xyz+off*r;
-        vUv=vec2(aAng/6.2831853,aT); vN=normalize(mat3(modelMatrix)*off);
+        vUv=vec2(aAng/6.2831853,aT); vN=normalize(mat3(modelMatrix)*(off-tan*0.55*cos(aT*30.0-uTime*7.0+aAng*2.0)));
         vec4 w=modelMatrix*vec4(p,1.0); vW=w.xyz; gl_Position=projectionMatrix*viewMatrix*w; }`,
-    fragmentShader: `uniform sampler2D uNoise; uniform float uTime,uNight,uFade,uFogNear,uFogFar,uFlash,uFray,uHit,uRage; uniform vec3 uColA,uColB,uDust,uHot,uFog,uCloud;
+    fragmentShader: `uniform sampler2D uNoise; uniform float uTime,uNight,uFade,uFogNear,uFogFar,uFlash,uFray,uHit,uRage; uniform vec3 uColA,uColB,uDust,uHot,uGold;
+      ${AIR}
       varying vec2 vUv; varying vec3 vN; varying vec3 vW; varying float vKind;
       void main(){
-        float s1=texture2D(uNoise,vec2(vUv.x*2.0+vUv.y*1.5-uTime*0.9, vUv.y*5.0-uTime*1.3)).r, s2=texture2D(uNoise,vec2(vUv.x*4.0-uTime*1.4, vUv.y*12.0-uTime*2.1)).r;
-        float n=s1*0.65+s2*0.35;
-        vec3 c=mix(uColA,uColB,smoothstep(0.3,0.8,n)); c=mix(c,uDust*(0.6+0.5*n),0.25+0.25*vKind);
-        vec3 view=normalize(cameraPosition-vW); float rim=1.0-abs(dot(normalize(vN),view));
-        c+=vec3(0.18,0.21,0.19)*rim*rim; c+=uHot*(0.08*uRage+0.5*uHit)*(0.4+n);
+        // streaks wound round it and running to the hand
+        float s1=texture2D(uNoise,vec2(vUv.x*2.0+vUv.y*4.0-uTime*0.9, vUv.y*2.2-uTime*1.1)).r, s2=texture2D(uNoise,vec2(vUv.x*4.0+vUv.y*7.0-uTime*1.4, vUv.y*4.0-uTime*1.9)).r;
+        float n=s1*0.6+s2*0.4;
+        vec3 view=normalize(cameraPosition-vW), N=normalize(vN); float face=clamp(dot(N,view),0.0,1.0), rim=1.0-face;
+        float key=smoothstep(-0.3,0.9,dot(N,normalize(vec3(uSunDir.x,0.45,uSunDir.y)))+(n-0.5)*0.7);
+        vec3 body=mix(uColA,uColB,smoothstep(0.22,0.8,n)); body=mix(body,uDust*(0.35+0.6*n),0.35+0.25*vKind);
+        vec3 c=body*(0.35+0.5*face)*(0.65+0.7*n)+(body+0.07)*uGold*key*(0.25+0.75*uGoldK); c+=uGold*0.22*uGoldK*rim*rim;
+        c+=uHot*(0.08*uRage+0.5*uHit)*(0.4+n);
         c*=1.0-0.7*uNight; c*=1.0+uFlash*1.5;
-        float al=mix(0.96,0.25,pow(rim,1.8))*(0.75+0.35*n); al*=1.0-uFray*0.55*smoothstep(0.45,0.75,s2); al*=uFade;
-        float f=smoothstep(uFogNear,uFogFar*1.4,distance(vW,cameraPosition)); c=mix(c,uFog,f*0.75);
-        if(al<0.5) discard; // ragged, not soft: wind with dirt in it
-        gl_FragColor=vec4(c,1.0);
+        float al=smoothstep(0.0,0.42,face+(n-0.5)*0.75)*1.15; al*=1.0-uFray*0.55*smoothstep(0.45,0.75,s2); al*=uFade;
+        float f=smoothstep(uFogNear,uFogFar*1.4,distance(vW,cameraPosition)); c=mix(c,airCol(normalize(vW.xz-cameraPosition.xz+vec2(1e-4))),f*0.75);
+        if(al<0.3) discard; // ragged: wind with dirt in it
+        gl_FragColor=vec4(c,clamp(al,0.0,1.0));
         #include <colorspace_fragment>
       }`,
   });
@@ -200,7 +207,8 @@ function armDust(shared, am, count) {
       void main(){ float side=step(0.5,aSeed.x); float t=fract(aSeed.y+uTime*(0.18+0.25*aSeed.z)); vec3 tan; vec4 c=chainAt(side*${ARM_N}.0,${ARM_N}.0,t,tan);
         vec3 up=abs(tan.y)>0.95?vec3(1.0,0.0,0.0):vec3(0.0,1.0,0.0); vec3 b1=normalize(cross(tan,up)), b2=cross(tan,b1);
         float a=aSeed.w*40.0+uTime*(5.0+3.0*aSeed.z), r=mix(uThick.x,uThick.y,t)*(1.1+0.9*aSeed.z)*c.w;
-        vec3 lp=position*(0.5+aSeed.z*1.6)*uThick.w*uFade*smoothstep(0.0,0.08,t)*(1.0-smoothstep(0.9,1.0,t));
+        vec3 q=position+0.5, jag=fract(sin(vec3(dot(q,vec3(12.99,78.23,37.7)),dot(q,vec3(39.35,11.14,83.2)),dot(q,vec3(73.16,52.24,9.15)))+aSeed.y*31.0)*4375.85)-0.5; vec3 shape=aSeed.w>0.55?vec3(1.5,0.12,0.4):vec3(0.75,0.55,0.65);
+        vec3 lp=(position+jag*0.55)*shape*(0.5+aSeed.z*1.6)*uThick.w*uFade*smoothstep(0.0,0.08,t)*(1.0-smoothstep(0.9,1.0,t));
         float ta=a*1.7; float cs=cos(ta),sn=sin(ta); lp=vec3(lp.x*cs-lp.z*sn,lp.y,lp.x*sn+lp.z*cs);
         vec3 p=c.xyz+(cos(a)*b1+sin(a)*b2)*r+lp;
         vC=mix(vec3(0.08,0.07,0.06),vec3(0.44,0.36,0.2),step(0.55,aSeed.w))*(0.7+0.5*abs(normal.y));

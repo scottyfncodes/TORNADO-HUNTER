@@ -5,7 +5,7 @@ import { FEEL, STORMS, RIGS, upgradeFx } from './config.js';
 import { save } from './save.js';
 import { input } from './input.js';
 import { audio } from './audio.js';
-import { Sky } from './sky.js';
+import { Sky, SHADOW_REACH } from './sky.js';
 import { Crops } from './crops.js';
 import { World, TOWNS } from './world.js';
 import { Rig, loadModels } from './rig.js';
@@ -32,6 +32,7 @@ catch { $('loading').querySelector('p').textContent = 'This device cannot run We
 const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(FEEL.camFov, 1, 0.5, 9000);
 G.scene = scene; G.camera = camera; G.renderer = renderer; scene.add(camera); // the gunner's weapon hangs off the camera
 renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.shadowMap.type = THREE.PCFShadowMap; renderer.shadowMap.autoUpdate = false; // (2.47: drawn once a frame, for the picture only: never again for the sky's reflection)
 
 // ---- resolution governor: hold the frame rate by trading pixels, never by dropping input ----
 const quality = governed({ scale: Math.min(window.devicePixelRatio || 1, 2), min: 0.45, max: Math.min(window.devicePixelRatio || 1, 2), acc: 0, n: 0, detail: 1, low: false });
@@ -39,6 +40,7 @@ const quality = governed({ scale: Math.min(window.devicePixelRatio || 1, 2), min
   const gl = renderer.getContext(), ext = gl.getExtension('WEBGL_debug_renderer_info'), name = ext ? String(gl.getParameter(ext.UNMASKED_RENDERER_WEBGL)) : '';
   if (/swiftshader|llvmpipe|software/i.test(name)) { quality.scale = 0.4; quality.min = 0.34; quality.max = 0.6; quality.detail = 0.3; quality.low = G.low = true; }
 }
+renderer.shadowMap.enabled = !quality.low;
 function resize() {
   const w = window.innerWidth, h = window.innerHeight; renderer.setPixelRatio(quality.scale); renderer.setSize(w, h, false);
   camera.aspect = w / h; G.baseFov = camera.aspect >= 1 ? FEEL.camFov : Math.min(96, 2 * Math.atan(Math.tan(FEEL.camFov * Math.PI / 360) / Math.max(0.5, camera.aspect) * 0.9) * 180 / Math.PI);
@@ -64,7 +66,7 @@ const portraits = {};
 G.rigPortrait = (id) => {
   if (portraits[id]) return portraits[id];
   const def = RIGS.find((r) => r.id === id); if (!def || !renderer) return '';
-  const W = 448, H = 280, sc = new THREE.Scene(), cam = new THREE.PerspectiveCamera(26, W / H, 0.5, 200), rt = new THREE.WebGLRenderTarget(W, H);
+  const W = 896, H = 560, sc = new THREE.Scene(), cam = new THREE.PerspectiveCamera(26, W / H, 0.5, 200), rt = new THREE.WebGLRenderTarget(W, H, { samples: G.low ? 0 : 4 });
   rt.texture.colorSpace = THREE.SRGBColorSpace;
   sc.add(new THREE.HemisphereLight('#dfe8e4', '#3a3226', 2.1)); const key = new THREE.DirectionalLight('#fff1d6', 2.6); key.position.set(6, 9, 7); sc.add(key);
   const rig = new Rig(sc, def, G.sky.stormEnv || G.sky.envMap, { low: !!G.low, hull: 1, boost: 1, recharge: 1, glow: null, ups: {} });
@@ -77,6 +79,9 @@ G.rigPortrait = (id) => {
   const cv = document.createElement('canvas'); cv.width = W; cv.height = H; const cx = cv.getContext('2d'), img = cx.createImageData(W, H);
   for (let y = 0; y < H; y++) img.data.set(px.subarray((H - 1 - y) * W * 4, (H - y) * W * 4), y * W * 4); // GL rows run bottom up
   cx.putImageData(img, 0, 0); rig.dispose(); rt.dispose();
+  // 2.47: framed on the vehicle itself, not on the box it was built in
+  let x0 = W, x1 = 0, y0 = H, y1 = 0; for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (img.data[(y * W + x) * 4 + 3] > 24) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+  if (x1 > x0) { const w = x1 - x0 + 17, h = y1 - y0 + 17, out = document.createElement('canvas'); out.width = w; out.height = h; out.getContext('2d').drawImage(cv, x0 - 8, y0 - 8, w, h, 0, 0, w, h); return (portraits[id] = out.toDataURL('image/png')); }
   return (portraits[id] = cv.toDataURL('image/png'));
 };
 G.onScreen = (name) => { G.state = name === 'results' ? 'over' : name; input.setEnabled(false); input.setMode('drive'); document.body.classList.remove('playing'); G.hud.show(false); };
@@ -236,7 +241,7 @@ function deathCamera(dt, m) {
 function attractCamera(dt, t) {
   const s = G.attract, a = t * 0.045 + 2.4, d = 330;
   camera.position.set(s.x + Math.cos(a) * d, s.groundY + 26, s.z + Math.sin(a) * d);
-  const side = camera.aspect >= 1 ? 90 : 0; _l.set(s.x - Math.sin(a) * -side, s.groundY + 78, s.z + Math.cos(a) * -side); camera.lookAt(_l);
+  const side = camera.aspect >= 1 ? -112 : 0; /* (2.47: the storm stands to the right of the title, not behind it) */ _l.set(s.x - Math.sin(a) * -side, s.groundY + 78, s.z + Math.cos(a) * -side); camera.lookAt(_l);
   if (Math.abs(camera.fov - G.baseFov) > 0.05) { camera.fov = G.baseFov; camera.updateProjectionMatrix(); }
 }
 
@@ -279,6 +284,7 @@ function frame(now) {
   G.world.cull(camera, quality.detail); G.crops && G.crops.update(camera, m && !m.result ? m.rig : null, storm, G.fx.tele); if (m) { const r = m.rig, hx = Math.sin(r.heading), hz = Math.cos(r.heading); G.sky.uniforms.uHead.value.set(r.x + hx * 1.5, r.z + hz * 1.5, hx, hz); G.sky.uniforms.uHeadK.value = G.sky.uniforms.uNight.value * (r.dead ? 0.2 : 1); } else G.sky.uniforms.uHeadK.value = 0; // the headlights at night (2.26)
   if (perf) perf.mark('world'); // (2.38: the game's work in parts, for ?bench's account of its slow frames)
   G.sky.update(dtBase, simT, stormLevel, storm, prox, m && !m.result ? m.rig : null); if (perf) perf.mark('sky'); G.sky.capture(renderer, dtBase); if (perf) perf.mark('capture');
+  G.sky.drawShadows(renderer, quality.detail); if (!G.low) G.world.shadowsNear(G.sky.sun.target.position.x, G.sky.sun.target.position.z, SHADOW_REACH * 2.2);
   if (G.film) { G.film.calm = fx.calm; G.film.render(scene, camera, simT); } else renderer.render(scene, camera); // 2.29: through the film grade (src/film.js)
   if (perf) perf.end(now);
 }
@@ -294,7 +300,7 @@ async function boot() {
   await G.fx.load(); prog(0.95);
   G.crops = G.low ? null : new Crops(scene, G.world, G.sky.uniforms, false); // the near field stands up (src/crops.js); not on the low tier, which keeps its frame rate
   G.weather = new Weather(G);
-  G.film = new Film(renderer, !!G.low);
+  G.film = new Film(renderer, !!G.low, G.sky.uniforms.uNight);
   G.hud = new Hud(); G.fx.flashCb = (s, c) => G.hud.flash(s, c); G.fx.calm = save.s.settings.calm || window.matchMedia('(prefers-reduced-motion: reduce)').matches; document.body.classList.toggle('calm', G.fx.calm);
   G.hud.onReady = () => audio.ready_();
   input.init({ view: canvas, zone: $('stick-zone'), aim: $('aim-zone'), base: $('stick-base'), nub: $('stick-nub'), action: $('btn-action'), boost: $('btn-boost'), fire: $('btn-fire'), swap: $('btn-swap'), drive: $('btn-drive'), od: $('btn-od'), turret: $('btn-turret') });

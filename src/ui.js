@@ -83,6 +83,7 @@ export class UI {
     const c = el(opts.static ? 'div' : 'button', 'card' + (opts.sel ? ' sel' : '') + (opts.locked ? ' locked' : '')); if (!opts.static) { c.type = 'button'; c.setAttribute('aria-pressed', String(!!opts.sel)); if (opts.locked) c.setAttribute('aria-disabled', 'true'); }
     const meta = el('div', 'meta'); (opts.tags || []).forEach(([cls, t]) => meta.appendChild(el('span', 'tag ' + cls, t))); if (meta.children.length) c.appendChild(meta);
     c.appendChild(el('h3', '', title)); if (text) c.appendChild(el('p', '', text));
+    if (opts.art) { const im = el('img', 'art'); im.alt = ''; im.decoding = 'async'; im.width = 480; im.height = 300; if (typeof opts.art === 'string') im.src = opts.art; else opts.art(im); c.classList.add('has-art'); c.prepend(im); } // 2.47: a picture of what the card is about
     if (opts.sel) c.appendChild(el('span', 'pick', opts.pickLabel || 'Selected'));
     if (opts.onClick && !opts.locked) c.addEventListener('click', () => { if (opts.onClick() === false) { this.G.audio.deny(); return; } this.G.audio.ui(); save.write(); this.renderHQ(); }); // onClick false: refused, nothing changed
     if (opts.locked && !opts.static) c.addEventListener('click', () => this.G.audio.deny());
@@ -93,7 +94,7 @@ export class UI {
     for (const def of STORMS) {
       const open = stormOpen(def), beaten = !!s.kills[def.id], sel = s.loadout.storm === def.id;
       const tags = [['tag-ef', 'EF' + def.ef], ['', def.type], ['', Math.round(def.run * 2.237 / 5) * 5 + ' mph'], ['tag-pay', '+' + def.pay + ' data']]; if (def.night) tags.splice(2, 0, ['tag-night', 'Night']); if (beaten) tags.push(['tag-ok', 'Beaten ×' + s.kills[def.id]]); if (!open) tags.push(['tag-lock', 'Beat ' + STORMS[STORMS.indexOf(def) - 1].name]);
-      const c = this.card(def.name, open ? `${def.blurb} ${def.habit}` : 'Not on the radar yet.', { sel, locked: !open, tags, onClick: () => { s.loadout.storm = def.id; } });
+      const c = this.card(def.name, open ? `${def.blurb} ${def.habit}` : 'Not on the radar yet.', { sel, locked: !open, tags, art: `ui/storms/${def.id}.webp`, onClick: () => { s.loadout.storm = def.id; } });
       list.appendChild(c);
       if (sel && beaten) { const r = el('button', 'rematch', s.loadout.rematch ? 'Rematch at ' + efLabel(def.ef + 1) + ': on' : 'Rematch at ' + efLabel(def.ef + 1) + ': off'); r.type = 'button'; r.setAttribute('aria-pressed', String(!!s.loadout.rematch)); r.addEventListener('click', () => { this.G.audio.ui(); s.loadout.rematch = !s.loadout.rematch; save.write(); this.renderHQ(); }); list.appendChild(r); }
     }
@@ -109,6 +110,8 @@ export class UI {
     const col = [PALETTE.signal, PALETTE.primary, PALETTE.accent]; [18, 12, 6].forEach((r, i) => { c.fillStyle = col[i]; c.beginPath(); c.arc(X(sx), X(sz), r, 0, 6.283); c.fill(); });
     c.font = '700 15px "Barlow Semi Condensed", sans-serif'; c.fillStyle = PALETTE.text; c.textAlign = 'center'; c.fillText(def.name.toUpperCase(), X(sx), X(sz) - 26);
   }
+  // 2.47: a rig's portrait on its card (G.rigPortrait: the real model). Each is rendered once and kept; one a frame, so opening the tab never hitches
+  rigArt(id) { return (im) => { const q = this.artQ = this.artQ || []; q.push([im, id]); if (q.length > 1) return; const next = () => { const [i, r] = q[0]; if (i.isConnected && this.G.rigPortrait) i.src = this.G.rigPortrait(r); q.shift(); if (q.length) requestAnimationFrame(next); }; requestAnimationFrame(next); }; }
   tab_rig(body, s) {
     const stat = (c, label, v) => { c.appendChild(el('span', '', label)); const b = el('div', 'bar'), i = el('i'); i.style.width = Math.round(Math.min(1, v) * 100) + '%'; b.appendChild(i); c.appendChild(b); };
     body.appendChild(el('h3', 'section-h', 'Rig'));
@@ -119,7 +122,7 @@ export class UI {
       this.freshBp = this.freshBp || new Set(); if (!owned && blueprint && !(s.seenBp || {})[r.id]) { this.freshBp.add(r.id); (s.seenBp = s.seenBp || {})[r.id] = true; save.write(); } // new until the game is next opened
       if (!owned && this.freshBp.has(r.id)) tags.unshift(['tag-ok', 'New blueprint']);
       if (owned) tags.push(['', r.gun.name]);
-      const c = this.card(r.name, r.blurb, { sel, static: !owned, locked: !owned && !blueprint, tags, onClick: owned ? () => { s.loadout.rig = r.id; } : null });
+      const c = this.card(r.name, r.blurb, { sel, static: !owned, locked: !owned && !blueprint, tags, art: this.rigArt(r.id), onClick: owned ? () => { s.loadout.rig = r.id; } : null });
       const bars = el('div', 'bars'); stat(bars, 'Speed', r.speed / 1.15); stat(bars, 'Hull', r.hull / 1.6); stat(bars, 'Grip', r.turn / 1.2); stat(bars, 'Weight', 0.55 / r.resist); c.appendChild(bars);
       g.appendChild(c); if (!owned && blueprint) c.appendChild(this.buyBtn(r.price, () => { s.owned[r.id] = true; s.loadout.rig = r.id; }));
     }
@@ -141,7 +144,7 @@ export class UI {
     for (const c of CREW) {
       const sel = L.crew.includes(c.id);
       // a tap toggles: a leader stands down, anyone else steps up while there is room. With two leading it is refused, never a swap
-      g.appendChild(this.card(c.name, c.perk, { sel, pickLabel: 'Leading', tags: [['', c.role], ['tag-pay', c.ride]], onClick: () => { const t = tapCrew(L.crew, c.id); if (t.full) return false; L.crew = t.crew; } }));
+      g.appendChild(this.card(c.name, c.perk, { sel, pickLabel: 'Leading', tags: [['', c.role], ['tag-pay', c.ride]], art: `ui/crew/${c.id}.svg`, onClick: () => { const t = tapCrew(L.crew, c.id); if (t.full) return false; L.crew = t.crew; } }));
     }
     body.appendChild(g);
   }

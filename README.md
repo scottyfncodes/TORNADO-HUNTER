@@ -26,6 +26,8 @@ An arcade chase-combat game in two seats (third person at the wheel, first perso
 
 **Keep firing (2.45).** The fight says what it means. In English *hold fire* means stop shooting, and until 2.45 the run-down call, the coach lines, the grab, the first lesson and the fire button itself (HOLD, for most of the weaken phase) said it for keep shooting. Now the call is OPEN FIRE, the button reads KEEP FIRING, and the first lesson says HOLD THE FIRE BUTTON. Behind it: `?bench`'s gun scene is played on the gun again (from 2.42 to 2.44 it was the view from the wheel), the tests' fights play the same on any machine (a fixed frame clock under the tests' fast mode), and the storm's readability is measured the same way every run and held to its floors by the test itself.
 
+**The picture (2.47).** Every storm brings its own sky and light, the sun casts shadows, the funnel is a solid thing with a sunlit side, and the menus show the storms, rigs and crew. Nothing about how it plays changed. What was done, and what it costs: [docs/GAME_DESIGN.md](docs/GAME_DESIGN.md#the-picture-247).
+
 Whenever the game changes your seat for you, the line under the storm says why, and how to take the wheel back. The DOROTHY ride and the kill-shot camera play in full the first time; after that a tap skips them.
 
 In about a third of chases a grain elevator stands beside the road ahead. The storm passes it, it creaks, and as you arrive it comes down across the road in three pieces, the ground under each marked in magenta: keep to the lane it does not reach, or take the field. In about a fifth it is a run of six power poles instead, going down like dominoes ahead of you: the same lane, held for three seconds. Never both in one fight.
@@ -115,6 +117,7 @@ node tests/repeat.mjs          # the simulations are repeatable: seeded openings
 | `src/perf.js` | The `?perf` readout (loaded only with `?perf` or `?bench`) |
 | `src/bench.js` | `?bench`: five fixed scenes played and measured, for testing real phones |
 | `ui/styles.css` | The interface |
+| `ui/storms/` | The four storms' pictures for headquarters, taken in the game |
 | `assets/` | Terrain, sky, effects, brand and icons |
 | `vendor/` | Three.js r170 (MIT) |
 | `fonts/` | Alfa Slab One and Barlow Semi Condensed (SIL OFL 1.1) |

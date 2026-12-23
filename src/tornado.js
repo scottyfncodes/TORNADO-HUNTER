@@ -6,64 +6,81 @@ import { cowGeo } from './geo.js';
 import { glide } from './instinct.js';
 import { footOf } from './hunt.js';
 import { Creature, SPINE_GLSL } from './creature.js';
+import { AIR } from './sky.js';
 
 // the same spine and radius maths runs here (JS) and in the shaders (GLSL, src/creature.js SPINE_GLSL): keep them in step.
 // 2.42: the spine strides (uGait: the way it runs, the stride's phase, how far its foot swings) and squashes (uSquash)
-const funnelGeo = (() => { const g = new THREE.CylinderGeometry(1, 1, 1, 28, 24, true); g.translate(0, 0.5, 0); return g; })();
+const funnelGeo = (() => { const g = new THREE.CylinderGeometry(1, 1, 1, 44, 40, true); g.translate(0, 0.5, 0); return g; })();
 const debrisGeo = new THREE.BoxGeometry(1, 1, 1);
 
-function funnelMaterial(shared, params) {
+function funnelMaterial(shared, params, skirt = false) {
   return new THREE.ShaderMaterial({
-    transparent: true, depthWrite: false, fog: false,
+    transparent: true, depthWrite: false, fog: false, defines: skirt ? { SKIRT: 1 } : {},
     uniforms: {
+      uSunDir: shared.uSunDir, uGoldHaze: shared.uGoldHaze, uDeck: shared.uDeck, uDeckLit: shared.uDeckLit,
       uNoise: shared.uNoise, uTime: shared.uTime, uFlash: shared.uFlash, uFog: shared.uFog, uFogNear: shared.uFogNear, uFogFar: shared.uFogFar, uCloud: shared.uCloud, uGold: shared.uGold, uGoldK: shared.uGoldK, uNight: shared.uNight,
       uH: { value: params.height }, uR0: { value: params.r0 }, uR1: { value: params.r1 }, uPow: { value: params.pow }, uWob: { value: params.wob }, uSpin: { value: 1 }, uThin: { value: 1 },
       uLean: { value: new THREE.Vector2() }, uGait: { value: new THREE.Vector4(1, 0, 0, 0) }, uSquash: { value: new THREE.Vector2(1, 1) }, uHead: { value: new THREE.Vector3(0, 0.5, 0.1) }, uFade: { value: 1 }, uCut: { value: 0 }, uCore: { value: 0 },
       // the monster (2.14): its heart (world position, radius, how bright), how hurt this phase is, how angry it is, lightning inside, the tear
       uHeart: { value: new THREE.Vector3() }, uHeartR: { value: 10 }, uHeartK: { value: 0 }, uWound: { value: 0 }, uRage: { value: 0 }, uVein: { value: 0 }, uTear: { value: new THREE.Vector4(0, 0, 0, 0) },
-      uColA: { value: new THREE.Color('#151e1f') }, uColB: { value: new THREE.Color('#4d5a53') }, uDust: { value: new THREE.Color('#b89a58') }, uHot: { value: new THREE.Color(PALETTE.accent) },
+      uColA: { value: new THREE.Color('#1c2627') }, uColB: { value: new THREE.Color('#5f6d6c') }, uDust: { value: new THREE.Color('#8a6844') }, uHot: { value: new THREE.Color(PALETTE.accent) },
     },
     vertexShader: `${SPINE_GLSL}
       varying vec2 vUv; varying float vV; varying vec3 vN; varying vec3 vW;
       void main(){ float v=position.y; vV=v; float a=atan(position.z,position.x);
-        float r=radius(v)*(1.0+0.07*sin(v*11.0-uTime*2.2+a*2.0));
+        float r=radius(v)*skin(v,a);
         vec2 sp=spine(v); vec3 p=vec3(cos(a)*r+sp.x, v*uH*uSquash.x, sin(a)*r+sp.y);
-        vUv=vec2(a/6.2831853+0.5,v); vN=normalize(mat3(modelMatrix)*vec3(cos(a),0.3,sin(a)));
+        float dv=0.02, slope=(radius(v+dv)-radius(v-dv))/(2.0*dv*uH), da=(skin(v,a+0.12)-skin(v,a-0.12))/0.24; // the wall's real lean and its ridges, so light finds them
+        vUv=vec2(0.75-uv.x,v); /* (2.47: from the cylinder's own uv: the angle wraps inside its last column, which squeezed the whole texture into a seam up the funnel) */ vN=normalize(mat3(modelMatrix)*(vec3(cos(a),-slope,sin(a))+vec3(sin(a),0.0,-cos(a))*da*1.6));
         vec4 w=modelMatrix*vec4(p,1.0); vW=w.xyz; gl_Position=projectionMatrix*viewMatrix*w; }`,
-    fragmentShader: `uniform sampler2D uNoise; uniform float uNight,uTime,uSpin,uFade,uCut,uCore,uFlash,uFogNear,uFogFar,uHeartR,uHeartK,uWound,uRage,uVein,uGoldK; uniform vec3 uColA,uColB,uDust,uHot,uCloud,uFog,uHeart,uGold; uniform vec4 uTear;
+    // 2.47: a body of cloud, not a glass one. Solid through its middle and torn away to nothing at its edges; its surface is drawn
+    // out into bands that climb as they turn, each standing proud of the next, lit by the low sun on one flank and dark on the other,
+    // thick with what it has dug up at the foot and one with the shelf at the top
+    fragmentShader: `uniform sampler2D uNoise; uniform float uNight,uTime,uSpin,uFade,uCut,uCore,uFlash,uFogNear,uFogFar,uHeartR,uHeartK,uWound,uRage,uVein; uniform vec3 uColA,uColB,uDust,uHot,uDeck,uDeckLit,uHeart,uGold; uniform vec4 uTear;
+      ${AIR}
       varying vec2 vUv; varying float vV; varying vec3 vN; varying vec3 vW;
       void main(){
         float tw=uTime*uSpin;
-        float s1=texture2D(uNoise,vec2(vUv.x*2.0-tw*0.42*(1.5-vV), vV*1.6-uTime*0.16)).r;
-        float s2=texture2D(uNoise,vec2(vUv.x*5.0-tw*0.75, vV*5.0-uTime*0.4)).r;
-        float n=s1*0.68+s2*0.32;
-        vec3 c=mix(uColA,uColB,smoothstep(0.25,0.8,n));
-        c=mix(uDust*(0.55+0.5*n),c,smoothstep(0.0,0.13,vV));
-        c=mix(c,uCloud*0.75,smoothstep(0.62,1.0,vV));
-        vec3 view=normalize(cameraPosition-vW); float rim=1.0-abs(dot(normalize(vN),view));
-        c+=vec3(0.16,0.2,0.18)*rim*rim*(1.0-0.5*uGoldK); c+=uGold*0.3*uGoldK*rim*rim*rim; // its edges: backlit by the gold behind it (2.15)
+        vec2 u1=vec2(vUv.x*2.0-tw*0.42+vV*1.1, vV*1.9-uTime*0.12), u2=vec2(vUv.x*5.0-tw*0.75+vV*2.6, vV*5.5-uTime*0.34);
+        float s1=texture2D(uNoise,u1).r, s2=texture2D(uNoise,u2).r, n=s1*0.62+s2*0.38;
+        vec3 view=normalize(cameraPosition-vW), N=normalize(vN); float face=clamp(dot(N,view),0.0,1.0), rim=1.0-face;
+        // relief: each band against the one above it
+        float rel=(s1-textureLod(uNoise,u1+vec2(0.012,0.055),0.0).r)*1.15+(s2-textureLod(uNoise,u2+vec2(0.02,0.07),0.0).r)*0.75;
+        vec3 L=normalize(vec3(uSunDir.x,0.42,uSunDir.y)); float key=smoothstep(-0.35,0.95,dot(N,L)+rel*0.9), fill=0.5+0.5*dot(N,normalize(view+vec3(0.0,0.5,0.0)));
+        vec3 body=mix(uColA,uColB,smoothstep(0.18,0.85,n)); body=mix(body,mix(uDeck,uDeckLit,0.35+0.4*n),smoothstep(0.5,0.96,vV));
+        body=mix(uDust*(0.34+0.5*n),body,smoothstep(0.0,0.26,vV+(n-0.5)*0.14));
+        vec3 c=body*(0.34+0.6*fill)*(1.0+rel*1.7);
+        c+=(body*0.9+0.10)*uGold*key*(0.25+0.75*uGoldK)*1.15*(1.0-0.55*smoothstep(0.5,1.0,vV)); // the sun's flank
+        c+=uGold*0.34*uGoldK*rim*rim*smoothstep(-0.2,0.8,dot(-view.xz,uSunDir)); // light coming through its thin edges
         c+=uHot*uCore*(0.25+0.75*pow(1.0-rim,2.0))*(0.6+0.4*s2)*(1.0-smoothstep(0.0,0.5,vV));
         // rage: darker, with the heat showing at the edges
         c*=1.0-0.18*uRage; c+=uHot*0.1*uRage*rim*(0.5+n);
         // lightning crawling inside it: thin bright veins along the noise, anywhere on the body, while uVein flickers
         float dc=distance(vW,cameraPosition), aw=dc*0.00012; // lines widen and fade with distance, so they never sparkle
-        float vein=(1.0-smoothstep(0.0,0.035+aw,abs(s1-0.55)))*(1.0-smoothstep(500.0,1400.0,dc)); c+=vec3(0.84,0.86,1.0)*vein*uVein*(0.6+0.8*n)*smoothstep(0.03,0.25,vV)*(1.0-smoothstep(0.75,1.0,vV));
+        float vein=(1.0-smoothstep(0.0,0.035+aw,abs(s1-0.55)))*(1.0-smoothstep(500.0,1400.0,dc)); c+=vec3(0.84,0.9,1.15)*vein*uVein*(0.8+1.2*n)*smoothstep(0.03,0.25,vV)*(1.0-smoothstep(0.75,1.0,vV));
+        c+=vec3(0.32,0.4,0.55)*uVein*smoothstep(0.45,0.9,n)*0.35*face; // and the cloud round them lit from inside
         // the heart: molten where it is turned toward you, cracks running out from it, further the more it is hurt
         float beat=0.85+0.15*sin(uTime*(5.0+4.0*uRage)), dh=distance(vW,uHeart)+(n-0.5)*uHeartR*0.8; // a pulse, and a ragged edge
-        float heart=uHeartK*exp(-dh*dh/(uHeartR*uHeartR*2.2))*beat;
-        float reach=uHeartR*(3.0+6.0*uWound+3.0*uRage), near=uHeartK*(1.0-smoothstep(0.0,reach,dh));
+        float heart=uHeartK*exp(-dh*dh/(uHeartR*uHeartR*2.2))*beat*(0.3+0.7*smoothstep(0.1,0.75,face));
+        float reach=uHeartR*(3.0+6.0*uWound+3.0*uRage), near=uHeartK*(1.0-smoothstep(0.0,reach,dh))*(0.12+0.88*smoothstep(0.25,0.95,face+(n-0.5)*0.35)); // (deepest where you look straight into it: the cloud closes round it at the edges)
         c*=1.0-0.72*uNight; // at night the funnel is a darker shape on the dark, its heart the brightest thing out there (2.26)
-        c=mix(c,c*0.55+uHot*0.32,near*0.75); // it bleeds light into the cloud around it
+        c=mix(c,c*0.5+uHot*0.26*(0.6+0.8*n),near*0.8); // it bleeds light into the cloud around it
         float s3=texture2D(uNoise,vec2(vUv.x*9.0-tw*0.6, vV*11.0-uTime*0.3)).r; // finer, for the cracks
         float crack=(1.0-smoothstep(0.0,0.035+0.05*uWound+aw*2.0,abs(s3-0.5)))*(1.0-smoothstep(600.0,1500.0,dc)); c+=mix(uHot,vec3(1.0,0.75,0.55),0.25)*crack*near*(0.9+1.8*uWound)*beat;
-        c=mix(c,mix(uHot*1.3,vec3(1.0,0.94,0.84),smoothstep(0.5,0.95,heart)),clamp(heart*1.5,0.0,1.0));
+        c=mix(c,mix(uHot*1.5,vec3(1.7,1.5,1.25),smoothstep(0.5,0.95,heart)),clamp(heart*1.5,0.0,1.0));
         // the tear: where it lost a phase, a gash opens, edged white-hot, the sky showing through, then it heals over
         float gd=distance(vW,uTear.xyz), gr=uHeartR*(2.5+3.0*(1.0-uTear.w)), gash=uTear.w*(1.0-smoothstep(gr*0.4,gr,gd+(s2-0.5)*gr*0.9));
-        float edge=1.0-smoothstep(0.0,0.12,abs(s1-0.5)); c+=vec3(1.0,0.82,0.7)*gash*(0.6+2.4*edge);
+        float edge=1.0-smoothstep(0.0,0.12,abs(s1-0.5)); c+=vec3(1.3,0.95,0.75)*gash*(0.6+2.4*edge);
         c*=1.0+uFlash*1.6;
-        float al=mix(0.97,0.5,pow(rim,2.2))*(0.82+0.3*n); al=max(al,clamp(heart*1.3+crack*near*0.6+near*0.25,0.0,1.0)*uFade); al*=1.0-0.75*gash*(1.0-edge);
+        float al=smoothstep(0.02,0.5,face+(n-0.5)*0.62)*(0.93+0.07*n);
+        #ifdef SKIRT
+        al*=(1.0-smoothstep(0.2,0.92,vV+(n-0.5)*0.75))*smoothstep(0.0,0.05,vV+0.02); // the bowl of dirt frays out at its lip
+        #else
+        al*=1.0-0.75*smoothstep(0.93,1.0,vV); // into the shelf
+        al=max(al,clamp(heart*1.3+crack*near*0.6*face+near*0.25*face,0.0,1.0)*uFade); al*=1.0-0.75*gash*(1.0-edge);
+        #endif
         al*=uFade*smoothstep(uCut-0.04,uCut+0.06,vV+(n-0.5)*0.08);
-        float f=smoothstep(uFogNear,uFogFar*1.4,distance(vW,cameraPosition)); c=mix(c,uFog,f*0.75);
+        float f=smoothstep(uFogNear,uFogFar*1.4,dc); c=mix(c,airCol(normalize(vW.xz-cameraPosition.xz+vec2(1e-4))),f*0.72*(1.0-0.6*near));
         gl_FragColor=vec4(c,clamp(al,0.0,1.0));
         #include <colorspace_fragment>
       }`,
@@ -76,19 +93,21 @@ function debrisMesh(shared, funnelUniforms, count) {
   const fu = funnelUniforms;
   const m = new THREE.InstancedMesh(g, new THREE.ShaderMaterial({
     fog: false,
-    uniforms: { uNoise: shared.uNoise, uTime: shared.uTime, uFog: shared.uFog, uFogNear: shared.uFogNear, uFogFar: shared.uFogFar, uH: fu.uH, uR0: fu.uR0, uR1: fu.uR1, uPow: fu.uPow, uWob: fu.uWob, uSpin: fu.uSpin, uThin: fu.uThin, uLean: fu.uLean, uGait: fu.uGait, uSquash: fu.uSquash, uHead: fu.uHead, uFade: fu.uFade, uCut: fu.uCut },
+    uniforms: { uSunDir: shared.uSunDir, uNight: shared.uNight, uNoise: shared.uNoise, uTime: shared.uTime, uFog: shared.uFog, uFogNear: shared.uFogNear, uFogFar: shared.uFogFar, uH: fu.uH, uR0: fu.uR0, uR1: fu.uR1, uPow: fu.uPow, uWob: fu.uWob, uSpin: fu.uSpin, uThin: fu.uThin, uLean: fu.uLean, uGait: fu.uGait, uSquash: fu.uSquash, uHead: fu.uHead, uFade: fu.uFade, uCut: fu.uCut },
     vertexShader: `${SPINE_GLSL}
-      uniform float uFade,uCut; attribute vec4 aSeed; varying vec3 vC; varying vec3 vW;
+      uniform float uFade,uCut; uniform vec2 uSunDir; attribute vec4 aSeed; varying vec3 vC; varying vec3 vW;
       void main(){ float v=fract(aSeed.y+uTime*0.045*(0.5+aSeed.z)); float hv=v*0.62;
         float w=uSpin*(1.2+1.6*(1.0-hv))*(0.6+0.7*aSeed.z); float ang=aSeed.x*43.0+uTime*w;
         float r=radius(hv)*(1.05+0.6*aSeed.w)+2.0+6.0*aSeed.w; vec2 sp=spine(hv);
-        vec3 lp=position*vec3(1.0,0.3,0.55)*(0.9+aSeed.w*2.8)*uFade*clamp(1.0-uCut*2.2,0.0,1.0)*smoothstep(0.0,0.06,v)*(1.0-smoothstep(0.9,1.0,v));
+        float kind=fract(aSeed.z*7.3); vec3 shape=kind<0.4?vec3(1.5,0.1,0.22):kind<0.62?vec3(1.1,0.05,0.8):kind<0.8?vec3(0.5,0.42,0.46):vec3(1.9,0.08,0.09); // planks, sheets of tin, clods, laths
+        vec3 q=position+0.5, jag=fract(sin(vec3(dot(q,vec3(12.99,78.23,37.7)),dot(q,vec3(39.35,11.14,83.2)),dot(q,vec3(73.16,52.24,9.15)))+aSeed.x*31.0)*4375.85)-0.5; // no two corners square
+        vec3 lp=(position+jag*0.55)*shape*(0.9+aSeed.w*2.8)*uFade*clamp(1.0-uCut*2.2,0.0,1.0)*smoothstep(0.0,0.06,v)*(1.0-smoothstep(0.9,1.0,v));
         float ta=ang*2.0+uTime*aSeed.z*4.0; float c1=cos(ta),s1=sin(ta); lp=vec3(lp.x*c1-lp.z*s1, lp.y*c1+lp.x*s1*0.5, lp.x*s1+lp.z*c1);
         vec3 p=vec3(sp.x+cos(ang)*r, hv*uH*uSquash.x+1.0, sp.y+sin(ang)*r)+lp;
-        vC=mix(vec3(0.07,0.06,0.05),vec3(0.42,0.34,0.17),step(0.6,aSeed.x))*(0.7+0.5*abs(normal.y));
+        vec3 nn=normalize(vec3(normal.x*c1-normal.z*s1,normal.y,normal.x*s1+normal.z*c1)); vC=(kind<0.4?vec3(0.2,0.13,0.075):kind<0.62?vec3(0.34,0.38,0.39):kind<0.8?vec3(0.085,0.062,0.045):vec3(0.4,0.31,0.17))*(0.6+0.7*aSeed.x)*(0.45+0.35*abs(nn.y)+1.3*max(0.0,dot(nn.xz,uSunDir)));
         vec4 wp=modelMatrix*vec4(p,1.0); vW=wp.xyz; gl_Position=projectionMatrix*viewMatrix*wp; }`,
-    fragmentShader: `uniform vec3 uFog; uniform float uFogNear,uFogFar; varying vec3 vC; varying vec3 vW;
-      void main(){ float f=smoothstep(uFogNear,uFogFar*1.4,distance(vW,cameraPosition)); gl_FragColor=vec4(mix(vC,uFog,f*0.7),1.0);
+    fragmentShader: `uniform vec3 uFog; uniform float uFogNear,uFogFar,uNight; varying vec3 vC; varying vec3 vW;
+      void main(){ float f=smoothstep(uFogNear,uFogFar*1.4,distance(vW,cameraPosition)); gl_FragColor=vec4(mix(vC*(1.0-0.75*uNight),uFog,f*0.7),1.0);
         #include <colorspace_fragment>
       }`,
   }), count);
@@ -116,8 +135,8 @@ export class Storm {
     if (!this.mini) { COW = COW || cowGeo(); const n = opts.low ? 8 : 14; this.cows = new THREE.InstancedMesh(COW, cowMat, n); this.cows.frustumCulled = false; this.group.add(this.cows); this.cowSeed = Array.from({ length: n }, (_, i) => ({ v: 0.06 + 0.36 * ((i * 0.37) % 1), a: i * 2.4, w: 0.7 + ((i * 0.61) % 1) * 0.6, r: 1.15 + ((i * 0.43) % 1) * 0.9, s: 2.1 + ((i * 0.29) % 1) * 1.5 })); }
     // the dirt it is chewing: a low, wide, dark skirt around the base (skipped on weak GPUs: it is a lot of pixels)
     if (!this.mini && !opts.low) {
-      this.skirtMat = funnelMaterial(shared, { height: 44 + def.r0, r0: def.r0 * 1.9 + 9, r1: def.r0 * 3.0 + 22, pow: 0.75, wob: 2.5 });
-      const su = this.skirtMat.uniforms; su.uColA.value.set('#1c1712'); su.uColB.value.set('#5a4733'); su.uDust.value.set('#6e5637'); su.uCloud.value.set('#2a221a');
+      this.skirtMat = funnelMaterial(shared, { height: 44 + def.r0, r0: def.r0 * 1.9 + 9, r1: def.r0 * 3.0 + 22, pow: 0.75, wob: 2.5 }, true);
+      const su = this.skirtMat.uniforms; su.uColA.value.set('#241c15'); su.uColB.value.set('#7a5f44'); su.uDust.value.set('#6e5236');
       this.skirt = new THREE.Mesh(funnelGeo, this.skirtMat); this.skirt.frustumCulled = false; this.skirt.renderOrder = 2; this.group.add(this.skirt);
     }
     // its phases (still `bands` in the code and the save): the health it fights in, each with the height its heart sits at. No ring

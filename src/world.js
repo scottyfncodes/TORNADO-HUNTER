@@ -6,6 +6,7 @@ import { HERO } from './props.js';
 import { detailPattern, pack, CROP_GROUND } from './ground.js';
 import { TREES } from './trees.js';
 import { planBelts, beltDetour, beltBand } from './windbreaks.js';
+import { AIR, SHADE, SHADOW_SIZE } from './sky.js';
 
 const HALF = WORLD.size / 2, N = 129, CELL = WORLD.size / (N - 1);
 const HW0 = { x: -HALF, z: -1180 }, HW1 = { x: HALF, z: 1020 };
@@ -83,18 +84,26 @@ const ovalAt = (p, px, pz) => { const [x, z, r] = ovalArc(p.kit, p.x, p.z, p.rot
 // the ground's light, shared with the crops (src/crops.js): storm shadow, warm haze, fog
 // the light (2.15): the storm's shadow reaches across the ground toward you (it is lit from behind, as you see it), cool in the
 // shadow and faintly warm where the light still reaches; the haze toward the gold horizon behind the storm warms with it
-export const LIT = `vec3 alb=c; c*=uTint*(1.0+uFlash);
+// 2.47: under that, the sun itself: it comes through gaps in the shelf in broad patches that drift over the country, warm where it
+// lands, and whatever stands in it throws a shadow (src/sky.js, the sun's shadow map); out of it the ground is cool
+export const LIT = `float grn=clamp((c.g-max(c.r,c.b))*5.0,0.0,1.0); c=mix(c,vec3(c.g*0.98,c.g*0.9,c.b*0.9+c.g*0.04),grn*0.5); // dry-country greens: grass that has had a summer
+      vec3 alb=c; c*=uTint*(1.0+uFlash);
+      float gap=smoothstep(0.42,0.68,texture2D(uNoise,vW.xz*0.00062+vec2(uTime*0.0035,uTime*0.002)).r), sunK=(0.3+0.7*gap)*uGoldK, shd=sunShade(vW);
+      c*=mix(vec3(1.0),mix(vec3(0.66,0.76,0.84),vec3(0.8,0.8,0.78)+uGold*0.72,shd*sunK),uGoldK); c*=1.0-(1.0-shd)*0.3*(1.0-uGoldK);
       vec2 rel=vW.xz-uTor.xy; float sa=-dot(rel,uTorDir), sc=dot(rel,vec2(-uTorDir.y,uTorDir.x)), td=length(vec2(sc,(sa-uTor.z*1.4)*0.62));
       float sh=(0.46+0.54*smoothstep(uTor.z*0.6,uTor.z*4.5,td))*(0.8+0.2*smoothstep(uTor.z*2.0,uTor.z*9.0,td)); sh=mix(1.0,sh,uGoldK);
       c*=sh*mix(vec3(0.78,0.87,0.97),vec3(1.0),smoothstep(0.46,1.0,sh))*mix(vec3(1.0),vec3(1.05,1.0,0.92),uGoldK*0.6*smoothstep(0.85,1.0,sh));
       vec2 hr=vW.xz-uHead.xy; float ha=dot(hr,uHead.zw), hs=abs(dot(hr,vec2(-uHead.w,uHead.z)));
-      c+=alb*vec3(1.0,0.9,0.72)*uHeadK*0.62*smoothstep(-1.0,4.0,ha)*(1.0-smoothstep(16.0,48.0,ha))*(1.0-smoothstep(ha*0.15+1.2,ha*0.17+4.0,hs))*(1.0-ha*0.012); // the headlights (2.26)
+      c+=alb*vec3(1.0,0.9,0.72)*uHeadK*0.46*smoothstep(-1.0,4.0,ha)*(1.0-smoothstep(16.0,48.0,ha))*(1.0-smoothstep(ha*0.15+1.2,ha*0.17+4.0,hs))*(1.0-ha*0.012); // the headlights (2.26)
       float dd=distance(vW,cameraPosition), f=smoothstep(uFogNear,uFogFar,dd);
-      float warm=uGoldK*smoothstep(0.1,0.95,dot(normalize(vW.xz-cameraPosition.xz+vec2(1e-4)),uTorDir))*smoothstep(uFogNear,uFogFar*0.8,dd);
-      c=mix(c,mix(uFog,uGoldHaze,warm*0.7),f); gl_FragColor=vec4(c,1.0);
+      c=mix(c,airCol(normalize(vW.xz-cameraPosition.xz+vec2(1e-4))),1.0-(1.0-f)*(1.0-f*0.5)); gl_FragColor=vec4(c,1.0);
       #include <colorspace_fragment>`;
-export const HEAD = `uniform sampler2D uNoise; uniform vec3 uTint,uFog,uTor,uGoldHaze; uniform vec2 uTorDir; uniform float uFogNear,uFogFar,uFlash,uGoldK,uHeadK; uniform vec4 uHead; varying vec3 vW;`;
+export const HEAD = `uniform sampler2D uNoise; uniform vec3 uTint,uTor,uGold; uniform vec2 uTorDir; uniform float uFogNear,uFogFar,uFlash,uHeadK,uTime; uniform vec4 uHead; varying vec3 vW;
+  ${AIR} ${SHADE}`;
+export const lightUniforms = (u) => ({ uNoise: u.uNoise, uTint: u.uTint, uFog: u.uFog, uFogNear: u.uFogNear, uFogFar: u.uFogFar, uFlash: u.uFlash, uTor: u.uTor, uTorDir: u.uTorDir, uGoldHaze: u.uGoldHaze, uGoldK: u.uGoldK, uHead: u.uHead, uHeadK: u.uHeadK, uGold: u.uGold, uTime: u.uTime, uSunDir: u.uSunDir, uShMap: u.uShMap, uShMat: u.uShMat, uShK: u.uShK }); // everything HEAD and LIT read
+export const shadowDefines = (low) => (low ? {} : { SHADOWS: SHADOW_SIZE.toFixed(1) });
 
+const CASTS = new Set(['barn', 'silo', 'house', 'windmill', 'tower', 'elevator', 'shop', 'church', 'pole', 'bale', 'cow', 'sign', 'car']); // what throws a shadow besides the trees near you and the vehicles
 const FLY_MAX = 64;
 const BELT_SEED = 20261130, BELT_FAR = 450; // m (2.37): from a windbreak's middle, past which its trees are drawn with the far model
 const LOD_NEAR = 620; // m from a 512 m chunk's middle: chunks nearer than this draw the hero props (src/props.js), the rest the plain kit
@@ -131,7 +140,7 @@ export class World {
     progress(0.7);
     const map = new THREE.CanvasTexture(canvas); map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 4; map.flipY = false;
     const u = this.env.uniforms;
-    const shared = { uNoise: u.uNoise, uTint: u.uTint, uFog: u.uFog, uFogNear: u.uFogNear, uFogFar: u.uFogFar, uFlash: u.uFlash, uTor: u.uTor, uTorDir: u.uTorDir, uGoldHaze: u.uGoldHaze, uGoldK: u.uGoldK, uHead: u.uHead, uHeadK: u.uHeadK };
+    const shared = lightUniforms(u), defines = shadowDefines(this.env.low);
     // 2.35: the ground up close (src/ground.js): four detail patterns in one texture, mixed by the material mask, read at two
     // scales and angles so the repeat does not show, and faded out by 160 m. Four reads a pixel: the map, the mask, the detail
     // twice. The patterns take a fifth of a second to make, so until the title is up the texture is a 1x1 mid-grey (no change to
@@ -145,7 +154,7 @@ export class World {
     const mat = new THREE.DataTexture(this.matMask, 512, 512); mat.generateMipmaps = true; mat.minFilter = THREE.LinearMipmapLinearFilter; mat.magFilter = THREE.LinearFilter; mat.needsUpdate = true;
     this.detail = detail;
     this.ground = new THREE.Mesh(g, new THREE.ShaderMaterial({
-      uniforms: { uMap: { value: map }, uMat: { value: mat }, uDetail, ...shared },
+      defines, uniforms: { uMap: { value: map }, uMat: { value: mat }, uDetail, ...shared },
       vertexShader: `varying vec2 vUv; varying vec3 vW; void main(){ vUv=uv; vec4 w=modelMatrix*vec4(position,1.0); vW=w.xyz; gl_Position=projectionMatrix*viewMatrix*w; }`,
       fragmentShader: `${HEAD} uniform sampler2D uMap, uMat, uDetail; varying vec2 vUv;
         void main(){ vec3 c=texture2D(uMap,vUv).rgb;
@@ -173,7 +182,7 @@ export class World {
     for (let sd = 10; sd < HWL - 10; sd += 22) { const x = HW0.x + HWD.x * sd, z = HW0.z + HWD.z * sd; strip(x, z, x + HWD.x * 10, z + HWD.z * 10, 0.4, '#e8b93a', '#e8b93a', 0.3, 3); }
     const rgeo = new THREE.BufferGeometry(); rgeo.setAttribute('position', new THREE.Float32BufferAttribute(rp, 3)); rgeo.setAttribute('color', new THREE.Float32BufferAttribute(rc, 3)); rgeo.setAttribute('aS', new THREE.Float32BufferAttribute(rs, 2)); rgeo.setIndex(ri);
     this.roads = new THREE.Mesh(rgeo, new THREE.ShaderMaterial({
-      uniforms: { ...shared, uDetail }, vertexColors: true, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
+      defines: { ...defines }, uniforms: { ...shared, uDetail }, vertexColors: true, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
       vertexShader: `attribute vec2 aS; varying vec3 vC; varying vec3 vW; varying vec2 vS; void main(){ vC=color; vS=aS; vec4 w=modelMatrix*vec4(position,1.0); vW=w.xyz; gl_Position=projectionMatrix*viewMatrix*w; }`,
       fragmentShader: this.env.low ? `${HEAD} varying vec3 vC; void main(){ vec3 c=vC; ${LIT} }` : `${HEAD} uniform sampler2D uDetail; varying vec3 vC; varying vec2 vS;
         void main(){ vec3 c=vC*(0.86+0.28*texture2D(uNoise,vW.xz*0.33).r);
@@ -199,6 +208,11 @@ export class World {
     return this;
   }
 
+  // 2.47: only what stands near enough to throw a shadow into the lit square is drawn into it: a chunk is far wider than the square, and each costs a draw call
+  shadowsNear(x, z, reach) {
+    if (!this.casters || (this.castAt && Math.hypot(x - this.castAt.x, z - this.castAt.z) < 12)) return; this.castAt = { x, z };
+    for (const { mesh, spots } of this.casters) mesh.castShadow = spots.some((p) => Math.abs(p.x - x) < reach && Math.abs(p.z - z) < reach);
+  }
   heightAt(x, z) {
     const fx = Math.max(0, Math.min(N - 1.001, (x + HALF) / CELL)), fz = Math.max(0, Math.min(N - 1.001, (z + HALF) / CELL));
     const ix = fx | 0, iz = fz | 0, tx = fx - ix, tz = fz - iz, h = this.heights, i = iz * N + ix;
@@ -297,7 +311,7 @@ export class World {
   bake(m, coast) {
     const S = 1024, base = document.createElement('canvas'); base.width = base.height = S;
     const bx = base.getContext('2d'), img = bx.createImageData(S, S), d = img.data;
-    const CROPS = [[214, 174, 70, 1.0, 12], [228, 190, 92, 0.9, 10], [205, 163, 62, 1.1, 14], [196, 176, 118, 1.3, 8], [108, 134, 70, 0, 0], [138, 156, 82, 0.8, 14], [126, 88, 56, 1.2, 16], [236, 200, 104, 1.0, 9], [120, 142, 76, 0, 0], [221, 182, 80, 1.0, 12]]; // (2.35: the three greens pulled from lime toward the graded palette: sage, olive)
+    const CROPS = [[214, 174, 70, 1.0, 12], [228, 190, 92, 0.9, 10], [205, 163, 62, 1.1, 14], [196, 176, 118, 1.3, 8], [108, 134, 70, 0, 0], [138, 156, 82, 0.8, 14], [150, 108, 72, 1.2, 16], [236, 200, 104, 1.0, 9], [120, 142, 76, 0, 0], [221, 182, 80, 1.0, 12]]; // (2.35: the three greens pulled from lime toward the graded palette: sage, olive)
     // 2.35: what each field stands on (src/ground.js) and how tall its crop grows: a mask of four ground materials and a height, each at 6 m
     const MAT = this.matMask = new Uint8Array(512 * 512 * 4), CH = this.cropHeight = new Uint8Array(512 * 512), towns = Object.values(TOWNS);
     const M = 257, at = (im, ix, iz, c = 0) => im.data[(iz * M + ix) * 4 + c];
@@ -400,14 +414,24 @@ export class World {
     const mat = new THREE.MeshLambertMaterial({ vertexColors: true });
     // things right in front of the lens dissolve instead of filling the screen
     mat.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace('#include <dithering_fragment>', `#include <dithering_fragment>
-      float camD = length(vViewPosition); if (camD < 11.0 && fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) > camD / 11.0 - 0.12) discard;`); };
+      float camD = length(vViewPosition); if (camD < 11.0 && fract(52.9829 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) > camD / 11.0 - 0.12) discard;`); };
     // 2.36: the trees' own material: the same light and the same dissolve in front of the lens, and in the vertex shader each
     // tree made its own (src/trees.js): turned, stretched, its crown's lumps pushed about and its green shifted, from a hash of
     // where it stands; about a third of the oaks grow up as cottonwoods (taller, narrower, yellower). And the wind: every tree
     // leans and sways toward the storm, harder the nearer it is, the tops furthest
     const u = this.env.uniforms; this.treeU = { uStorm: { value: new THREE.Vector4(0, 0, 1, 0) } };
     const treeMat = (kit) => { const m = new THREE.MeshLambertMaterial({ vertexColors: true }); m.customProgramCacheKey = () => 'tree';
-      m.onBeforeCompile = (sh) => { mat.onBeforeCompile(sh); Object.assign(sh.uniforms, { uTime: u.uTime, uStorm: this.treeU.uStorm, uTall: { value: kit.tall }, uWarp: { value: kit.warp } });
+      m.onBeforeCompile = (sh) => { mat.onBeforeCompile(sh);
+        // 2.47: leaves. The crown's lumps are broken up in the picture, not in the model: clumps lit and shaded by noise that is fixed
+        // to the tree, their outline eaten into sprays, and the low sun coming through the leaves at the edge that faces it
+        if (!this.env.low) { Object.assign(sh.uniforms, { uNoise: u.uNoise, uSunDir: u.uSunDir, uGold: u.uGold, uGoldK: u.uGoldK });
+          sh.fragmentShader = 'uniform sampler2D uNoise; uniform vec2 uSunDir; uniform vec3 uGold; uniform float uGoldK; varying vec4 vLeaf;\n' + sh.fragmentShader
+            .replace('#include <color_fragment>', `#include <color_fragment>
+              float clump = texture2D(uNoise, vLeaf.xy * 0.19 + vLeaf.z * 0.13).r, spray = texture2D(uNoise, vLeaf.zy * 0.61 + vLeaf.x * 0.37).r, face = abs(dot(normalize(vNormal), normalize(vViewPosition)));
+              if (vLeaf.w > 0.5) { if (face < 0.62 * smoothstep(0.36, 0.72, clump * 0.45 + spray * 0.55)) discard; diffuseColor.rgb *= 0.5 + 0.95 * smoothstep(0.2, 0.8, clump * 0.5 + spray * 0.5); }`)
+            .replace('#include <opaque_fragment>', `if (vLeaf.w > 0.5) { vec3 sv = normalize((viewMatrix * vec4(uSunDir.x, 0.3, uSunDir.y, 0.0)).xyz); outgoingLight += diffuseColor.rgb * uGold * uGoldK * (1.0 - face) * (0.6 + 1.6 * spray) * smoothstep(-0.2, 0.9, dot(normalize(vNormal), sv) * 0.5 - sv.z * 0.6); }
+              #include <opaque_fragment>`);
+          sh.vertexShader = 'varying vec4 vLeaf;\n' + sh.vertexShader; } Object.assign(sh.uniforms, { uTime: u.uTime, uStorm: this.treeU.uStorm, uTall: { value: kit.tall }, uWarp: { value: kit.warp } });
         sh.vertexShader = 'uniform float uTime, uTall, uWarp; uniform vec4 uStorm;\n' + sh.vertexShader
           .replace('#include <begin_vertex>', `#include <begin_vertex>
             transformed.y *= 1.0 + tall * 0.28 + (h2 - 0.5) * 0.18; transformed.xz *= (1.0 + tall * 0.16 * leaf) * (0.88 + 0.24 * h3); // (a cottonwood: taller, its crown broader and rougher)
@@ -415,7 +439,7 @@ export class World {
           .replace('#include <color_vertex>', `#include <color_vertex>
             vec3 ip = instanceMatrix[3].xyz; float h1 = fract(sin(dot(ip.xz, vec2(12.9898, 78.233))) * 43758.5453), h2 = fract(h1 * 91.7 + 0.31), h3 = fract(h1 * 37.3 + 0.77);
             float leaf = step(0.0, color.g - color.r), tall = uTall * step(0.64, h1); // (a leaf is green over red, however shaded; bark is red over green: tests/trees.test.mjs)
-            vColor.rgb *= mix(vec3(1.0), (0.86 + 0.24 * h3) * mix(vec3(1.06, 1.0, 0.86), vec3(0.94, 1.0, 1.06), h2) * mix(vec3(1.0), vec3(1.12, 1.1, 0.8), tall), leaf);`)
+            vColor.rgb *= mix(vec3(1.0), (0.86 + 0.24 * h3) * mix(vec3(1.06, 1.0, 0.86), vec3(0.94, 1.0, 1.06), h2) * mix(vec3(1.0), vec3(1.12, 1.1, 0.8), tall), leaf);${this.env.low ? '' : ' vLeaf = vec4(position + h1 * 19.0, leaf);'}`)
           .replace('#include <project_vertex>', `vec4 mvPosition = vec4(transformed, 1.0);
             #ifdef USE_INSTANCING
               mvPosition = instanceMatrix * mvPosition;
@@ -427,12 +451,13 @@ export class World {
             mvPosition = modelViewMatrix * mvPosition; gl_Position = projectionMatrix * mvPosition;`);
       }; return m; };
     const treeMats = {}; this.nearT = {}; this.nearSet = new Set(); this.nearAt = null;
-    this.chunks = []; this.props = []; this.grid = new Map(); this.gcell = 96;
+    this.chunks = []; this.casters = []; this.props = []; this.grid = new Map(); this.gcell = 96;
     for (const [key, list] of groups) {
       const [type, cx, cz] = key.split('|'), kit = KIT[type], plain = this.kitGeo(type), far = kit.far ? (geos['far:' + type] || (geos['far:' + type] = kit.far())) : null, hero = !this.env.low && HERO[type] ? (geos['hero:' + type] || (geos['hero:' + type] = HERO[type]())) : null, tree = kit.warp !== undefined, mesh = new THREE.InstancedMesh(tree ? plain : hero || plain, tree ? (treeMats[type] || (treeMats[type] = treeMat(kit))) : mat, list.length); // the hero props (src/props.js, 2.27) near the camera, the plain kit further out and on the low tier
+      if (!this.env.low) { mesh.receiveShadow = !kit.deco; if (CASTS.has(type)) this.casters.push({ mesh, spots: list }); } // (2.47: castShadow is set by shadowsNear)
       mesh.userData.fly = 0; this.group.add(mesh); const belt = cx === 'belt', mx = belt ? list.reduce((a, p) => a + p.x, 0) / list.length : (+cx + 0.5) * CH, mz = belt ? list.reduce((a, p) => a + p.z, 0) / list.length : (+cz + 0.5) * CH;
       this.chunks.push({ type, mesh, x: mx, z: mz, belt, range: kit.veg ? kit.range || 1250 : kit.cull || 0, hero: tree ? null : hero, plain, far, farAt: belt ? BELT_FAR : kit.farAt || FAR_NEAR }); // (a windbreak reads as a mass past BELT_FAR: its trees go to the far model there)
-      if (tree && hero && !this.nearT[type]) { const nm = new THREE.InstancedMesh(hero, treeMats[type], NEAR_MAX); nm.count = 0; nm.userData.fly = 0; this.group.add(nm); this.nearT[type] = nm; }
+      if (tree && hero && !this.nearT[type]) { const nm = new THREE.InstancedMesh(hero, treeMats[type], NEAR_MAX); nm.count = 0; nm.userData.fly = 0; nm.castShadow = nm.receiveShadow = true; this.group.add(nm); this.nearT[type] = nm; }
       list.forEach((p, i) => {
         const y = this.heightAt(p.x, p.z), rec = { type, kit, mesh, i, x: p.x, y, z: p.z, rot: p.rot, scale: p.scale, bx: p.x, by: y, bz: p.z, state: 0, r: (kit.r || 0) * p.scale, belt: p.belt !== undefined }; p.rec = rec;
         this.place(rec); if (kit.deco) return;
