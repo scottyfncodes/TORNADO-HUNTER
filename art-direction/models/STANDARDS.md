@@ -3,7 +3,8 @@
 The standard every modelled vehicle in TORNADO HUNTER is built to. It was set by the Mule, the turret and the Bulldog (2.31);
 the Whippet and the convoy (Winch's harpoon truck, Doc's science bus, Sparks' camper) were built to it in 2.32, and what they
 taught is written in here. The kit that implements it is `common.py`; the vehicles are `mule.py`, `bulldog.py`, `whippet.py`,
-`turret.py`, `harpooner.py`, `sciencebus.py` and `camper.py`.
+`turret.py`, `harpooner.py`, `sciencebus.py` and `camper.py`. (2.48: the thrown wreckage and the ruins in `wreckage/` are Sculta models, not
+vehicles: true size, flat colours from the game's own props, no material classes. The road sign's name is cut as solid letters.)
 
 ## What we are making
 

@@ -63,7 +63,7 @@ export function readModel(j) {
   return m;
 }
 const MODEL_REV = '2.32'; // in the address, so a browser holding last week's file (assets are cached for a day) asks for this one: change it whenever a model is re-exported
-export async function loadModels(ids = ['mule', 'bulldog', 'whippet', 'turret', 'harpooner', 'sciencebus', 'camper']) { // the three rigs, their turret, and the convoy (src/convoy.js)
+export async function loadModels(ids = ['mule', 'bulldog', 'whippet', 'turret', 'harpooner', 'sciencebus', 'camper', 'wreckage']) { // the three rigs, their turret, the convoy (src/convoy.js), and what the storm throws and leaves (2.48, src/wreck.js)
   await Promise.all(ids.map(async (id) => { try { MODELS[id] = readModel(await (await fetch(new URL(`../assets/models/${id}.json?v=${MODEL_REV}`, import.meta.url))).json()); } catch (e) { console.warn(`model ${id}: block-built`, e); } }));
 }
 export const parts = (m, keys) => keys.map((k) => m[k]).filter(Boolean).map((g) => g.clone()); // copies: merge() consumes what it is given

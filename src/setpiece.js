@@ -175,7 +175,7 @@ export class SetPiece {
         } else this.rubble(p, P, dt);
       }
       if (lines) this.string();
-      if (all && !this.finished) { this.finished = true; this.doneT = 0; if (!this.hit) { r.addBoost(K.give); m.earn(5); m.call('CLEAN ESCAPE', 'good', 0.9); m.attackT = Math.max(m.attackT, FEEL.calloutRead); } this.state = 'done'; }
+      if (all && !this.finished) { this.finished = true; this.doneT = 0; if (!this.hit) { r.addBoost(K.give); m.earn(5); m.call('CLEAN ESCAPE', 'good', 0.9, 3); m.attackT = Math.max(m.attackT, FEEL.calloutRead); } this.state = 'done'; }
     }
   }
   drop(sp = 60) {

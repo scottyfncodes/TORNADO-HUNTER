@@ -27,7 +27,8 @@ export async function setScene(G, sc) {
   if (G.mission) G.toHQ();
   G.setpiece = 'never'; G.startMission(STORMS.find((s) => s.id === sc.storm)); const m = G.mission; while (m.time < 0.5) await frame();
   const r = m.rig, p = sc.place(G); if (p) { r.place(p[0], p[1], p[2], G.world); m.convoy.place(r); }
-  r.damage = () => false; m.autoHold = 1e9; // (not by immunity: an immune truck blinks) G.input.axes = () => ({ steer: 0, throttle: 0.7 });
+  r.damage = () => false; m.autoHold = 1e9; // (not by immunity: an immune truck blinks)
+  G.input.axes = () => ({ steer: 0, throttle: 0.7 });
   // the gun scene: run the storm down first, as a fight does (its wind spent, then the run-down step itself), then take the turret.
   // (2.45: since 2.42 the turret waits for the run-down, so asking for it at the start of the chase was refused and this scene
   // measured the view from the wheel; tests/perf.mjs and tests/storm.mjs now fail if it is not on the gun)

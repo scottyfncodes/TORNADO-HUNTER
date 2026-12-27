@@ -48,7 +48,7 @@ async function open(browser, width, height) {
     const OD = await import('/src/overdraw.js'), B = await import('/src/bench.js'), P = await import('/src/perf.js'), THREE = await import('/vendor/three.module.min.js');
     const gl = G.renderer.getContext(), px = new Uint8Array(4);
     const H = window.__H = { OD, B, P, THREE, frame,
-      async scene(id, storm, gun) { const sc = { ...B.SCENES.find((s) => s.id === id) }; if (storm) sc.storm = storm; if (gun !== undefined) sc.gun = gun; G.paused = false; await B.setScene(G, sc); const m = G.mission; while (m.time < 3) await frame(); return m; },
+      async scene(id, storm, gun, parked) { const sc = { ...B.SCENES.find((s) => s.id === id) }; if (storm) sc.storm = storm; if (gun !== undefined) sc.gun = gun; G.paused = false; await B.setScene(G, sc); const m = G.mission; if (parked) G.input.axes = () => ({ steer: 0, throttle: 0 }); /* 2.48: the bench's truck drives now (its throttle had been behind a comment); the telegraphs' floors were set where it stood */ while (m.time < 3) await frame(); return m; },
       freeze() { G.paused = true; },
       // (2.45) on the gun, really: src/bench.js gunView (the camera at the gunner's eye, down the gun's line, the weapon drawn), and
       // the weapon's own pixels in the finished picture, the frame drawn with it and without it. Until 2.45 the gun scene had been
@@ -149,7 +149,7 @@ try {
       }
       // telegraphs: one 26 m ahead of the truck, half closed, by day (Agnes) and at night (Old Midnight)
       for (const storm of ['agnes', 'midnight']) {
-        seed(11); const m = await H.scene('open', storm, false); const r = m.rig, hx = Math.sin(r.heading), hz = Math.cos(r.heading), x = r.x + hx * 26, z = r.z + hz * 26, rad = 7;
+        seed(11); const m = await H.scene('open', storm, false, true); const r = m.rig; const hx = Math.sin(r.heading), hz = Math.cos(r.heading), x = r.x + hx * 26, z = r.z + hz * 26, rad = 7;
         // (2.45) the truck stopped first, so the telegraph is still 26 m ahead when it is measured. Until 2.45 the scene's truck drove
         // on at about 12 m/s and was 2 m short of it by then: the ring and disc were measured under its front wheels, through its
         // wheel dust (drawn where Math.random put each puff), and the dust, not the telegraph, was most of what moved run to run

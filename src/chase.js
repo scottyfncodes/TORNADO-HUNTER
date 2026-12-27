@@ -89,14 +89,18 @@ export class Chase {
     const f = this.forecast, m = this.m, w = this.G.world; if (!f.on) return;
     f.t -= dt; if (f.t <= 0 || m.phase !== 'chase' || m.view !== 'drive') { this.hideForecast(); return; }
     const P = f.pts, n = P.length - 1, alpha = Math.min(1, f.t / 0.5) * (0.55 + 0.3 * Math.sin(t * 9));
-    this.fmat.opacity = alpha; this.dashes.visible = true; this.arrow.visible = true;
-    const q = P[15]; this.beam.visible = true; this.bmat.opacity = alpha * 0.55; this.beam.position.set(q[0], w.heightAt(q[0], q[1]), q[1]); this.beam.rotation.y = t * 1.5;
+    this.dashes.visible = true; this.arrow.visible = true;
+    // 2.48: it never fills the glass. Added light, and big: driving in to cut it off, the arrow and the beam lay over half the screen and
+    // the storm behind them. Each piece lies down and thins out as the camera nears it; the flat stripe on the ground stays
+    const cp = this.G.camera.position, clear = (x, z, lo, hi) => { const k = clamp((Math.hypot(x - cp.x, z - cp.z) - lo) / (hi - lo), 0, 1); return k * k * (3 - 2 * k); };
+    this.fmat.opacity = alpha;
+    const q = P[15]; const bk = clear(q[0], q[1], 50, 190); this.beam.visible = bk > 0.02; this.bmat.opacity = alpha * 0.55 * bk; this.beam.position.set(q[0], w.heightAt(q[0], q[1]), q[1]); this.beam.rotation.y = t * 1.5;
     for (let i = 0; i < DASHES; i++) {
       const u = (i + 0.5) / DASHES * n, k = Math.floor(u), a = P[k], b = P[Math.min(n, k + 1)], e = u - k, x = a[0] + (b[0] - a[0]) * e, z = a[1] + (b[1] - a[1]) * e;
-      this._q.setFromAxisAngle(this._y, Math.atan2(b[0] - a[0], b[1] - a[1])); this._v.set(x, w.heightAt(x, z) + 0.4, z); this._m.compose(this._v, this._q, this._s); this.dashes.setMatrixAt(i, this._m);
+      this._q.setFromAxisAngle(this._y, Math.atan2(b[0] - a[0], b[1] - a[1])); this._v.set(x, w.heightAt(x, z) + 0.4, z); const near = clear(x, z, 25, 150); this._s.set(0.35 + 0.65 * near, Math.max(0.02, near), 1); this._m.compose(this._v, this._q, this._s); this.dashes.setMatrixAt(i, this._m);
     }
     this.dashes.instanceMatrix.needsUpdate = true;
-    const a = P[n - 1], b = P[n]; this.arrow.position.set(b[0], w.heightAt(b[0], b[1]) + 0.8, b[1]); this.arrow.rotation.set(0, Math.atan2(b[0] - a[0], b[1] - a[1]), 0);
+    const a = P[n - 1], b = P[n]; this.arrow.position.set(b[0], w.heightAt(b[0], b[1]) + 0.8, b[1]); this.arrow.rotation.set(0, Math.atan2(b[0] - a[0], b[1] - a[1]), 0); const ak = clear(b[0], b[1], 35, 160); this.arrow.scale.set(0.3 + 0.7 * ak, Math.max(0.02, ak), 0.3 + 0.7 * ak);
   }
 
   // ---- crossing into the zone: an intercept or not ----

@@ -7,6 +7,9 @@ import { detailPattern, pack, CROP_GROUND } from './ground.js';
 import { TREES } from './trees.js';
 import { planBelts, beltDetour, beltBand } from './windbreaks.js';
 import { AIR, SHADE, SHADOW_SIZE } from './sky.js';
+import { MODELS } from './rig.js';
+import { Wreck, PLAN } from './wreck.js';
+import { Scar, SCAR } from './scar.js';
 
 const HALF = WORLD.size / 2, N = 129, CELL = WORLD.size / (N - 1);
 const HW0 = { x: -HALF, z: -1180 }, HW1 = { x: HALF, z: 1020 };
@@ -115,7 +118,7 @@ const dummy = new THREE.Object3D(), tmp = new THREE.Vector3();
 export class World {
   constructor(scene, env) {
     this.scene = scene; this.env = env; this.group = new THREE.Group(); scene.add(this.group);
-    this.heights = new Float32Array(N * N); this.events = []; this.flying = []; this.ripples = [];
+    this.heights = new Float32Array(N * N); this.events = []; this.flying = []; this.ripples = []; this.scar = new Scar(); // (2.48, src/scar.js)
   }
 
   async load(progress = () => {}) {
@@ -154,14 +157,15 @@ export class World {
     const mat = new THREE.DataTexture(this.matMask, 512, 512); mat.generateMipmaps = true; mat.minFilter = THREE.LinearMipmapLinearFilter; mat.magFilter = THREE.LinearFilter; mat.needsUpdate = true;
     this.detail = detail;
     this.ground = new THREE.Mesh(g, new THREE.ShaderMaterial({
-      defines, uniforms: { uMap: { value: map }, uMat: { value: mat }, uDetail, ...shared },
+      defines, uniforms: { uMap: { value: map }, uMat: { value: mat }, uDetail, uScar: { value: this.scar.tex }, ...shared },
       vertexShader: `varying vec2 vUv; varying vec3 vW; void main(){ vUv=uv; vec4 w=modelMatrix*vec4(position,1.0); vW=w.xyz; gl_Position=projectionMatrix*viewMatrix*w; }`,
-      fragmentShader: `${HEAD} uniform sampler2D uMap, uMat, uDetail; varying vec2 vUv;
+      fragmentShader: `${HEAD} ${SCAR} uniform sampler2D uMap, uMat, uDetail; varying vec2 vUv;
         void main(){ vec3 c=texture2D(uMap,vUv).rgb;
           vec4 m=texture2D(uMat,(vW.xz+${HALF.toFixed(1)})/${WORLD.size.toFixed(1)}); m/=max(dot(m,vec4(1.0)),1e-3);
           vec4 t=mix(texture2D(uDetail,vW.xz*0.19),texture2D(uDetail,mat2(0.8,0.6,-0.6,0.8)*vW.xz*0.47),0.42);
           float fade=1.0-smoothstep(25.0,160.0,distance(vW,cameraPosition)), det=dot(m,t)-0.5;
           c*=1.0+det*1.5*fade; c+=det*fade*m.x*vec3(0.05,0.035,0.0); // the straw catches a little warmth
+          float g=(t.b-0.5)*fade, k=torn(g); if(k>0.0) c=soil(c,k*0.93,g+(t.a-0.5)*fade); // where the storm has been (src/scar.js)
           ${LIT} }`,
     }));
     if (this.env.low) { // weak GPU: one texture read a pixel (the mottling is in the map since 2.35)
@@ -182,9 +186,9 @@ export class World {
     for (let sd = 10; sd < HWL - 10; sd += 22) { const x = HW0.x + HWD.x * sd, z = HW0.z + HWD.z * sd; strip(x, z, x + HWD.x * 10, z + HWD.z * 10, 0.4, '#e8b93a', '#e8b93a', 0.3, 3); }
     const rgeo = new THREE.BufferGeometry(); rgeo.setAttribute('position', new THREE.Float32BufferAttribute(rp, 3)); rgeo.setAttribute('color', new THREE.Float32BufferAttribute(rc, 3)); rgeo.setAttribute('aS', new THREE.Float32BufferAttribute(rs, 2)); rgeo.setIndex(ri);
     this.roads = new THREE.Mesh(rgeo, new THREE.ShaderMaterial({
-      defines: { ...defines }, uniforms: { ...shared, uDetail }, vertexColors: true, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
+      defines: { ...defines }, uniforms: { ...shared, uDetail, uScar: { value: this.scar.tex } }, vertexColors: true, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
       vertexShader: `attribute vec2 aS; varying vec3 vC; varying vec3 vW; varying vec2 vS; void main(){ vC=color; vS=aS; vec4 w=modelMatrix*vec4(position,1.0); vW=w.xyz; gl_Position=projectionMatrix*viewMatrix*w; }`,
-      fragmentShader: this.env.low ? `${HEAD} varying vec3 vC; void main(){ vec3 c=vC; ${LIT} }` : `${HEAD} uniform sampler2D uDetail; varying vec3 vC; varying vec2 vS;
+      fragmentShader: this.env.low ? `${HEAD} varying vec3 vC; void main(){ vec3 c=vC; ${LIT} }` : `${HEAD} ${SCAR} uniform sampler2D uDetail; varying vec3 vC; varying vec2 vS;
         void main(){ vec3 c=vC*(0.86+0.28*texture2D(uNoise,vW.xz*0.33).r);
           float s=abs(vS.x), kind=floor(vS.y+0.5), near=1.0-smoothstep(25.0,170.0,distance(vW,cameraPosition)), gv=texture2D(uDetail,vW.xz*0.43).a-0.5;
           float wander=0.035*sin((vW.x+vW.z)*0.043)+0.02*sin((vW.x-vW.z)*0.11);
@@ -196,6 +200,7 @@ export class World {
             c*=mix(1.0,0.9,path)*(1.0+gv*0.28*near);
             if(kind<1.5) c=mix(c,vec3(0.62,0.6,0.55)*(0.9+0.2*gv),(smoothstep(0.855,0.87,s)-smoothstep(0.895,0.91,s))*0.85);
           }
+          float k=torn(gv); if(k>0.0) c=soil(c,k*(kind<0.5?0.85:0.55+0.4*smoothstep(0.35,0.75,texture2D(uNoise,vW.xz*0.11).r)),gv); // (dirt thrown over the tarmac, not dug out of it)
           ${LIT} }`,
     }));
     this.roads.frustumCulled = false; this.group.add(this.roads);
@@ -450,6 +455,7 @@ export class World {
             mvPosition.xz += (dirS * pull * 0.9 + vec2(sin(tw), cos(tw * 0.83)) * (0.05 + 0.3 * pull)) * hg * 1.4;
             mvPosition = modelViewMatrix * mvPosition; gl_Position = projectionMatrix * mvPosition;`);
       }; return m; };
+    this.wreck = new Wreck(this, this.group, mat.onBeforeCompile, MODELS.wreckage, !!this.env.low); // 2.48: how the buildings come apart, and what is left of them (src/wreck.js)
     const treeMats = {}; this.nearT = {}; this.nearSet = new Set(); this.nearAt = null;
     this.chunks = []; this.casters = []; this.props = []; this.grid = new Map(); this.gcell = 96;
     for (const [key, list] of groups) {
@@ -467,6 +473,8 @@ export class World {
       });
       mesh.instanceMatrix.needsUpdate = true; mesh.computeBoundingSphere(); mesh.boundingSphere.radius += 12;
     }
+    for (const type in PLAN) for (const g of [this.kitGeo(type), geos['hero:' + type]]) if (g) this.wreck.building(g, type);
+    this.wreck.warm(this.kitGeo('house'));
   }
   // distance culling for vegetation and cattle (frustum culling does the rest), and which model each chunk draws. `detail` (0.3..1,
   // src/governor.js) is the first thing a struggling device gives up: it shortens the ranges and brings the hero props and the
@@ -504,7 +512,7 @@ export class World {
     for (const t in this.nearT) { const nm = this.nearT[t]; nm.count = at[t]; nm.instanceMatrix.needsUpdate = true; nm.visible = nm.count > 0; if (nm.count) { nm.computeBoundingSphere(); nm.boundingSphere.radius += 12; } }
   }
   place(p, rx = 0, rz = 0, s = p.scale) { dummy.position.set(p.x, p.y, p.z); dummy.rotation.set(rx, p.rot, rz); dummy.scale.setScalar(s); dummy.updateMatrix(); p.mesh.setMatrixAt(p.i, dummy.matrix); p.mesh.instanceMatrix.needsUpdate = true; }
-  reset() { for (const p of this.props) if (p.state !== 0) { p.state = 0; p.x = p.bx; p.y = p.by; p.z = p.bz; this.place(p); p.mesh.frustumCulled = true; } for (const c of this.chunks) c.mesh.userData.fly = 0; this.flying.length = 0; this.events.length = 0; }
+  reset() { for (const p of this.props) if (p.state !== 0) { p.state = 0; p.x = p.bx; p.y = p.by; p.z = p.bz; this.place(p); p.mesh.frustumCulled = true; } for (const c of this.chunks) c.mesh.userData.fly = 0; this.flying.length = 0; this.events.length = 0; this.scar.reset(); if (this.wreck) this.wreck.reset(); }
 
   near(x, z, radius, fn) {
     const g = this.gcell, x0 = Math.floor((x - radius) / g), x1 = Math.floor((x + radius) / g), z0 = Math.floor((z - radius) / g), z1 = Math.floor((z + radius) / g);
@@ -516,8 +524,9 @@ export class World {
   feed(storm) {
     const R = storm.eatRadius;
     this.near(storm.x, storm.z, R + 10, (p) => {
-      if (p.state !== 0) return; const dx = p.x - storm.x, dz = p.z - storm.z, d2 = dx * dx + dz * dz; if (d2 > (R + p.r) * (R + p.r)) return;
-      this.events.push({ kind: 'rip', x: p.x, y: p.y, z: p.z, big: !!p.kit.solid && p.r > 3, cow: p.type === 'cow' });
+      if (p.state !== 0) return; const dx = p.x - storm.x, dz = p.z - storm.z, d2 = dx * dx + dz * dz; if (d2 > (R + p.r) * (R + p.r)) return; const big = !!p.kit.solid && p.r > 3;
+      this.events.push({ kind: 'rip', x: p.x, y: p.y, z: p.z, big, cow: p.type === 'cow', type: p.type });
+      if (big && this.wreck && PLAN[p.type]) { p.state = 2; const c = p.mesh.geometry; this.place(p, 0, 0, 0); this.wreck.start(p, c, storm); return; } // 2.48: a building comes apart
       if (this.flying.length >= FLY_MAX + (p.type === 'cow' ? 24 : p.belt ? 16 : 0)) { p.state = 2; this.place(p, 0, 0, 0); return; } // (2.37: a torn windbreak gets a little more room in the air)
       p.state = 1; p.mesh.userData.fly++; p.mesh.frustumCulled = false; p.ang = Math.atan2(dz, dx); p.rad = Math.sqrt(d2); p.h = 0; p.life = 0; p.climb = 14 + Math.random() * 22; p.tx = 0; p.tz = 0; p.spin = 1 + Math.random() * 3; p.storm = storm; this.flying.push(p);
     });
@@ -535,6 +544,7 @@ export class World {
         out.push({ kind: 'smash', dmg: 0, x: p.x, y: p.y, z: p.z, type: p.type, tree: !!p.kit.tree });
       } else solid.push(p);
     };
+    if (this.wreck) this.wreck.over(rig, out); // (2.48: what is left of a building is driven through)
     this.near(rig.x, rig.z, 14, (p) => { if (!p.kit.oval) take(p); });
     // Issue #55: the grain elevator is an oval over its tower and annex, not a circle (its circle reached 8 m, its annex 17 m: a
     // truck went into the model). It takes part as the circle of the oval nearest the truck, so everything below treats it as
@@ -591,7 +601,8 @@ export class World {
   }
 
   update(dt, storm) {
-    if (storm && storm.eats) this.feed(storm);
+    if (storm && storm.eats) { this.feed(storm); this.scar.paint(storm.x, storm.z, storm.eatRadius * 0.8); } this.scar.update(dt);
+    if (this.wreck) this.wreck.update(dt, this.events);
     if (this.treeU) { if (storm && storm.alive) this.treeU.uStorm.value.set(storm.x, storm.z, storm.def.r0 * 2 + 18, storm.fade); else this.treeU.uStorm.value.w = 0; } // the wind in the trees (2.36)
     const F = this.flying;
     for (let i = F.length - 1; i >= 0; i--) {
