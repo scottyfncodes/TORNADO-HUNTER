@@ -1,0 +1,23 @@
+# A highway sign ripped off its posts: a green panel folded at one corner, two legs snapped at different lengths. Upright, facing -Y.
+green = (63/255, 143/255, 90/255)
+cream = (243/255, 236/255, 216/255)
+tin = (170/255, 179/255, 180/255)
+dark = (58/255, 66/255, 68/255)
+panel = box(3.0, 0.1, 2.0, at=(-0.2,0,0)) | mat("green", color=green)
+fold = box(0.9, 0.1, 2.0, at=(1.68,-0.2,0), rot=(0,0,-28)) | mat("green", color=green)
+edge = box(3.0, 0.14, 0.1, at=[(-0.2,-0.01,0.98),(-0.2,-0.01,-0.98)]) | mat("cream", color=cream)
+edgel = box(0.1, 0.14, 2.0, at=(-1.68,-0.01,0)) | mat("cream", color=cream)
+edger = box(0.1, 0.14, 2.0, at=(2.08,-0.42,0), rot=(0,0,-28)) | mat("cream", color=cream)
+# HADLEY, in bars, and an arrow
+def bar(x,z,w,h) = box(w, 0.05, h, at=(x,-0.07,z))
+_u = [bar(x, 0.42, 0.08, 0.5) for x in [-1.42,-1.16, -0.98,-0.72, -0.54,-0.28, -0.1, 0.32]]
+_h = [bar(-1.29,0.42,0.2,0.08), bar(-0.85,0.63,0.2,0.08), bar(-0.85,0.42,0.2,0.08), bar(-0.41,0.63,0.2,0.08), bar(-0.41,0.21,0.2,0.08), bar(0.03,0.21,0.2,0.08)]
+_e = [bar(0.45,z,0.2,0.08) for z in [0.21,0.42,0.63]]
+_y = [bar(0.74,0.55,0.08,0.24), bar(1.0,0.55,0.08,0.24), bar(0.87,0.42,0.3,0.08), bar(0.87,0.28,0.08,0.24)]
+word = _u + _h + _e + _y | mat("cream", color=cream)
+arrow = box(1.5, 0.05, 0.14, at=(-0.5,-0.07,-0.42)) | mat("cream", color=cream)
+ahead = union([box(0.5, 0.05, 0.14, at=(0.12,-0.07,-0.28), rot=(0,40,0)), box(0.5, 0.05, 0.14, at=(0.12,-0.07,-0.56), rot=(0,-40,0))]) | mat("cream", color=cream)
+legs = box(0.16, 0.12, 3.4, at=(-1.1,0.12,-1.0)) | mat("tin", color=tin)
+legb = box(0.16, 0.12, 2.3, at=(0.8,0.12,-0.45)) | mat("tin", color=tin)
+kink = box(0.16, 0.12, 1.0, at=(0.99,0.12,-1.95), rot=(0,-24,0)) | mat("tin", color=tin)
+brace = box(2.8, 0.1, 0.12, at=[(-0.2,0.12,0.6),(-0.2,0.12,-0.6)]) | mat("dark", color=dark)

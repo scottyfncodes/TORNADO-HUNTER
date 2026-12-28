@@ -28,10 +28,10 @@ export class Crops {
     this.world = world; this.G = low ? 30 : 56; this.cell = low ? 2.4 : CELL; const n = this.G * this.G;
     this.edge = this.G * this.cell * 0.5; this.key = new Int32Array(n * 2).fill(-999999); this.cx = null; this.cz = null;
     this.u = { ...lightUniforms(uniforms),
-      uStorm: { value: new THREE.Vector4(0, 0, 1, 0) }, uRig: { value: new THREE.Vector3(0, 0, -1) }, uTele: { value: Array.from({ length: TELE }, () => new THREE.Vector4(0, 0, 0, 0)) }, uCam: { value: new THREE.Vector3() }, uEdge: { value: this.edge } };
+      uStorm: { value: new THREE.Vector4(0, 0, 1, 0) }, uRig: { value: new THREE.Vector3(0, 0, -1) }, uTele: { value: Array.from({ length: TELE }, () => new THREE.Vector4(0, 0, 0, 0)) }, uCam: { value: new THREE.Vector3() }, uEdge: { value: this.edge }, uScar: { value: world.scar.tex } };
     const mat = new THREE.ShaderMaterial({
       defines: shadowDefines(low), uniforms: this.u, side: THREE.DoubleSide,
-      vertexShader: `attribute float aH; uniform float uTime, uEdge; uniform vec4 uStorm; uniform vec3 uRig, uCam; uniform vec4 uTele[${TELE}];
+      vertexShader: `attribute float aH; uniform float uTime, uEdge; uniform vec4 uStorm; uniform vec3 uRig, uCam; uniform vec4 uTele[${TELE}]; uniform sampler2D uScar;
         varying vec3 vW, vC; varying float vH; varying vec2 vUv; varying float vSeed;
         void main(){ vUv = uv; vSeed = fract(sin(dot(instanceMatrix[3].xz, vec2(12.9898, 78.233))) * 43758.5453);
           vec3 base = (modelMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xyz; vec4 wp = modelMatrix * instanceMatrix * vec4(position, 1.0);
@@ -46,11 +46,12 @@ export class Crops {
           float press = (1.0 - smoothstep(uStorm.z * 0.9, uStorm.z * 1.8, dS)) * uStorm.w; // (smoothstep with its edges reversed is undefined in GLSL: always 1 - smoothstep(lo, hi, x))
           if (uRig.z > 0.0) press = max(press, 1.0 - smoothstep(1.2, uRig.z, distance(base.xz, uRig.xy)));
           for (int i = 0; i < ${TELE}; i++) { vec4 t = uTele[i]; if (t.w > 0.0) press = max(press, 1.0 - smoothstep(t.z * 0.95, t.z + 2.0, distance(base.xz, t.xy))); }
+          press = max(press, smoothstep(0.12, 0.4, texture2D(uScar, (base.xz + ${HALF.toFixed(1)}) / ${WORLD.size.toFixed(1)}).r) * 1.13); // (2.48: where the storm has been nothing stands: src/scar.js)
           // a stalk leans about its root, keeping its length: the tip moves furthest, never more than about 50 degrees over
           float lean = min(0.9, length(bend)) * pow(h, 1.4), bl = length(bend); vec2 bd = bl > 1e-4 ? bend / bl : vec2(0.0);
           vec3 rel = wp.xyz - base; float up = rel.y; rel.y = 0.0;
           wp.xyz = base + rel + vec3(bd.x, 0.0, bd.y) * sin(lean) * up + vec3(0.0, cos(lean) * up, 0.0);
-          wp.y = base.y + (wp.y - base.y) * (1.0 - 0.85 * press);
+          wp.y = base.y + (wp.y - base.y) * (1.0 - 0.85 * min(press, 1.0) - 1.2 * max(press - 1.0, 0.0));
           wp.y = base.y + (wp.y - base.y) * (1.0 - smoothstep(uEdge * 0.72, uEdge, distance(base.xz, uCam.xz))); // grows out of the field at the edge of the grid
           vW = wp.xyz; vH = h; vC = instanceColor; gl_Position = projectionMatrix * viewMatrix * wp; }`,
       fragmentShader: `${HEAD} varying vec3 vC; varying float vH; varying vec2 vUv; varying float vSeed;

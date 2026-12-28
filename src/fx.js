@@ -3,6 +3,7 @@
 import * as THREE from '../vendor/three.module.min.js';
 import { PALETTE } from './config.js';
 import { box, cyl, blob, merge, cowGeo } from './geo.js';
+import { MODELS } from './rig.js';
 
 const F = 'assets/fx/';
 const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _c = new THREE.Vector3(), _d = new THREE.Vector3(), dummy = new THREE.Object3D(), _col = new THREE.Color();
@@ -131,7 +132,8 @@ export class Fx {
     this.SP = low ? 20 : 44; this.sparkMesh = streakMesh(this.SP, '#ffd27a'); scene.add(this.sparkMesh);
     this.sparkList = []; for (let i = 0; i < this.SP; i++) this.sparkList.push({ on: false, p: new THREE.Vector3(), v: new THREE.Vector3(), t: 0, life: 0.3, w: 0.1 });
     // debris: bits of what you just destroyed, tumbling to the ground
-    this.CH = low ? 20 : 44; this.chunkMesh = new THREE.InstancedMesh(shardGeo(), new THREE.MeshLambertMaterial({ flatShading: true }), this.CH); this.chunkMesh.frustumCulled = false; scene.add(this.chunkMesh);
+    this.CH = low ? 24 : 80; // (44 until 2.48: buildings throw bits too now; it is one draw however many)
+     this.chunkMesh = new THREE.InstancedMesh(shardGeo(), new THREE.MeshLambertMaterial({ flatShading: true }), this.CH); this.chunkMesh.frustumCulled = false; scene.add(this.chunkMesh);
     this.chunks = []; const cc = new THREE.Color('#888');
     for (let i = 0; i < this.CH; i++) { this.chunks.push({ on: false, p: new THREE.Vector3(), v: new THREE.Vector3(), t: 0, life: 1, size: 1, spin: 0 }); dummy.scale.setScalar(0); dummy.updateMatrix(); this.chunkMesh.setMatrixAt(i, dummy.matrix); this.chunkMesh.setColorAt(i, cc); }
     // blast rings: one expanding halo per explosion
@@ -186,6 +188,7 @@ export class Fx {
     ]);
     lt.colorSpace = THREE.SRGBColorSpace;
     this.lightning = new Flipbook(this.scene, lt, lm, la, 4);
+    const M = MODELS.wreckage; if (M) for (const [k, m] of [['car', 'pickup'], ['tractor', 'tractor'], ['door', 'door'], ['sign', 'sign']]) if (M[m]) { this.hazGeo[k].dispose(); this.hazGeo[k] = M[m]; } // 2.48: modelled wreckage in place of the boxes above, which stay for a missing file
     return this;
   }
 
@@ -383,7 +386,8 @@ export class Fx {
     }
     if (cn || this.chunkDirty) { this.chunkMesh.instanceMatrix.needsUpdate = true; this.chunkDirty = cn; }
     for (const r of this.rings) { if (!r.on) continue; r.t += dt; const k = r.t / r.life; if (k >= 1) { r.on = false; r.s.visible = false; continue; } const sz = r.size * (0.25 + 0.75 * Math.sqrt(k)); r.s.scale.set(sz, sz, 1); r.s.material.opacity = (1 - k) * 0.9; }
-    for (const sh of this.shells) { const n = Math.min(40, Math.ceil(sh.v.length() * dt / 2.5)); for (let i = 0; i < n && sh.on; i++) this.stepShell(sh, dt / n); } // in steps of 2.5 m or less: a long frame must not carry a shot through the glow if (this.shells.length && !this.shells.some((sh) => sh.on)) this.shells.length = 0;
+    for (const sh of this.shells) { const n = Math.min(40, Math.ceil(sh.v.length() * dt / 2.5)); for (let i = 0; i < n && sh.on; i++) this.stepShell(sh, dt / n); } // in steps of 2.5 m or less: a long frame must not carry a shot through the glow
+    if (this.shells.length && !this.shells.some((sh) => sh.on)) this.shells.length = 0;
     for (const r of this.rockets) {
       if (!r.on || r.shell) continue; r.t += dt; const to = r.get(_a); _b.subVectors(to, r.p); const d = _b.length(), step = r.speed * dt;
       if (d <= step + 3 || r.t > 3) { r.on = false; r.m.visible = false; r.onHit(to.clone()); continue; }

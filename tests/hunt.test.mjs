@@ -81,3 +81,12 @@ test('the same storm hunted slower is measured against the same potential, and n
   assert.equal(slow.potential, fast.potential); assert.equal(slowest.potential, fast.potential); assert.equal(slow.horizon, HUNT.life);
   assert.ok(slow.share <= fast.share && slowest.share <= fast.share);
 });
+
+// 2.48: Agnes grabbed a truck, fed, and grabbed it again 0.2 s later: a sliver of healing between two hits took it back over the line
+test('what it does at a threshold it does once: a sliver healed does not arm it again, a real meal does; nor does it grab what it cannot reach', async () => {
+  const { Mission } = await import('../src/combat.js');
+  const make = (o = {}) => ({ phase: 'chase', stageMax: 100, hp: 100, storm: {}, runDown: true, def: { twist: { grabs: [0.5] } }, escaped: true, stage: 0, view: 'drive', dist: 100, zone: 200, n: 0, startGrab() { this.n++; }, ...o }), hit = (m, n) => Mission.prototype.damageStorm.call(m, n, null, false);
+  const m = make(); hit(m, 49); assert.equal(m.n, 0); hit(m, 2); assert.equal(m.n, 1, 'over the line'); m.hp += 3; hit(m, 4); assert.equal(m.n, 1, 'a sliver: not again'); m.hp += 20; hit(m, 25); assert.equal(m.n, 2, 'a meal: again');
+  m.hp = 100; hit(m, 60); assert.equal(m.n, 3, 'the next band, full again');
+  const far = make({ dist: 260 }); hit(far, 60); assert.equal(far.n, 0, 'out of its reach at the wheel'); const gun = make({ dist: 260, view: 'gun' }); hit(gun, 60); assert.equal(gun.n, 1, 'on the turret, as before');
+});

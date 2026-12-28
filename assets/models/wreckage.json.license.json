@@ -1,0 +1,9 @@
+{
+ "license": "Original work; owned by this project",
+ "attribution": null,
+ "source": {
+  "script": "art-direction/models/wreckage/export.mjs (with the .sculta files beside it)",
+  "tool": "Sculta CLI 0.5.1 (npx sculta-3d), then the export script (welds, ground-truth occlusion baked into the colours)",
+  "note": "original designs: a farm tractor, a pickup, a barn door, the Hadley road sign, and the ruins of the seven big buildings; no real make or model is copied. Sculta itself is not in this project and is not needed to play or to build it"
+ }
+}

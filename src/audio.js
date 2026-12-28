@@ -25,20 +25,39 @@ function noiseLoop(type, freq, q) {
   return { f, g };
 }
 function env(g, t, a, peak, d) { g.gain.cancelScheduledValues(t); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(peak, t + a); g.gain.exponentialRampToValueAtTime(0.0001, t + a + d); }
-function tone(type, f0, f1, dur, vol, when = 0) {
+function tone(type, f0, f1, dur, vol, when = 0, out = master) {
   if (!ctx) return;
   const t = ctx.currentTime + when, o = ctx.createOscillator(), g = ctx.createGain();
   o.type = type; o.frequency.setValueAtTime(f0, t); if (f1 !== f0) o.frequency.exponentialRampToValueAtTime(Math.max(1, f1), t + dur);
-  env(g, t, 0.005, vol, dur); o.connect(g).connect(master); o.start(t); o.stop(t + dur + 0.05);
+  env(g, t, 0.005, vol, dur); o.connect(g).connect(out || master); o.start(t); o.stop(t + dur + 0.05);
 }
-function burst(type, freq, q, dur, vol, sweepTo, when = 0) {
+function burst(type, freq, q, dur, vol, sweepTo, when = 0, out = master) {
   if (!ctx) return;
   const t = ctx.currentTime + when, src = ctx.createBufferSource(); src.buffer = noiseBuf; src.loop = true;
   const f = ctx.createBiquadFilter(); f.type = type; f.frequency.setValueAtTime(freq, t); f.Q.value = q;
   if (sweepTo) f.frequency.exponentialRampToValueAtTime(sweepTo, t + dur);
   const g = ctx.createGain(); env(g, t, 0.004, vol, dur);
-  src.connect(f).connect(g).connect(master); src.start(t, Math.random()); src.stop(t + dur + 0.1);
+  src.connect(f).connect(g).connect(out || master); src.start(t, Math.random()); src.stop(t + dur + 0.1);
 }
+// 2.48: a place for a sound: quieter, duller and later the further off it is, and on the side it is on (pan -1..1). Everything made
+// for it goes in here; it lets go of itself after `secs`
+function spot(d, pan, secs) {
+  const g = ctx.createGain(), f = ctx.createBiquadFilter(), p = ctx.createStereoPanner ? ctx.createStereoPanner() : null, near = 0.62 / (1 + (d / 110) * (d / 110) * 0.55); // (0.62: a barn going at 60 m peaks where an explosion on the truck does, not over it)
+  g.gain.value = near; f.type = 'lowpass'; f.frequency.value = 500 + 15000 * Math.exp(-d / 130); g.connect(f); if (p) { p.pan.value = Math.max(-1, Math.min(1, pan)) * Math.min(0.75, d / 60); f.connect(p).connect(master); } else f.connect(master);
+  setTimeout(() => { g.disconnect(); f.disconnect(); if (p) p.disconnect(); }, (secs + 0.6) * 1000); return g;
+}
+// wood giving way: a groan that climbs, through a body that rings like a board
+function creak(f0, f1, dur, vol, when, out) {
+  const t = ctx.currentTime + when, o = ctx.createOscillator(), l = ctx.createOscillator(), lg = ctx.createGain(), f = ctx.createBiquadFilter(), g = ctx.createGain();
+  o.type = 'sawtooth'; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + dur); l.type = 'square'; l.frequency.setValueAtTime(17, t); l.frequency.linearRampToValueAtTime(41, t + dur); lg.gain.value = f0 * 0.22; l.connect(lg).connect(o.frequency);
+  f.type = 'bandpass'; f.frequency.setValueAtTime(f0 * 6, t); f.frequency.exponentialRampToValueAtTime(f1 * 7, t + dur); f.Q.value = 5; env(g, t, dur * 0.6, vol, dur * 0.5);
+  o.connect(f).connect(g).connect(out); o.start(t); l.start(t); o.stop(t + dur * 1.2); l.stop(t + dur * 1.2);
+}
+const snaps = (n, from, over, out, vol = 0.4, lo = 700, hi = 2100) => { for (let i = 0; i < n; i++) { const w = from + over * Math.pow(Math.random(), 1.3), f = lo + (hi - lo) * Math.random(); burst('bandpass', f, 2.4, 0.03 + 0.03 * Math.random(), vol * (0.5 + 0.5 * Math.random()), f * 0.5, w, out); } }; // splintering
+const tinkle = (n, from, over, out, vol = 0.05) => { for (let i = 0; i < n; i++) { const f = 2600 + 3400 * Math.random(); tone('sine', f, f * 0.97, 0.09 + 0.12 * Math.random(), vol * (0.4 + 0.6 * Math.random()), from + over * Math.random(), out); } }; // glass
+const shriek = (from, dur, out, vol = 0.09, f = 520) => { burst('bandpass', f * 3, 14, dur, vol * 6, f * 6.5, from, out); burst('bandpass', f * 1.7, 18, dur * 0.8, vol * 6, f * 3.1, from + 0.05, out); }; // sheet metal torn
+const bell = (f, vol, when, out) => [[0.5, 1.6, 0.5], [1, 1, 2.0], [1.19, 0.6, 1.5], [1.56, 0.45, 1.1], [2.0, 0.5, 0.9], [2.74, 0.25, 0.5]].forEach(([r, v, d]) => tone('sine', f * r, f * r * 0.997, d, vol * v, when, out)); // a real one's partials: the hum, the prime, the tierce...
+let wreckAt = 0, wreckN = 0;
 
 export const audio = {
   get ready() { return !!ctx; },
@@ -117,6 +136,30 @@ export const audio = {
   impact() { burst('lowpass', 300, 0.6, 0.35, 0.9, 60); },
   hurt() { duck(0.3, 0.5); burst('lowpass', 900, 0.8, 0.3, 0.9, 100); tone('square', 110, 55, 0.25, 0.2); },
   smash() { burst('bandpass', 1400, 0.8, 0.14, 0.3, 500); },
+  // 2.48: a building coming apart (src/wreck.js STUFF: what it is made of), a stage at a time: strain (it groans), tear (the roof
+  // goes), crash (a side comes down), land (a piece of it, somewhere else). d: how far off, pan: which side. A few at once at most
+  wreck(kind, what, d = 60, pan = 0) {
+    if (!ctx || d > 620 || (what === 'land' && d > 260)) return; const t = ctx.currentTime; if (t > wreckAt) { wreckAt = t + 0.6; wreckN = 0; } if (++wreckN > (what === 'land' ? 2 : 4)) return;
+    const o = spot(d, pan, 3.4), a = Math.min(0.5, d / 340), v = 0.85 + 0.3 * Math.random(); // (a: it gets here a little after you see it, as thunder does)
+    if (what === 'land') { burst('lowpass', 260, 0.6, 0.35, 0.8, 60, a, o); snaps(3, a, 0.15, o, 0.3); return; }
+    const wood = kind === 'timber' || kind === 'church', metal = kind === 'tin' || kind === 'tower' || kind === 'elevator';
+    if (what === 'strain') {
+      if (metal) { creak(58 * v, 92 * v, 0.75, 1.6, a, o); shriek(a + 0.2, 0.4, o, 0.09, 380 * v); } else { creak(74 * v, 128 * v, 0.6, 2.0, a, o); creak(121 * v, 176 * v, 0.4, 1.1, a + 0.22, o); snaps(4, a + 0.1, 0.45, o, 0.5); }
+      if (kind === 'church') { bell(392, 0.12, a + 0.12, o); bell(392 * 0.985, 0.08, a + 0.5, o); }
+    } else if (what === 'tear') {
+      if (metal) { shriek(a, 0.6, o, 0.1, 440 * v); burst('lowpass', 300, 1.2, 0.7, 0.8, 70, a + 0.05, o); tone('sine', 96 * v, 41, 0.9, 0.5, a, o); } else { snaps(kind === 'brick' ? 5 : 9, a, 0.4, o, 0.6); burst('lowpass', 420, 0.7, 0.5, 0.9, 80, a + 0.03, o); burst('bandpass', 900, 0.6, 0.7, 0.35, 260, a + 0.05, o); }
+      if (kind === 'timber' || kind === 'brick') tinkle(5, a + 0.05, 0.5, o);
+      if (kind === 'church') bell(370, 0.2, a + 0.2, o);
+      if (kind === 'tower') burst('bandpass', 700, 0.5, 1.4, 0.5, 240, a + 0.35, o); // the water, all of it
+    } else { // crash
+      burst('lowpass', kind === 'brick' || kind === 'elevator' ? 210 : 320, 0.6, kind === 'elevator' ? 1.3 : 0.6, 1.1, 45, a, o); tone('sine', 88 * v, 34, 0.45, 0.6, a, o);
+      if (wood) snaps(6, a, 0.25, o, 0.5); if (metal) { shriek(a, 0.25, o, 0.07, 700 * v); burst('bandpass', 340, 5, 0.5, 0.5, 220, a, o); }
+      if (kind === 'brick' || kind === 'elevator') { snaps(12, a + 0.05, 0.9, o, 0.35, 260, 900); burst('bandpass', 420, 0.5, 1.1, 0.35, 160, a + 0.1, o); } // rubble settling
+      if (kind === 'church' && Math.random() < 0.5) bell(349, 0.13, a + 0.1, o);
+    }
+  },
+  // your wheels over what is left, or the last of it going down under you
+  rubble(kind, stand) { if (!ctx) return; snaps(stand ? 7 : 3, 0, stand ? 0.3 : 0.12, master, stand ? 0.45 : 0.4, 500, kind === 'tin' ? 3200 : 1700); if (stand) { burst('lowpass', 340, 0.7, 0.45, 0.8, 70); if (kind === 'church') bell(349, 0.1, 0.05, master); } },
   bandSnap() { duck(0.25, 0.7); this.thunder(1); tone('sawtooth', 110, 440, 0.6, 0.18, 0.1); tone('triangle', 220, 880, 0.7, 0.14, 0.12); },
   pickup(i = 0) { tone('sine', 660 * Math.pow(1.122, i % 8), 660 * Math.pow(1.122, i % 8), 0.12, 0.09); },
   thump() { tone('sine', 140, 30, 0.6, 0.9); burst('lowpass', 800, 0.5, 0.4, 0.5, 80); },

@@ -181,6 +181,34 @@ The Daily Storm opens on the title once the first storm has been beaten, so nobo
 
 ---
 
+## Coming apart, for good (2.48)
+
+Until now a barn left the ground whole and flew off like a balloon, and nothing showed where it had stood. The storm's appetite is its character and the hunt is scored on what it destroys, so destruction is what this version works on. No tuning number changed.
+
+| | What changed | Where |
+|---|---|---|
+| **Buildings** | The seven big ones (barn, house, shop, church, silo, water tower, elevator) come apart along their own lines: it leans and groans, the roof goes, the walls peel off and ride round the funnel, what is left topples. The model's own triangles are sorted into six pieces, one draw a building; eight at once, three on the low tier | `src/wreck.js` |
+| **Ruins** | Each leaves its footings, stubs of wall and rubble, with a chimney, a door frame or a stand of posts still up. Driving over one throws bits and costs nothing; what still stands goes over. All of them share one buffer and one draw, and the oldest makes way when it is full | `src/wreck.js` |
+| **The track** | Torn, turned earth where the foot has been, over fields and roads, and the crops flat in it. It lasts the fight. Full tier only | `src/scar.js`, `src/world.js`, `src/crops.js` |
+| **What it throws** | The tractor, pickup, barn door and road sign are modelled instead of being a few boxes | `src/fx.js` |
+| **Sound** | Timber, brick, tin and steel each groan, tear, crash and land in their own voice (the church's bell goes with it), from the side it happened on, quieter and duller with distance | `src/audio.js` |
+| **Its face** | It looks pleased with itself after a critical site, or more than one building at a time | `src/combat.js` |
+| **The forecast** | Driving in to cut it off, the magenta arrow and beam no longer cover the screen: each piece thins and lies down as the camera nears it | `src/chase.js` |
+
+**Code that had never run.** Four statements sat behind a comment on their own line, the fault of 2.29 and 2.47 again: the TURNED AWAY! burst and its ping, the pruning of spent shells, the throttle in `?bench` (its truck stood still; **its numbers from before 2.48 are not comparable**), and a surge speed of 1.35 times, which is deleted and not switched on, because every fight since has been balanced without it. `tests/wreck.test.mjs` now fails on any statement hidden this way.
+
+**Three small faults on the way.** It feeds, and heals a sliver, between two of your hits, so it could cross the same threshold twice: Agnes grabbed a truck and 0.2 s later grabbed it again. A threshold now fires once until the storm has healed 5% of the band. And it no longer announces a grab on a truck at the wheel that is already out of its reach. CLEAN ESCAPE, the word for beating the falling elevator, could wait behind two warnings until it was dropped as old news; it now always shows.
+
+**Is it as hard as it was?** The scripted players' fights, 28 on each version, the same seeds: 27 won on 2.47 and 26 on 2.48 (Pete and the Sisters eight each at the `thumb` skill, the rest two each). Over Pete's and the Sisters' sixteen, 93 hits taken before and 101 after; median hull on Pete 60 before and 72 after, on the Sisters 42 and 28. That is no difference that sixteen fights can show. These were played before the two fixes just above.
+
+**Sculta, evaluated.** Sculta is a code-first solid modeller (its files are text and it runs from the command line). It earned its place for the wreckage and the ruins: closed, hard-edged solids of a few hundred triangles, quick to change. It did not replace the trucks and convoy: the Blender kit gives them shaped sheet metal, five material classes and moving parts, and they are better models. Nor the standing buildings, which carry shutters, signs and siding built to their collision sizes, and which now supply their own broken pieces. Sculta is not in the repository and the game does not load it: `export.mjs` fetches a pinned version, and writes `assets/models/wreckage.json` with occlusion baked into the colours.
+
+**What it costs.** The budgets in `src/config.js` are unchanged and met (`tests/perf.mjs`): a mean of 236 draw calls (250 allowed) and 358k triangles (450k), with 1.28 translucent layers over the storm's base (1.3). With a town coming down round Big Agnes the worst frame was 285 calls and 389k triangles (320 and 600k). Every building is sorted into its pieces while the game loads, so the first one to go is no hitch. The new models add 80 KB to the download.
+
+**What the tests now allow.** `tests/firstminute.mjs` holds single fights to limits that a driver hit by wreckage at the wrong moment can miss, on 2.47 too (one fight in 48). One of a storm's twelve may now be late into gun range (10 s for 5) and one may take 45 s to run down (for 42); the medians are held as before. `tests/storm.mjs` parks the truck for the telegraphs, on the ground their floors were set on, now that the bench's truck drives: the night ring reads 3.82 to 1 there, as in 2.47.
+
+Not measured: a real iPhone. `?bench` on one is the check to make.
+
 ## The picture (2.47)
 
 A visual pass over the whole game: the same art direction (Storm Footage), the same mechanics, tuning, saves and signals. No rule, number or timing in `src/config.js` or `src/combat.js` changed.

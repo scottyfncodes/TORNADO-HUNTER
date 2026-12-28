@@ -22,6 +22,7 @@ import { Lesson } from './lesson.js';
 import { Storm } from './tornado.js';
 import { Convoy } from './convoy.js';
 import { Gunner, TARGET } from './gunner.js';
+import { STUFF } from './wreck.js';
 import { Tether } from './tether.js';
 import { stream } from './daily.js';
 import { SetPiece } from './setpiece.js';
@@ -389,9 +390,12 @@ export class Mission {
   // ---- damage both ways ----
   damageStorm(n, pt, crit) {
     if (this.phase !== 'chase' || this.result) return;
-    const was = this.hp / this.stageMax; this.hp -= n; const is = this.hp / this.stageMax; this.storm.hit = Math.max(this.storm.hit || 0, crit ? 1 : 0.6);
+    // 2.48: what it does at a threshold it does once: it heals a sliver between two hits (feeding), and used to cross the same line twice,
+    // grabbing a truck it had just grabbed. A real meal (over 5% of the band) arms them again
+    if (this.hp / this.stageMax > (this.low ?? 1) + 0.05 || this.low === undefined) this.low = this.hp / this.stageMax;
+    const was = this.low; this.hp -= n; const is = this.hp / this.stageMax; this.low = Math.min(this.low, is); this.storm.hit = Math.max(this.storm.hit || 0, crit ? 1 : 0.6);
     if (this.grab) this.grab.got += n; // shooting your way out of a grab (2.29)
-    else if (this.runDown && is > 0) for (const th of (this.def.twist && this.def.twist.grabs) || []) if (was > th && is <= th) { this.startGrab(); break; } // (2.42: at the wheel too)
+    else if (this.runDown && is > 0 && !(this.view === 'drive' && this.dist > this.zone)) for (const th of (this.def.twist && this.def.twist.grabs) || []) if (was > th && is <= th) { this.startGrab(); break; } // (2.42: at the wheel too; 2.48: not a truck it cannot reach, which it let go of a frame later)
     // 2.42: halfway through the first band it tries to break away, and you are back in a pursuit (a short one)
     if (!this.escaped && this.stage === 0 && this.runDown && !this.grab && is <= FEEL.escapeAt && is > 0.15 && this.phase === 'chase') { this.breakAway(); }
     // a band fails in stages you can see and hear: it cracks at two thirds, it is coming apart at one third
@@ -744,7 +748,8 @@ export class Mission {
     else if (e.kind === 'abandon' && town) {
       // you were in its way and it gave up: the herding paid. Once a town in a while, so it cannot be farmed
       if (this.time - (this.moodT['off:' + NAME] || -99) < 20) return; this.moodT['off:' + NAME] = this.time; this.stats.turned++; this.earn(8); this.rig.addBoost(0.3);
-      this.call(`IT BROKE OFF ${NAME}`, 'good', 1.4, 1); // (chatter: TURNED AWAY! says it louder) G.hud.burst('turned', 'TURNED AWAY!', `${NAME} IS SAFE FOR NOW`); G.audio.ping && G.audio.ping();
+      this.call(`IT BROKE OFF ${NAME}`, 'good', 1.4, 1); // (chatter: TURNED AWAY! says it louder)
+      G.hud.burst('turned', 'TURNED AWAY!', `${NAME} IS SAFE FOR NOW`); G.audio.ping && G.audio.ping();
     } else if (e.kind === 'mood' && e.mood === 'cornered' && this.time - (this.moodT.cornered || -99) > 10) { this.moodT.cornered = this.time; this.call('IT IS CORNERED', 'bad', 1.2, 1); G.audio.roar(0.5); } // (the roar, its fury and the path say it too)
     else if (e.kind === 'mood' && e.mood === 'fleeing' && this.pursuit && this.view === 'drive' && this.time - (this.moodT.flee || -99) > 8) { this.moodT.flee = this.time; this.call('IT IS RUNNING', 'good', 0.9, 1); }
   }
@@ -759,6 +764,7 @@ export class Mission {
       if (c.kind === 'town' && this.time - (this.hitT[id] ?? -99) > 10) { this.hitT[id] = this.time; say = say || [`${c.name.toUpperCase()} IS HIT`, 1]; }
     }
     const crit = list.find((a) => a.critical); if (crit) say = [`${crit.critical.toUpperCase()} IS DOWN`, 1];
+    if (this.cr && !this.cr.dead && !this.cr.busy && (crit || list.length > 1) && this.dist < 420 && this.time - (this.smugT ?? -99) > 9) { this.smugT = this.time; this.cr.express('amused', 1.6); } // 2.48: it enjoys that
     if (this.phase === 'chase' && !this.grab) {
       const was = this.hp; this.hp = Math.min(this.stageMax, this.hp + this.stageMax * HUNT.feedHeal * v / 1000);
       if (this.hp - was > this.stageMax * 0.02 && this.time - this.feedT > 6) { this.feedT = this.time; say = say || ['IT IS FEEDING: STRONGER', 1]; }
@@ -797,7 +803,7 @@ export class Mission {
     else if (this.runDown && this.phase === 'chase') sp *= FEEL.fightSpeed; // 2.42: run down, it turns to fight you
     else if (d > 170) sp = Math.min(sp, FEEL.rigTopSpeedField * this.rig.def.speed * 0.86);
     // weakened, it staggers: whatever it feels, it cannot run (2.40); hooked, it is pinned on the line
-    if (this.phase === 'stagger') sp = this.def.run * (1 + this.rematch * 0.1) * INSTINCT.cruise * 0.6; else if (this.phase === 'rip' || this.phase === 'dorothy' || this.phase === 'kill') sp *= FEEL.hookedSpeed; // pinned on the line else if (this.phase === 'surge') sp = this.def.run * 1.35;
+    if (this.phase === 'stagger') sp = this.def.run * (1 + this.rematch * 0.1) * INSTINCT.cruise * 0.6; else if (this.phase === 'rip' || this.phase === 'dorothy' || this.phase === 'kill') sp *= FEEL.hookedSpeed; // pinned on the line
     if (over) sp = this.phase === 'won' ? 0 : sp * 0.5;
     s.moveX = a.hx; s.moveZ = a.hz; s.moveSpeed = sp; s.thrash = this.phase === 'stagger' ? 10 : 0; s.fury = free ? a.desp : 0; // cornered, it shows it: darker, its heart racing
     // on the line the anchor creeps at that speed (what the HUD reads) and the tether does the fighting on top of it
@@ -868,7 +874,7 @@ export class Mission {
     if (!over) this.sp.update(dt); // the grain elevator
     if (r.landed) { r.landed = false; fx.puff(r.x, r.y + 1, r.z, 10); G.audio.impact(); }
     if (r.launch) for (let i = 0; i < 4; i++) fx.puff(r.x - Math.sin(r.heading) * (2.5 + i) + rand(-1, 1), r.y + 0.6, r.z - Math.cos(r.heading) * (2.5 + i) + rand(-1, 1), 4 + i, r.surface === 2 ? '#8d9392' : '#cdb27a', 0.6, 2);
-    for (const e of w.collideRig(r)) { if (e.kind === 'smash') { G.audio.smash(); fx.shake(e.tree ? 4 : 2); fx.puff(e.x, e.y + 1.5, e.z, e.tree ? 9 : 6, e.type === 'bale' ? '#d9b45a' : '#cdb27a', 0.6); } else { G.audio.impact(); fx.shake(6); if (e.dmg && !over && this.view === 'drive' && !this.cine) this.hurt(e.dmg); } } // a building costs hull only with your hands on the wheel: the autodrive's crashes are not yours to pay for
+    for (const e of w.collideRig(r)) { if (e.kind === 'rubble' || e.kind === 'stand') { /* 2.48: over what is left of a building */ const S = STUFF[e.type], st = e.kind === 'stand'; fx.debris(e.x, e.y + (st ? 2 : 0.5), e.z, st ? 10 : 4, S.bits, st ? 0.9 : 0.5, st ? 14 : 9, r.vx * 0.4, 3, r.vz * 0.4); fx.puff(e.x, e.y + 1, e.z, st ? 9 : 5, S.dust, 0.7); fx.shake(st ? 6 : 2.5); G.audio.rubble(S.sound, st); } else if (e.kind === 'smash') { G.audio.smash(); fx.shake(e.tree ? 4 : 2); fx.puff(e.x, e.y + 1.5, e.z, e.tree ? 9 : 6, e.type === 'bale' ? '#d9b45a' : '#cdb27a', 0.6); } else { G.audio.impact(); fx.shake(6); if (e.dmg && !over && this.view === 'drive' && !this.cine) this.hurt(e.dmg); } } // a building costs hull only with your hands on the wheel: the autodrive's crashes are not yours to pay for
     if (!over && this.p.regen && r.hull > 0 && r.hull < r.hullMax) r.hull = Math.min(r.hullMax, r.hull + this.p.regen * dt);
     const spd = Math.hypot(r.vx, r.vz);
     // dust off the rear wheels, drifting with the inflow toward the storm (src/fx.js trail); the convoy's too, while they drive themselves
@@ -926,7 +932,7 @@ export class Mission {
       fx.setRing(sg.x, sg.z, sg.r, 1, 0.9 * (1 - k * k * 0.7), PALETTE.accent, 9);
       for (let i = 0; i < 3; i++) if (Math.random() < dt * 30) { const a = Math.random() * 6.283, px = sg.x + Math.cos(a) * sg.r, pz = sg.z + Math.sin(a) * sg.r; fx.puff(px, fx.ground(px, pz) + 3, pz, 14, '#6e5637', 0.8, 6); }
       if (!sg.hit && !over && Math.abs(rd - sg.r) < 8 && sg.r > 40) { sg.hit = true; if (this.hurt(FEEL.dmgSurge) && r.hull > 0) r.fling((r.x - sg.x) / (rd || 1), (r.z - sg.z) / (rd || 1), 34, 8); }
-      if (sg.r >= FEEL.surgeRadius) { if (!sg.hit && !over) { r.addBoost(0.6); this.earn(5); this.call('CLEAN ESCAPE', 'good', 0.9); this.attackT = Math.max(this.attackT, FEEL.calloutRead); /* it gets read: nothing thrown over it */ } this.surge = null; fx.hideRing(); if (!over) { this.phase = 'chase'; this.phaseT = 0; this.spawnSats(); } }
+      if (sg.r >= FEEL.surgeRadius) { if (!sg.hit && !over) { r.addBoost(0.6); this.earn(5); this.call('CLEAN ESCAPE', 'good', 0.9, 3); this.attackT = Math.max(this.attackT, FEEL.calloutRead); /* it gets read: nothing thrown over it */ } this.surge = null; fx.hideRing(); if (!over) { this.phase = 'chase'; this.phaseT = 0; this.spawnSats(); } }
     }
 
     // ---- attacks ----
@@ -952,12 +958,23 @@ export class Mission {
     if (!this.surge) { if (!over && this.phase === 'rip' && this.home && !this.dropped) fx.setRing(this.ringX, this.ringZ, this.dropR, 1, 0.6 + 0.3 * Math.sin(t * 7), PALETTE.signal, 4); else if (!over && this.phase === 'chase' && this.runDown && this.view === 'drive' && dist < this.zone * 2.6) { const inR = dist < this.reach; fx.setRing(s.x, s.z, this.reach, 1, inR ? 0.55 + 0.3 * Math.sin(t * 9) : 0.3, inR ? PALETTE.accent : PALETTE.primary, inR ? 6 : 4); } /* 2.43: run down, at the wheel, the ring is its reach: magenta and pulsing while you are inside it */ else if (!over && this.phase === 'chase' && dist < this.zone * 2.6) fx.setRing(s.x, s.z, this.zone, 1, this.inZone ? 0.28 : 0.45 + 0.2 * Math.sin(t * 5), this.inZone ? PALETTE.signal : PALETTE.primary, this.inZone ? 3 : 5); else fx.hideRing(); }
     this.convoy.update(dt, t, this.home || r, s);
     w.update(dt, s);
-    for (const e of w.events) { if (e.kind === 'rip') { fx.puff(e.x, e.y + 3, e.z, e.big ? 22 : 9, '#b89a58', 1.2); if (e.cow && dist < 420 && this.time - (this.mooT || -9) > 2.2) { this.mooT = this.time; G.audio.moo(); } if (e.big && dist < 500) { G.audio.smash(); fx.shake(3); } } else if (e.kind === 'land' && Math.hypot(e.x - r.x, e.z - r.z) < 120) fx.puff(e.x, e.y + 1, e.z, 7); }
+    for (const e of w.events) { if (e.kind === 'rip') { fx.puff(e.x, e.y + 3, e.z, e.big ? 22 : 9, '#b89a58', 1.2); if (e.cow && dist < 420 && this.time - (this.mooT || -9) > 2.2) { this.mooT = this.time; G.audio.moo(); } if (e.big) this.wrecked(e, 'strain'); } else if (e.type && (e.kind === 'tear' || e.kind === 'crash' || e.kind === 'land')) this.wrecked(e, e.kind); else if (e.kind === 'land' && Math.hypot(e.x - r.x, e.z - r.z) < 120) fx.puff(e.x, e.y + 1, e.z, 7); }
     w.events.length = 0;
     s.hit = Math.max(0, (s.hit || 0) - dt * 3); const core = this.phase === 'dorothy' ? 0.3 + 0.5 * Math.min(1, this.phaseT / FEEL.dorothySeconds) : this.phase === 'kill' ? (this.coreOpen ? 1.0 + 0.2 * Math.sin(t * 30) : 0.3) : this.phase === 'stagger' || this.phase === 'rip' ? 0.5 + 0.2 * Math.sin(t * 10) : Math.max(s.hit * 0.8, this.inZone && this.firing > 0 ? 0.18 : 0);
     s.mat.uniforms.uCore.value += (core - s.mat.uniforms.uCore.value) * Math.min(1, dt * 10);
     this.far = dist > 460 ? this.far + dt : 0;
     this.dataShown += (this.data - this.dataShown) * Math.min(1, dt * 8);
+  }
+  // 2.48: a building coming apart (src/wreck.js), as it is seen, heard and felt from where you are: it leans and groans (strain), the
+  // roof goes (tear), a wall comes down (crash), and what went up comes down somewhere else (land)
+  wrecked(e, what) {
+    const G = this.G, fx = G.fx, r = this.rig, S = STUFF[e.type]; if (!S) return; const d = Math.hypot(e.x - r.x, e.z - r.z), near = 1 - Math.min(1, d / 260), big = Math.max(1, Math.min(2.2, d * 0.006)); // (bits grow with distance, as sparks do, so it reads from the wheel)
+    if (d > 700) return; const rn = () => fx.rnd() - 0.5, low = fx.low;
+    if (what === 'tear') { fx.debris(e.x, e.y, e.z, low ? 4 : 12, S.bits, 1.1 * big, 17, 0, 6); for (let i = 0; i < (low ? 1 : 4); i++) fx.puff(e.x + rn() * 9, e.y + rn() * 3, e.z + rn() * 9, 9 + 5 * fx.rnd(), S.dust, 1.3, 4); }
+    else if (what === 'crash') { const n = low ? 2 : 3 + Math.min(4, e.big * 0.4); for (let i = 0; i < n; i++) fx.puff(e.x + rn() * e.big, e.y + 1 + fx.rnd() * 2, e.z + rn() * e.big, 7 + 6 * fx.rnd(), S.dust, 1.2 + 0.5 * fx.rnd(), 2, rn() * 14, rn() * 14); fx.debris(e.x, e.y + 1, e.z, low ? 3 : 9, S.bits, 0.9 * big, 15); }
+    else if (what === 'land') { if (d < 420) { fx.puff(e.x, e.y + 1, e.z, 12, S.dust, 1.1); fx.debris(e.x, e.y + 1, e.z, low ? 2 : 6, S.bits, big, 13); } }
+    if (what !== 'strain') fx.shake((what === 'crash' ? 7 : what === 'tear' ? 5 : 4) * near * near);
+    const c = G.camera, cx = c.matrixWorld.elements; G.audio.wreck(S.sound, what, d, d > 1 ? ((e.x - r.x) * cx[0] + (e.z - r.z) * cx[2]) / d : 0);
   }
   // the share text's rows: one square per band at the wheel and on the gun, one per window of the finale
   rows() {

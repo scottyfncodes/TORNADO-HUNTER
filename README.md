@@ -28,6 +28,8 @@ An arcade chase-combat game in two seats (third person at the wheel, first perso
 
 **The picture (2.47).** Every storm brings its own sky and light, the sun casts shadows, the funnel is a solid thing with a sunlit side, and the menus show the storms, rigs and crew. Nothing about how it plays changed. What was done, and what it costs: [docs/GAME_DESIGN.md](docs/GAME_DESIGN.md#the-picture-247).
 
+**Coming apart (2.48).** Buildings are torn down in pieces instead of floating off whole: the roof goes, the walls peel off and fly round the funnel, what is left comes down, and you hear it from where it is. A ruin stays where each one stood, and you can drive through it. The storm leaves a track of torn earth and flattened crops behind it, and it enjoys a good meal. No tuning number changed: [docs/GAME_DESIGN.md](docs/GAME_DESIGN.md#coming-apart-for-good-248).
+
 Whenever the game changes your seat for you, the line under the storm says why, and how to take the wheel back. The DOROTHY ride and the kill-shot camera play in full the first time; after that a tap skips them.
 
 In about a third of chases a grain elevator stands beside the road ahead. The storm passes it, it creaks, and as you arrive it comes down across the road in three pieces, the ground under each marked in magenta: keep to the lane it does not reach, or take the field. In about a fifth it is a run of six power poles instead, going down like dominoes ahead of you: the same lane, held for three seconds. Never both in one fight.
@@ -65,7 +67,7 @@ Then open `http://localhost:8000`. Any static host works.
 Tests (Node 22, no dependencies; the browser test uses Playwright with Chromium):
 
 ```
-node --test tests/*.test.mjs   # the first storm's lessons (in order, read, gated), the living tornado (herding works and tailing does not, it senses only what it can, it moves like weather, the forecast is honest, temperament matters), the damage ledger and the unopposed baseline, the tether, the handling, the model files, the ?perf arithmetic, ?bench's frame pacing and the translucent-layer counts, the quality governor, the ground's detail patterns, the tree models, the windbreaks' layout and the way round them, saves (a real v1 save), grades, the Daily Storm and the score
+node --test tests/*.test.mjs   # the first storm's lessons (in order, read, gated), the living tornado (herding works and tailing does not, it senses only what it can, it moves like weather, the forecast is honest, temperament matters), the damage ledger and the unopposed baseline, the tether, the handling, the model files, buildings coming apart, their ruins and the storm's track, no statement hidden behind a comment, the ?perf arithmetic, ?bench's frame pacing and the translucent-layer counts, the quality governor, the ground's detail patterns, the tree models, the windbreaks' layout and the way round them, saves (a real v1 save), grades, the Daily Storm and the score
 node tests/e2e.mjs             # the finale on every storm; seat reasons; skipping cinematics; turret fairness; the Daily Storm; a v1 save loaded cold
 node tests/firstminute.mjs     # the first 60 s of every storm, every beat timed, every callout checked (AUDIT=1 for the timeline)
 node tests/layout.mjs          # 44 px targets, 12 px text, no overlaps at 667x375, 844x390, 390x844, and the ?perf readout clear of the HUD there and at 375x667 (SHOTS=dir to save them)
@@ -105,11 +107,13 @@ node tests/repeat.mjs          # the simulations are repeatable: seeded openings
 | `src/tornado.js` | The funnel, its bands and debris (shaders) |
 | `src/world.js` | Terrain, the baked ground texture (with the contact shadows), the ground and road shaders, towns, farms and props |
 | `src/ground.js` | The ground up close: four detail patterns made at load, and what each field crop stands on |
+| `src/wreck.js` | 2.48: how each building comes apart, and the ruins it leaves |
+| `src/scar.js` | 2.48: the storm's track over the ground, and the shader code that draws it |
 | `src/trees.js` | The trees: bur oak, red cedar and thicket, three levels of detail each |
 | `src/windbreaks.js` | The farmsteads' windbreaks: where they are planted, and the way round them for anything driving itself |
 | `src/rig.js` | The vehicle and its arcade handling; it loads the modelled vehicles and bolts the workshop's parts on to them |
-| `art-direction/models/` | The modelled vehicles: `STANDARDS.md` (the modelling and material standard), `common.py` (the shared kit), and a Blender script each for the Mule, the Bulldog, the Whippet, their turret, and the convoy's truck, bus and camper |
-| `assets/models/` | What those scripts export (a `.json` per vehicle), and the terrain |
+| `art-direction/models/` | The modelled vehicles: `STANDARDS.md` (the modelling and material standard), `common.py` (the shared kit), and a Blender script each for the Mule, the Bulldog, the Whippet, their turret, and the convoy's truck, bus and camper; in `wreckage/`, the thrown wreckage and the ruins (Sculta models; `node art-direction/models/wreckage/export.mjs` exports them) |
+| `assets/models/` | What those scripts export (a `.json` per vehicle, and one for the wreckage), and the terrain |
 | `src/convoy.js` | The crew's vehicles: Winch's harpoon truck, Doc's science bus, Sparks' rocket truck, and the seats on them |
 | `src/main.js` | Boot, camera, state machine, frame loop |
 | `src/governor.js` | The quality governor: what the game gives up to hold its frame rate, and in what order |
