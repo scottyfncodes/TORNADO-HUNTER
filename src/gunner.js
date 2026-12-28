@@ -4,8 +4,7 @@
 //   the kill shot (the same launcher, locked on the critical core)
 // One aim, one camera rig and one autodrive serve all of them. The truck is still a truck: whatever
 // the storm throws lands on it unless you shoot it down or take the wheel back.
-// Two phases of the finale are seats on other vehicles (src/convoy.js): Winch's harpoon truck and
-// Sparks' rocket truck. (Doc's bus you drive: src/combat.js.) `mount` is the convoy unit you are sitting on, or null for your own rig.
+// The last step is a seat on another vehicle (src/convoy.js): Sparks' rocket truck. (Winch's truck and Doc's bus you drive: src/combat.js.) `mount` is the convoy unit you are sitting on, or null for your own rig.
 import * as THREE from '../vendor/three.module.min.js';
 import { FEEL, PALETTE, WORLD, upgradeFx } from './config.js';
 import { box, cyl, merge, bev, ao } from './geo.js';
@@ -107,18 +106,7 @@ function podModel(G, n = 4) { // tubes strapped in a rack, two rows, one per roc
   finish(g, P, Mt, M, -0.24, 0.2); g.userData.muzzle = new THREE.Vector3(0, 0, -0.45); g.userData.tips = tips; tipGeo.userData = {};
   return g;
 }
-function harpModel(G, lv = 0) { // Winch's launcher: a pale barrel as thick as your arm, a barbed magenta head, the cable drum beside it, cable wound on
-  const P = [], Mt = [], g = new THREE.Group(), M = mats(G), w = lv * 0.012; // w: each Winch level winds more cable on the drum (2.23)
-  P.push(bev(0.2, 0.2, 0.6, AMBER, 0, 0, 0.05, 0.015, AMBER_E), bev(0.206, 0.06, 0.2, INK, 0, 0, 0.15, 0.006, '#3a4446'), bev(0.21, 0.21, 0.03, INK, 0, 0, 0.36, 0.008, '#3a4446'));
-  Mt.push(cyl(0.075, 0.085, 1.2, CREAM, 0, 0.02, -0.8, 12, Z), cyl(0.093, 0.093, 0.06, INK, 0, 0.02, -0.3, 12, Z), cyl(0.093, 0.093, 0.06, INK, 0, 0.02, -1.3, 12, Z));
-  P.push(cyl(0.0, 0.1, 0.34, PALETTE.accent, 0, 0.02, -1.6, 6, -Z), bev(0.3, 0.02, 0.1, PALETTE.accent, 0, 0.02, -1.42, 0.005), bev(0.02, 0.3, 0.1, PALETTE.accent, 0, 0.02, -1.42, 0.005));
-  Mt.push(cyl(0.16 + w, 0.16 + w, 0.2, INK, 0.25, -0.02, 0.0, 14, 0, Z)); for (let i = 0; i < 6; i++) P.push(cyl(0.13 + w, 0.13 + w, 0.022, '#c9b98e', 0.17 + i * 0.03, -0.02, 0.0, 14, 0, Z));
-  P.push(box(0.016, 0.016, 0.9, '#c9b98e', 0.14, 0.06, -0.5));
-  grips(P, Mt, 0.085, -0.015, 0.47);
-  Mt.push(bev(0.26, 0.035, 0.18, STEEL, 0, -0.12, 0, 0.008, STEEL_E), cyl(0.045, 0.055, 0.6, STEEL, 0, -0.42, 0, 8));
-  finish(g, P, Mt, M); g.userData.muzzle = new THREE.Vector3(0, 0.02, -1.7);
-  return g;
-}
+
 export class Gunner {
   constructor(mission, upgrades) {
     const G = mission.G; this.m = mission; this.G = G;
@@ -131,7 +119,7 @@ export class Gunner {
     this.note = ''; this.noteT = 0; this.hitT = 0; this.stuckT = 0; this.backT = 0; this.weakT = Math.random() * 20; this.weak = new THREE.Vector3(); this.weakR = 6;
     // the weapon in front of you
     this.root = new THREE.Group(); this.root.visible = false; G.camera.add(this.root);
-    this.mg = mgModel(mission.gun.sound, G); this.pod = podModel(G, this.rocketMax); this.harp = harpModel(G, upgrades.winch | 0); this.models = { mg: this.mg, rocket: this.pod, harpoon: this.harp }; this.root.add(this.mg, this.pod, this.harp);
+    this.mg = mgModel(mission.gun.sound, G); this.pod = podModel(G, this.rocketMax); this.models = { mg: this.mg, rocket: this.pod }; this.root.add(this.mg, this.pod);
     this.muzzleFlash = new THREE.Sprite(new THREE.SpriteMaterial({ map: G.fx.dustTex, color: '#ffd27a', blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, fog: false })); this.muzzleFlash.visible = false; this.root.add(this.muzzleFlash);
     // the heart: the one glowing place on the storm where a hit counts double (the shader draws it into the funnel; these mark it on the gun)
     const sm = (color, order) => { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: G.fx.dustTex, color, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, fog: false })); s.visible = false; s.renderOrder = order; G.scene.add(s); return s; };
@@ -147,11 +135,11 @@ export class Gunner {
   get touch() { return this.G.input.usingTouch; }
 
   // ---- in and out ----
-  // why: auto / manual (your own turret), or harpoon / kill (a seat on `unit`, another crew member's vehicle)
+  // why: auto / manual (your own turret), or kill (the seat on `unit`, another crew member's vehicle)
   enter(why, unit = null) {
     const m = this.m, G = this.G, was = this.on;
     this.on = true; this.why = why; this.mount = unit; this.seatId = unit ? unit.role : 'rig'; this.lock = null; this.lockT = 0; this.locked = false; this.wasFiring = true; this.shotT = 0; this.eyeY = null; this.lastRef = null;
-    this.setWeapon(why === 'kill' ? 'rocket' : why === 'harpoon' ? why : 'mg', true); this.swapT = 0.35;
+    this.setWeapon(why === 'kill' ? 'rocket' : 'mg', true); this.swapT = 0.35;
     // you arrive looking at what you came to shoot
     this.placeSeam(0); this.eye(_o); _p.copy(this.weak).sub(_o);
     this.yaw = Math.atan2(_p.x, _p.z); this.pitch = clamp(Math.atan2(_p.y, Math.hypot(_p.x, _p.z)), FEEL.gunPitchMin, FEEL.gunPitchMax);
@@ -188,7 +176,7 @@ export class Gunner {
   // the seam drifts back and forth across the face of the band that is turned toward you
   placeSeam(dt) {
     const m = this.m, B = this.bandGeo(_bg); this.weakT += dt; if (!B) return false;
-    if (m.phase !== 'chase' && m.phase !== 'surge') { // the finale: one glowing place to put the harpoon, then the rocket. 2.29: it does not sit still
+    if (m.phase !== 'chase' && m.phase !== 'surge' && m.phase !== 'hold') { // the finale: one glowing place to put the rocket. 2.29: it does not sit still
       const tw = m.def.twist || {}, u = m.seatAt, face = Math.atan2(u.z - B.cz, u.x - B.cx), j = tw.jink || 0, t = this.weakT;
       this.weakR = this.heartSize(B, true); _w.copy(this.weak);
       const keep = this.sisNear && !this.sisNear.dead && Math.hypot(this.sisNear.storm.x - u.x, this.sisNear.storm.z - u.z) < 300 ? this.sisNear : null; // the same sister until she is out of reach: the pip must not jump between them
@@ -211,21 +199,20 @@ export class Gunner {
   zeroed(from, range, out) { this.eye(_z); this.dir(out); return out.multiplyScalar(range).add(_z).sub(from).normalize(); }
   // the finale's glow at time t on its band: it swings across the face turned toward you, and bobs
   glowAt(B, face, j, t, out) { const a = face + j * (Math.sin(t * 1.1) + 0.45 * Math.sin(t * 2.7 + 1)); return out.set(B.cx + Math.cos(a) * B.r, B.y + j * 10 * Math.sin(t * 1.9), B.cz + Math.sin(a) * B.r); }
-  // 2.29: where to put the sights so the harpoon (it drops) or the kill rocket (straight) meets the glow, where it will be when the
+  // 2.29: where to put the sights so the kill rocket meets the glow, where it will be when the
   // shot gets there. The glow's path is known, so it is played forward (with the storm's drift), not guessed from its velocity
   leadPoint() {
-    const m = this.m, harp = m.phase === 'stagger', kill = m.phase === 'kill'; this.leadOn = harp || kill; if (!this.leadOn) return null;
-    const sp = harp ? FEEL.harpoonSpeed : FEEL.killSpeed, g = harp ? FEEL.harpoonGravity : 0, G = this.glowB, s = m.storm; m.seatMuzzle(_e);
+    const m = this.m, kill = m.phase === 'kill'; this.leadOn = kill; if (!kill) return null;
+    const sp = FEEL.killSpeed, G = this.glowB, s = m.storm; m.seatMuzzle(_e);
     let t = this.weak.distanceTo(_e) / sp;
     for (let i = 0; i < 4; i++) {
       const T = this.weakT + t, q = this.hopping ? this.hopping : null; // (the Sisters' heart does not hop while a shot is in the air)
       if (q) m.satAt(q, t, this.lead);
       else if (G) { _bg2.cx = G.cx + s.vx * t; _bg2.cz = G.cz + s.vz * t; _bg2.y = G.y; _bg2.r = G.r; this.glowAt(_bg2, G.face, G.j, T, this.lead); }
       else this.lead.copy(this.weak).addScaledVector(this.weakV, t);
-      // the time to get there: it is launched high enough to drop onto it, so it covers the ground at sp cos(elevation), not sp
-      const dh = Math.hypot(this.lead.x - _e.x, this.lead.z - _e.z), el = Math.atan2(this.lead.y - _e.y + 0.5 * g * t * t, dh); t = dh / (sp * Math.cos(el));
+      t = this.lead.distanceTo(_e) / sp;
     }
-    this.leadT = t; this.lead.y += 0.5 * g * t * t; return this.lead;
+    this.leadT = t; return this.lead;
   }
   // put the sights on the lead (tests' aimers; never the player)
   aimAtLead(errDeg = 0, t = 0) {
@@ -317,13 +304,12 @@ export class Gunner {
     // the trigger
     const firing = input.firing || !!this.botFire, edge = firing && !this.wasFiring; this.wasFiring = firing;
     if (ph === 'kill') { if (edge && m.reload <= 0 && !m.cine) { if (m.killShot()) { this.recoil = 1.6; this.kick += 0.03; } else { G.audio.deny(); G.hud.deny('btn-fire'); } } }
-    else if (ph === 'stagger') { if (edge && !m.harpoonBusy) { if (!m.canFire) { this.say('CLOSING IN', 0.8); G.audio.deny(); G.hud.deny('btn-fire'); } else if (m.fireHarpoon()) { this.recoil = 1.6; this.kick += 0.03; } else G.hud.deny('btn-fire'); } }
     else if (ph !== 'chase') { /* nothing to shoot at between phases */ }
     else if (rocket) { if (edge) this.fireRocket(); }
     else if (firing && this.shotT <= 0) { this.shotT = m.gun.every / (this.odT > 0 ? FEEL.overdriveRate : 1); this.shoot(assist); }
     if (this.mg.userData.spin) { this.spinV += ((firing && !rocket ? 34 : 0) - this.spinV) * Math.min(1, dt * 6); this.mg.userData.spin.rotation.z += this.spinV * dt; }
     // the seam marker
-    const show = seam && m.storm.alive && (ph === 'chase' || ph === 'kill' || ph === 'stagger'); this.seam.visible = this.seamHot.visible = show;
+    const show = seam && m.storm.alive && (ph === 'chase' || ph === 'kill'); this.seam.visible = this.seamHot.visible = show;
     if (show) { const pulse = 1 + 0.16 * Math.sin(this.weakT * (ph === 'chase' ? 9 : 16)), sz = this.weakR * 1.6 * pulse; this.seam.position.copy(this.weak); this.seam.scale.set(sz, sz, 1); this.seamHot.position.copy(this.weak); this.seamHot.scale.set(sz * 0.36, sz * 0.36, 1); this.seam.material.opacity = m.inZone || ph !== 'chase' ? 0.95 : 0.4; }
   }
   muzzlePoint(out) { return out.copy(_o).addScaledVector(this.dir(_e), this.weapon === 'mg' ? 2.0 : 1.4).add(_e.set(0, -0.42, 0)); }
@@ -452,7 +438,7 @@ export class Gunner {
     const own = !this.mount, sh = fx.shakeAmt * 0.022 + (calm || !own ? 0 : Math.max(0, r.speedFrac - 0.6) * 0.012); if (sh > 0) { cam.position.x += (Math.random() - 0.5) * sh; cam.position.y += (Math.random() - 0.5) * sh; cam.position.z += (Math.random() - 0.5) * sh; }
     cam.rotation.set(this.pitch + (calm ? 0 : this.kick), this.yaw + Math.PI, calm || !own ? 0 : -(r.lean || 0) * 0.5, 'YXZ');
     // the weapon: drops away and comes back on a swap, kicks on every round, lags the sights a touch
-    const k = this.swapT, drop = (1 - k) * (1 - k) * 0.7, rk = calm ? 0 : this.recoil, mgOn = this.weapon === 'mg' || this.weapon === 'harpoon', g = this.models[this.weapon];
+    const k = this.swapT, drop = (1 - k) * (1 - k) * 0.7, rk = calm ? 0 : this.recoil, mgOn = this.weapon === 'mg', g = this.models[this.weapon];
     for (const key in this.models) this.models[key].visible = this.models[key] === g; this.root.visible = true;
     const tall = cam.aspect < 1; g.scale.setScalar(tall ? 0.6 : 1); // portrait: a narrow picture, so the weapon is drawn smaller to leave the same share of it clear
     g.position.set((calm ? 0 : this.swayX) * 0.6, (mgOn ? -0.5 : -0.56) * (tall ? 1.25 : 1) - drop - (calm ? 0 : this.swayY) * 0.4, (mgOn ? -1.3 : -1.34) + rk * (mgOn ? 0.035 : 0.09)); g.rotation.set((mgOn ? 0.13 : 0.12) + rk * 0.012 - drop * 0.5, (calm ? 0 : this.swayX) * 0.5, 0);
@@ -467,7 +453,7 @@ export class Gunner {
     const m = this.m; let z = null, soon = 1e9; this.botFire = false;
     if (m.phase !== 'chase') { // 2.29: the finale has no lock. It aims at the lead (a thumb with its error) and fires when it is on and the wall is open
       const A = this.G.botAim, err = A ? A.deg * 0.6 : (this.G.botLag ? 2 : 0); this.aimAtLead(err, this.weakT); this.botWait = (this.botWait || 0) + dt;
-      this.botFire = !this.wasFiring && this.botWait > (A ? A.delay + 0.5 : 0.4) && (m.phase !== 'kill' || m.coreOpen) && (m.phase !== 'stagger' || m.canFire); if (this.botFire) this.botWait = 0; return;
+      this.botFire = !this.wasFiring && this.botWait > (A ? A.delay + 0.5 : 0.4) && (m.phase !== 'kill' || m.coreOpen); if (this.botFire) this.botWait = 0; return;
     }
     else {
       for (const h of m.hz) if (h && h.state === 'fly' && h.h.dur - h.h.t < soon && h.h.t > 0.25 && m.willHit(h)) { soon = h.h.dur - h.h.t; z = h; } // it reads the ring: only a piece that will hit is worth leaving the seam for

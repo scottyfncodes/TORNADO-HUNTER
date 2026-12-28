@@ -8,7 +8,8 @@
 // sloppy (the 2.7 model: sights wander 12 m; kept for comparison). AIM=deg,delay,rest overrides thumb and novice;
 // TUNE=name:value,... overrides FEEL numbers for the run.
 // The driver follows the coach line, runs from the debris wall and (2.41) steers off anything marked to land on it; (2.44) circles
-// outside its reach with FIRE held when it is run down, drives into each anchor post in RESTRAIN and harpoons on the opening, and
+// outside its reach with FIRE held when it is held; (2.49) harpoons it as soon as it is in range, takes Winch's truck round to the
+// far side for the second line, changes to whichever vehicle a step needs, and
 // backs out of anything it is nosed into. (2.44) Each fight ends won, wrecked, slow (still getting somewhere at BUDGET s, default 480:
 // reported, not failed) or stuck (a watchdog: nothing changes for 60 s, or the truck stands still for 15 s of a minute in the
 // chase: failed). STALL=1 lifts the driver's foot, to see the watchdog catch it. AUDIT=1 prints a line every 5 s of each fight (and where the truck was if it crawled). SKILLS=sharp,novice ONLY=pete pick.
@@ -27,7 +28,7 @@ const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const PORT = 8000 + Math.floor(Math.random() * 900), URL = `http://127.0.0.1:${PORT}/`;
-const DRIVERS = (process.env.DRIVERS || 'chase').split(','); // 2.40: chase (at the storm, as ever), herd (between it and its town at the wheel), herd+ (and off the turret to do it)
+const DRIVERS = (process.env.DRIVERS || 'chase').split(','); // 2.40: chase (at the storm, as ever), herd (between it and its town at the wheel)
 const RIGS = (process.env.RIGS || 'mule').split(','), RUNS = +(process.env.RUNS || 8), BUDGET = +(process.env.BUDGET || 480), SKILLS = (process.env.SKILLS || 'sharp,thumb,novice').split(','), FAST = +(process.env.FAST || 6);
 const server = spawn('python3', ['-m', 'http.server', String(PORT), '--bind', '127.0.0.1'], { cwd: ROOT, stdio: 'ignore' });
 const AIM = { thumb: { deg: 3.5, delay: 0.4, rest: -0.7 }, novice: { deg: 5, delay: 0.5, rest: -0.6 } }; // degrees off, seconds to swing onto a new target, how often it is off the trigger (-1 never, 1 always)
@@ -49,21 +50,21 @@ export async function fight(page, { id, skill, seed, daily, rig = 'mule', fast =
     const P = scriptedPlayer(G, { skill, driver, AIM, STALL }), axes0 = P.axes0; // the scripted player (tests/bot.js)
     let nextLog = 0, slowT = 0, slowAt = m.time, dumped = false; const log = [];
     // 2.44: the watchdog. A fight that is getting somewhere is given the budget; one that is not is stopped as stuck, whatever the
-    // clock says: the storm's state (phase, band, its strength, posts held, its wind) unchanged for 60 s, or the truck stood still
-    // (under 3 m/s) for more than 15 s of the last 60 in the chase (not in RESTRAIN, where it stops in each post on purpose)
-    const sig = () => `${m.phase}|${m.stage}|${Math.round(m.hp)}|${s.bandsLeft}|${m.posts.filter((p) => p.done).length}|${m.runDown}|${Math.round(m.ai.wind * 20)}`;
+    // clock says: the storm's state (phase, band, its strength, lines in it, its wind, the vehicle) unchanged for 60 s, or the truck stood still
+    // (under 3 m/s) for more than 15 s of the last 60 in the chase (not dug in on the line in Winch's truck)
+    const sig = () => `${m.phase}|${m.stage}|${Math.round(m.hp)}|${s.bandsLeft}|${m.anchors.length}|${m.held}|${m.role}|${m.phase === 'hold' ? Math.round(m.holdT / 5) : 0}|${Math.round(m.ai.wind * 20)}`;
     let lastSig = sig(), sigAt = m.time, stuck = null, wdAt = m.time; const still = [];
     try {
       while (!m.result && !stuck && m.time < budget) {
         { const now = m.time, dt = Math.max(0, now - wdAt), r = m.rig; wdAt = now; const k = sig(); if (k !== lastSig) { lastSig = k; sigAt = now; }
-          if (m.phase === 'chase' && Math.hypot(r.vx, r.vz) < 3) still.push([now, dt]); while (still.length && still[0][0] < now - 60) still.shift();
+          if (m.phase === 'chase' && !m.dug && Math.hypot(r.vx, r.vz) < 3) still.push([now, dt]); while (still.length && still[0][0] < now - 60) still.shift();
           const stood = still.reduce((a, q) => a + q[1], 0);
           if (now - sigAt > 60) stuck = `no progress for 60 s (${lastSig})`; else if (stood > 15) stuck = `stood still ${stood.toFixed(1)} s of the last 60 in the chase at ${Math.round(r.x)},${Math.round(r.z)}`; }
         P.tick();
         { const r = m.rig, v = Math.hypot(r.vx, r.vz); slowT = v < 12 && m.view === 'drive' && m.phase === 'chase' ? slowT + (m.time - slowAt) : 0; slowAt = m.time;
           if (slowT > 5 && !dumped) { dumped = true; const near = []; G.world.near(r.x, r.z, 30, (o) => { near.push(`${o.type || o.kind || '?'}@${Math.round(Math.hypot(o.x - r.x, o.z - r.z))}m r${o.r} st${o.state}`); });
             log.push(`  STUCK ${m.time.toFixed(1)}: v ${v.toFixed(1)} forward ${r.speed.toFixed(1)} heading ${r.heading.toFixed(2)} surf ${r.surface} thr ${r.throttle} steer ${r.steerIn} grab ${!!m.grab} stun ${r.stun.toFixed(1)} near ${near.join(' ') || '-'}`); } }
-        if (m.time >= nextLog) { nextLog += 5; const r = m.rig; log.push(`${m.time.toFixed(0).padStart(4)} ${m.phase.padEnd(7)} stage ${m.stage} hp ${Math.round(m.hp)} wind ${m.ai.wind.toFixed(2)}${m.runDown ? ' RUNDOWN' : ''}${m.pursuit ? ' pursuit' : ''} d ${Math.round(m.dist)} hull ${Math.round(m.rig.hull)} v ${Math.round(Math.hypot(r.vx, r.vz))} at ${Math.round(r.x)},${Math.round(r.z)} surf ${r.surface} air ${r.air > 0 ? 1 : 0} stun ${r.stun > 0 ? r.stun.toFixed(1) : 0} axes ${(() => { const a = G.input.axes(); return a.steer.toFixed(1) + '/' + a.throttle.toFixed(1); })()} ${m.view}${m.phase === 'stagger' ? ` posts ${m.anchors.length}/${m.posts.length} guard ${m.guard} left ${m.staggerT.toFixed(0)}` : ''}`); }
+        if (m.time >= nextLog) { nextLog += 5; const r = m.rig; log.push(`${m.time.toFixed(0).padStart(4)} ${m.phase.padEnd(7)} stage ${m.stage} hp ${Math.round(m.hp)} wind ${m.ai.wind.toFixed(2)}${m.held ? ' HELD' : ''}${m.pursuit ? ' pursuit' : ''} d ${Math.round(m.dist)} hull ${Math.round(m.rig.hull)} v ${Math.round(Math.hypot(r.vx, r.vz))} at ${Math.round(r.x)},${Math.round(r.z)} surf ${r.surface} air ${r.air > 0 ? 1 : 0} stun ${r.stun > 0 ? r.stun.toFixed(1) : 0} axes ${(() => { const a = G.input.axes(); return a.steer.toFixed(1) + '/' + a.throttle.toFixed(1); })()} ${m.view}${m.phase === 'hold' ? ` ${m.role} lines ${m.anchors.length} guard ${m.guard} left ${m.holdT.toFixed(0)}` : ''}`); }
         await frame();
       }
       for (let i = 0; i < 4; i++) await frame();
@@ -77,7 +78,7 @@ export async function fight(page, { id, skill, seed, daily, rig = 'mule', fast =
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   try {
     await new Promise((r) => setTimeout(r, 600));
-    const browser = await chromium.launch(); const page = await browser.newPage({ viewport: { width: 844, height: 390 } });
+    const browser = await chromium.launch(); const page = await browser.newPage({ viewport: { width: 520, height: 240 } });
     const errors = []; page.on('pageerror', (e) => errors.push(String(e)));
     await page.goto(URL); await page.waitForFunction(() => window.__G && window.__G.ui && document.getElementById('loading').hidden && window.__G.world.groundReady, null, { timeout: 60000 });
     const rows = [];

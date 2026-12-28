@@ -5,14 +5,15 @@
 import * as THREE from '../vendor/three.module.min.js';
 import { FEEL, CREW, efLabel } from './config.js';
 import { money } from './hunt.js';
+import { ROLES } from './combat.js';
 
 const $ = (id) => document.getElementById(id);
 const _v = new THREE.Vector3();
 const overlap = (a, b) => { const A = a.getBoundingClientRect(), B = b.getBoundingClientRect(); return A.left < B.right && B.left < A.right && A.top < B.bottom && B.top < A.bottom; };
 // hit markers: a tick for a hit, a wider amber one for a critical, a green burst when it comes apart, grey when it did nothing
-const SEAT = { harpoon: 'Winch · harpoon truck', rocket: 'Sparks · rocket truck' };
-// 2.42: the hunt's five phases (Mission.step)
-const PHASES = ['chase', 'weaken', 'restrain', 'dorothy', 'kill'], PHASE_NAME = { chase: 'Chase', weaken: 'Weaken', restrain: 'Restrain', dorothy: 'Dorothy', kill: 'Kill shot' };
+const SEAT = { rocket: 'Sparks · rocket truck' };
+// 2.49: the hunt's five steps (Mission.step)
+const PHASES = ['chase', 'hold', 'weaken', 'dorothy', 'kill'], PHASE_NAME = { chase: 'Chase', hold: 'Hold', weaken: 'Weaken', dorothy: 'Dorothy', kill: 'Rocket' };
 const MARK = { hit: [1.0, 0.82, 130], crit: [1.5, 1.0, 190], kill: [1.95, 1.2, 320], weak: [0.8, 0.7, 110], far: [0.8, 0.7, 110] };
 
 export class Hud {
@@ -68,21 +69,21 @@ export class Hud {
     this.set('lunge', !!(m.tether && m.tether.dangerous), (v) => $('hud-storm').classList.toggle('lunge', v)); // and the lunges on top of it
     this.set('pips', s.bands.map((b) => (b.gone ? 'gone' : '')).join(','), (v) => v.split(',').forEach((c, i) => { this.pips[i].className = c; }));
     // one bar: the storm's strength while the guns work on it, then the window for whichever step comes next
-    // (2.41) while it runs from you the bar is its wind, draining as you stay on it; run down, it is its strength again
-    const ph = m.phase, run = m.pursuit, mode = ph === 'kill' || ph === 'dorothy' ? 'stagger' : ph === 'stagger' || ph === 'rip' ? 'open' : run ? 'wind' : '';
+    // (2.49) while it runs from you the bar is how near you are to harpoon range; on one line, how long that line will last
+    const ph = m.phase, run = m.pursuit, mode = ph === 'kill' || ph === 'dorothy' ? 'stagger' : ph === 'hold' || ph === 'rip' ? 'open' : run ? 'wind' : '';
     this.set('mode', mode, (v) => { const e = $('hud-storm'); e.classList.toggle('open', v === 'open'); e.classList.toggle('stagger', v === 'stagger'); e.classList.toggle('wind', v === 'wind'); });
-    // 2.42: the label is the phase you are in (the strip under the bar shows the five), and the bar is what that phase is about:
-    // its wind in the chase, its strength while you weaken it, the window for each step after
+    // the label is the step you are on, of five (the strip under the bar shows them)
     const step = m.step, idx = PHASES.indexOf(step);
-    this.set('stabLabel', step, (v) => { $('stab-label').textContent = PHASE_NAME[v] || v; });
+    this.set('stabLabel', step, (v) => { $('stab-label').textContent = `${idx + 1}/5 ${PHASE_NAME[v] || v}`; });
     this.set('track', idx + (m.result ? 10 : 0), () => { $('phase-track').querySelectorAll('i').forEach((e, i) => { e.className = m.result && m.result.won ? 'done' : i < idx ? 'done' : i === idx ? 'now' : ''; }); });
-    const fill = ph === 'won' ? 0 : ph === 'kill' ? m.killT / m.p.kill : ph === 'dorothy' ? 1 - m.phaseT / FEEL.dorothySeconds : ph === 'rip' ? m.hookT / m.p.hook : ph === 'stagger' ? m.staggerT / (m.staggerMax || m.p.stagger) : run ? m.ai.wind : m.shield;
+    const fill = ph === 'won' ? 0 : ph === 'kill' ? m.killT / m.p.kill : ph === 'dorothy' ? 1 - m.phaseT / FEEL.dorothySeconds : ph === 'rip' ? m.hookT / m.p.hook : ph === 'hold' ? m.holdT / m.holdMax : run ? 1 - (m.dist - m.ropeR) / 420 : m.shield;
+    this.set('slowed', !!m.slowed && s.alive, (v) => $('hud-storm').classList.toggle('slowed', v)); // what it tore up is costing it: its speed goes green
     this.set('stab', Math.round(Math.max(0, Math.min(1, fill)) * 100), (v) => { $('stab-fill').style.transform = `scaleX(${v / 100})`; });
     this.set('stabHit', ph === 'chase' && s.hit > 0.3, (v) => $('stab-bar').classList.toggle('hit', v));
     this.set('zone', ph === 'chase' && m.inZone, (v) => $('hud-storm').classList.toggle('inzone', v));
     // 2.40: where it is going, as a tracker reads it (the town it is after and how far it has to go, or that it is running, or
     // cornered), and what it has cost so far. Magenta when a town is close and in its path
-    const ai = m.ai, f = ai.focus, fd = f ? Math.hypot(f.x - s.x, f.z - s.z) : 0, free = ph === 'chase' || ph === 'surge';
+    const ai = m.ai, f = ai.focus, fd = f ? Math.hypot(f.x - s.x, f.z - s.z) : 0, free = m.pursuit || (ph === 'surge' && !m.held); // (2.49: held, it is going nowhere)
     const path = !s.alive ? 'Gone' : !free ? 'Held' : ai.mood === 'cornered' ? 'Cornered' : ai.mood === 'fleeing' ? 'Running' : f && f.kind === 'town' ? `${f.name} ${Math.max(0, Math.round(fd / 50) * 50)} m` : f ? 'Farmland' : 'Open country';
     this.set('path', path, (v) => { $('path-to').textContent = v; });
     this.set('pathTone', ai.mood === 'cornered' || (free && f && f.kind === 'town' && fd < 700) ? 'threat' : ai.mood === 'fleeing' ? 'running' : '', (v) => { $('storm-path').className = 'path ' + v; });
@@ -92,23 +93,25 @@ export class Hud {
       const a = m.actionState();
       this.set('alabel', a.label, (v) => { $('action-label').textContent = v; });
       this.set('ahint', a.hint || '', (v) => { $('action-hint').textContent = v; });
-      this.set('aready', (a.ready ? 1 : 0) + (a.ready && a.danger ? 2 : 0) + (a.hot ? 4 : 0), (v) => { const b = $('btn-action'); b.classList.toggle('ready', (v & 3) === 1); b.classList.toggle('danger', (v & 3) === 3); b.classList.toggle('hot', v >= 4); if ((v & 3) === 3) this.onReady && this.onReady(); });
+      this.set('aready', (a.ready ? 1 : 0) + (a.ready && a.danger ? 2 : 0) + (a.hot ? 4 : 0) + (a.switch ? 8 : 0), (v) => { const b = $('btn-action'); b.classList.toggle('ready', (v & 3) === 1); b.classList.toggle('danger', (v & 3) === 3); b.classList.toggle('hot', (v & 7) >= 4); b.classList.toggle('sw', v >= 8); if ((v & 3) === 3) this.onReady && this.onReady(); });
       this.set('afill', Math.round(a.fill * 20), (v) => { $('btn-action').style.setProperty('--k', v / 20); });
       this.set('afiring', !!a.hold && m.firing > 0, (v) => $('btn-action').classList.toggle('firing', v)); // 2.42: held, it fires
-      this.set('turret', m.phase === 'chase' && m.runDown && !m.result && !m.home && (!m.lesson || m.lesson.allows('turret')), (v) => $('btn-turret').classList.toggle('gone', !v));
+      this.set('turret', m.phase === 'chase' && m.held && !m.result && !m.home && (!m.lesson || m.lesson.allows('turret')), (v) => $('btn-turret').classList.toggle('gone', !v));
       this.set('boost', Math.round(r.boostCharge * 20), (v) => { $('btn-boost').style.setProperty('--k', v / 20); $('btn-boost').classList.toggle('ready', v >= 20); });
     }
     this.set('cine', !!m.cine, (v) => this.el.classList.toggle('cine', v));
     this.set('gun', gun, (v) => { this.ret.hidden = !v; if (!v) { $('pip').hidden = true; this.last.pip = false; } // (the lead pip is the sights': it goes with them)
       $('hud-speed').classList.toggle('auto', v); this.last.seat = null; $('rig-mph').hidden = false; $('mph-lbl').textContent = v ? 'mph · auto' : 'mph'; if (!v) { for (const k of this.marks) { k.on = false; k.e.hidden = true; } this.targetT = 0; } });
-    this.set('bus', !gun && !!m.home, (v) => { if (!gun) $('mph-lbl').textContent = v ? 'mph · Doc\'s bus' : 'mph'; }); // at the wheel of someone else's vehicle
+    // 2.49: the four vehicles: the one you are in, the one this step needs, and which are holding a line
+    const role = m.role, need = m.result ? role : m.need, can = m.canSwitch, tied = m.anchors.map((x) => x.by).join();
+    this.set('crew', `${role}|${need}|${can}|${tied}`, () => { for (const k of ROLES) { const e = $('crew-' + k), now = k === role; e.classList.toggle('now', now); e.classList.toggle('need', !now && k === need && can); e.classList.toggle('tied', tied.includes(k)); e.setAttribute('aria-pressed', now); } $('crew-bar').classList.toggle('off', !can); });
     if (gun) this.gunner(dt, m, g, camera);
     const gr = m.grab; this.set('grab', !!gr, (v) => { $('grab').hidden = !v; });
     if (gr) this.set('grabGot', Math.round(Math.min(1, gr.got / gr.need) * 40), (v) => { $('grab-got').style.transform = `scaleX(${v / 40})`; });
     const ga = !gun && m.phase === 'rip' && m.dropped && !m.cine; this.set('gauge', ga, (v) => { $('gauge').hidden = !v; if (v) $('gauge-sweet').style.width = `${FEEL.deploySweet * 100}%`; });
     if (ga) { this.set('needle', Math.round(m.needle * 120), (v) => { $('gauge-needle').style.transform = `translateX(${v * 2}px)`; }); this.set('gaugeIn', m.deploySweet(), (v) => $('gauge').classList.toggle('in', v)); this.set('drums', m.tries ? m.tries.drums : 0, (v) => { $('gauge-label').textContent = `DEPLOY ON THE GREEN · ${v} ${v === 1 ? 'DRUM' : 'DRUMS'}`; }); }
     // green: why the game just changed your seat (and how to get the wheel back). Magenta: you are losing it. Amber: do this
-    const line = m.coachLine(), n = m.seatNote, tone = n && (line === n.text || line === n.shown) ? 'seat' : /SKIP$/.test(line) ? '' : /CATCH|CLOSER|OUTRUN|GET INSIDE|ARMOUR|INCOMING|TAKE THE FIELD/.test(line) ? 'bad' : /FIRE|GLOW|KILL|BOOST|TAP GUNS|DEPLOY|ITS FOOT|SEAM|LOCK/.test(line) ? 'good' : '';
+    const line = m.coachLine(), n = m.seatNote, tone = /^SWITCH/.test(line) ? 'seat' : n && (line === n.text || line === n.shown) ? 'seat' : /SKIP$/.test(line) ? '' : /CATCH|CLOSER|OUTRUN|ARMOUR|INCOMING/.test(line) ? 'bad' : /FIRE|GLOW|BOOST|DEPLOY|ITS FOOT|LOCK|HARPOON|SLOWED|BEACON/.test(line) ? 'good' : '';
     this.set('coach', line, (v) => { $('hud-coach').textContent = v; }); this.set('coachTone', tone, (v) => { $('hud-coach').className = 'coach ' + v; });
     if (m.callout !== this.callObj) { this.callObj = m.callout; this.callAt = this.clock; } // when each call went up
     if (m.callout && m.callout !== this.burstCall && Math.abs(this.callAt - this.burstAt) < 0.15) this.burstCall = m.callout; // the call raised with a burst: the burst said it
@@ -132,7 +135,7 @@ export class Hud {
 
   // ---- the sights ----
   gunner(dt, m, g, camera) {
-    const kill = m.phase !== 'chase', w = g.weapon, rk = w !== 'mg', locks = w === 'rocket' || w === 'harpoon', a = g.aim, W = window.innerWidth, H = window.innerHeight; // kill: any finale seat, where the pad is one button
+    const kill = m.phase !== 'chase', w = g.weapon, rk = w !== 'mg', locks = w === 'rocket', a = g.aim, W = window.innerWidth, H = window.innerHeight; // kill: any finale seat, where the pad is one button
     this.set('wpn', rk, (v) => { this.ret.classList.toggle('rk', v); });
     // whose seat: your own speed while the truck drives itself, or the crew member and the vehicle you are sitting on
     this.set('seat', SEAT[g.seatId] || '', (v) => { $('rig-mph').hidden = !!v; $('mph-lbl').textContent = v || 'mph · auto'; });
@@ -141,18 +144,18 @@ export class Hud {
     const can = m.canFire, reach = kill ? a.kind === 'core' && can : a.kind === 'haz' || a.kind === 'sat' || ((a.kind === 'band' || a.kind === 'hide') && m.inZone);
     this.set('aim', kill && !can ? 'far' : !a.kind ? '' : !reach ? 'far' : g.locked || (a.crit && !rk) ? 'hot' : 'on', (v) => { this.ret.classList.toggle('on', v === 'on'); this.ret.classList.toggle('hot', v === 'hot'); this.ret.classList.toggle('far', v === 'far'); });
     this.set('lock', locks ? Math.round(Math.min(1, g.lockT / FEEL.rocketLockSeconds) * 12) : 0, (v) => { this.ret.style.setProperty('--lock', v / 12); });
-    const fin = m.phase === 'stagger' || m.phase === 'kill', note = g.noteT > 0 ? g.note : fin ? (!can ? 'CLOSING IN' : m.phase === 'kill' ? (m.coreOpen ? 'OPEN: FIRE' : 'WALL SHUT: WAIT') : 'PUT THE PIP ON THE GLOW') : g.locked ? 'LOCKED' : locks && g.lock ? 'LOCKING' : '';
+    const fin = m.phase === 'kill', note = g.noteT > 0 ? g.note : fin ? (!can ? 'CLOSING IN' : m.coreOpen ? 'OPEN: FIRE' : 'WALL SHUT: WAIT') : g.locked ? 'LOCKED' : locks && g.lock ? 'LOCKING' : '';
     this.set('note', note, (v) => { const e = $('ret-note'); e.hidden = !v; e.textContent = v; e.classList.toggle('hot', v === 'LOCKED' || v === 'OPEN: FIRE'); });
     const pipOn = g.leadOn && fin && can; this.set('pip', pipOn, (v) => { $('pip').hidden = !v; });
-    if (pipOn) { _v.copy(g.lead).project(camera); const px = Math.round((_v.x * 0.5 + 0.5) * W), py = Math.round((-_v.y * 0.5 + 0.5) * H); this.set('pipXY', _v.z < 1 ? px * 10000 + py : -1, () => { $('pip').style.transform = `translate(${px}px, ${py}px)`; }); this.set('pipOpen', m.phase === 'kill' ? m.coreOpen : true, (v) => $('pip').classList.toggle('open', v)); }
+    if (pipOn) { _v.copy(g.lead).project(camera); const px = Math.round((_v.x * 0.5 + 0.5) * W), py = Math.round((-_v.y * 0.5 + 0.5) * H); this.set('pipXY', _v.z < 1 ? px * 10000 + py : -1, () => { $('pip').style.transform = `translate(${px}px, ${py}px)`; }); this.set('pipOpen', m.coreOpen, (v) => $('pip').classList.toggle('open', v)); }
     // OVERDRIVE: fills with crits on the heart, fired from its own button (or Shift / R)
     this.set('odGone', fin || m.phase !== 'chase', (v) => { $('btn-od').classList.toggle('gone', v); });
     this.set('od', Math.round(g.od * 20) + (g.odT > 0 ? 100 : 0), (v) => { const b = $('btn-od'); b.style.setProperty('--k', v >= 100 ? 1 : v / 20); b.classList.toggle('ready', v === 20); b.classList.toggle('on', v >= 100); });
     if (this.targetT > 0) { this.targetT -= dt; if (this.targetT <= 0) this.set('tOn', false, () => { $('ret-info').hidden = true; }); }
     // the pad
-    this.set('fLabel', w === 'harpoon' ? 'Harpoon' : kill ? 'Kill shot' : 'Fire', (v) => { $('fire-label').textContent = v; });
-    const left = m.tries ? (m.phase === 'stagger' ? m.tries.harpoon : m.tries.rockets) : 0;
-    this.set('fHint', kill ? (m.phase === 'dorothy' ? 'AWAY' : !can ? 'CLOSING IN' : `${left} LEFT · ${Math.ceil(m.phase === 'stagger' ? m.staggerT : m.killT)} s`) : rk ? `ROCKET ${g.rockets}/${g.rocketMax}` : m.gun.name.toUpperCase(), (v) => { $('fire-hint').textContent = v; });
+    this.set('fLabel', kill ? 'Rocket' : 'Fire', (v) => { $('fire-label').textContent = v; });
+    const left = m.tries ? m.tries.rockets : 0;
+    this.set('fHint', kill ? (m.phase === 'dorothy' ? 'AWAY' : !can ? 'CLOSING IN' : `${left} LEFT · ${Math.ceil(m.killT)} s`) : rk ? `ROCKET ${g.rockets}/${g.rocketMax}` : m.gun.name.toUpperCase(), (v) => { $('fire-hint').textContent = v; });
     this.set('fState', kill ? (m.phase === 'kill' ? (can && m.coreOpen ? 3 : can ? 2 : 0) : can ? 3 : 0) : rk ? (g.locked ? 3 : g.rockets > 0 && g.reload <= 0 ? 1 : 0) : 1, (v) => { const b = $('btn-fire'); b.classList.toggle('ready', v === 1 || v === 2); b.classList.toggle('danger', v === 3); if (v === 3 && kill) this.onReady && this.onReady(); });
     this.set('sLabel', rk ? 'Gun' : 'Rockets', (v) => { $('swap-label').textContent = v; });
     this.set('sHint', kill ? '' : rk ? '' : `${g.rockets} LEFT`, (v) => { $('swap-hint').textContent = v; });

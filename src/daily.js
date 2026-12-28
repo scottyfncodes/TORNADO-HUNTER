@@ -36,8 +36,8 @@ export function extendStreak(streak, key) {
 export function liveStreak(streak, key = dayKey()) { return streak.last === key || streak.last === shiftDay(key, -1) ? streak.count : 0; }
 
 // a spoiler-free result: the storm, the grade, the time, and a row per phase. No route, no positions, no seed.
-//   rows: { chase: [...], guns: [...], harpoon: [...], dorothy: [...], kill: [...] }, each a list of 'g' | 'y' | 'r'
-const SQ = { g: '🟩', y: '🟨', r: '🟥' }, ICON = { chase: '🚚', guns: '🎯', harpoon: '🪝', dorothy: '📡', kill: '🚀' };
+//   rows: { chase: [...], harpoon: [...], guns: [...], dorothy: [...], kill: [...] }, each a list of 'g' | 'y' | 'r'
+const SQ = { g: '🟩', y: '🟨', r: '🟥' }, ICON = { chase: '🚚', harpoon: '🪝', guns: '🎯', dorothy: '📡', kill: '🚀' };
 export function clock(t) { const s = Math.max(0, Math.round(t)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; }
 export function shareText({ day, storm, letter, time, won, rows, saved }) {
   const [y, m, d] = day.split('-').map(Number), date = new Date(Date.UTC(y, m - 1, d)).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });

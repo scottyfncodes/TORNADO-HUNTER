@@ -88,7 +88,7 @@ export class Convoy {
       for (const sx of [1, -1]) { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: '#fff1c4', blending: THREE.AdditiveBlending, depthWrite: false, fog: false, transparent: true, opacity: 0.85 })); sp.position.set(sx * 0.75, 1.3, len / 2 + 0.3); sp.scale.setScalar(1.2); g.add(sp); lamps.push(sp); }
       const bc = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: AMBER, blending: THREE.AdditiveBlending, depthWrite: false, fog: false, transparent: true })); bc.position.set(...beacon); bc.scale.setScalar(1.6); g.add(bc);
       const sh = new THREE.Mesh(new THREE.CircleGeometry(1, 16), new THREE.MeshBasicMaterial({ color: '#000', transparent: true, opacity: 0.28, depthWrite: false, fog: false })); sh.rotation.x = -Math.PI / 2; sh.scale.set(1.6, len * 0.6, 1); sh.renderOrder = 1;
-      shadowed(g, low); scene.add(g, sh); this.units.push({ role, crew, eye, active: false, driven: false, g, sh, bc, side, back, x: 0, y: 0, z: 0, heading: 0, speed: 0, phase: Math.random() * 6 });
+      shadowed(g, low); scene.add(g, sh); this.units.push({ role, crew, eye, active: false, driven: false, anchored: false, tow: 0, charge: 1, g, sh, bc, side, back, x: 0, y: 0, z: 0, heading: 0, speed: 0, phase: Math.random() * 6 });
     }
   }
   // what the convoy owns is freed with it: each vehicle's geometry, its lamps' and beacon's sprite materials and its shadow (2.39:
@@ -111,9 +111,11 @@ export class Convoy {
   update(dt, t, rig, storm) {
     for (const u of this.units) {
       if (u.driven) continue; // you have its wheel
+      if (u.anchored) { u.speed = 0; const d = Math.atan2(storm.x - u.x, storm.z - u.z) - u.heading; u.heading += Math.atan2(Math.sin(d), Math.cos(d)) * Math.min(1, dt * 2); continue; } // 2.49: dug in, holding a line: it stands its ground and faces the storm
       const p = this.slot(u, rig), sd = Math.hypot(u.x - storm.x, u.z - storm.z), td = Math.hypot(p.x - storm.x, p.z - storm.z);
       let want = 0, dx = p.x - u.x, dz = p.z - u.z, dist = Math.hypot(dx, dz);
-      if (storm.alive && sd < FLEE) { dx = u.x - storm.x; dz = u.z - storm.z; dist = 60; want = 55; }            // it is coming: run
+      if (u.tow && storm.alive) { dx = storm.x - u.x; dz = storm.z - u.z; dist = sd; want = sd > u.tow * 0.8 ? Math.hypot(storm.vx, storm.vz) + 4 : 0; } // on the end of the first line, pulled along
+      else if (storm.alive && sd < FLEE) { dx = u.x - storm.x; dz = u.z - storm.z; dist = 60; want = 55; }            // it is coming: run
       else if (u.active && storm.alive) { dx = storm.x - u.x; dz = storm.z - u.z; dist = sd; want = sd > HOLD + 15 ? Math.min(72, 24 + (sd - HOLD) * 0.9) : 0; } // its phase: close to range, then hold still for the shot
       else if (!storm.alive || td > HOLD) want = dist < 1.5 ? Math.max(0, Math.hypot(rig.vx, rig.vz) * 0.98) : Math.min(98, Math.hypot(rig.vx, rig.vz) + dist * 1.4); // keep station
       // a windbreak in the way (2.37, src/windbreaks.js): make for its lane or round its end, and keep to that choice

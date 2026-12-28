@@ -26,7 +26,7 @@ export const FIGHT = (storm) => [
   [4, 'surge', { scene: 'mission', run: 1, storm, phase: 'surge', view: 'drive', stage: 1, hull: 0.84 }],
   [5, 'chase 2', { scene: 'mission', run: 1, storm, phase: 'chase', view: 'drive', inZone: false, stage: 1, hull: 0.84 }],
   [17, 'zone 2', { scene: 'mission', run: 1, storm, phase: 'chase', view: 'gun', inZone: true, stage: 1, hull: 0.6, threat: true }],
-  [8, 'stagger', { scene: 'mission', run: 1, storm, phase: 'stagger', view: 'gun', stage: 1, hull: 0.6, ramp: 3 }],
+  [8, 'stagger', { scene: 'mission', run: 1, storm, phase: 'hold', view: 'drive', stage: 1, hull: 0.6, ramp: 3 }],
   [13, 'rip', { scene: 'mission', run: 1, storm, phase: 'rip', view: 'drive', stage: 1, hull: 0.6, ramp: 5 }],
   [5, 'dorothy', { scene: 'mission', run: 1, storm, phase: 'rip', cine: 'pod', view: 'drive', stage: 1, hull: 0.6 }],
   [7, 'kill', { scene: 'mission', run: 1, storm, phase: 'kill', view: 'gun', stage: 1, hull: 0.6, ramp: 3 }],
@@ -136,7 +136,7 @@ try {
   const order = ['chase', 'zone', 'surge', 'stagger', 'rip', 'dorothy', 'kill', 'killcine', 'won', 'after'];
   ok(order.every((k) => live.seen.includes(k)), `the band missed part of the fight: heard ${live.seen.join(' > ')}`);
   ok(live.seen.indexOf('stagger') < live.seen.indexOf('rip') && live.seen.indexOf('rip') < live.seen.indexOf('kill') && live.seen.indexOf('kill') < live.seen.indexOf('won') && live.seen[live.seen.length - 1] === 'after', `the sections came in the wrong order: ${live.seen.join(' > ')}`);
-  ok(live.bpm.chase === 126 && live.bpm.stagger > 126 && live.bpm.after === 84, `tempo: chase ${live.bpm.chase}, with a band off ${live.bpm.stagger}, results ${live.bpm.after} (want 126, faster, 84)`);
+  ok(live.bpm.chase === 126 && live.bpm.surge > 126 && live.bpm.after === 84, `tempo: chase ${live.bpm.chase}, with a band off ${live.bpm.surge}, results ${live.bpm.after} (want 126, faster, 84)`); // (2.49: read as the band comes off; the harpoon comes before it now)
   ok(live.pausedNotes === 0, `paused, the band played ${live.pausedNotes} more notes`);
   ok(live.labels.join(' | ') === 'Sound on | Sound on, music off | Sound off | Sound on', `the Sound button reads ${live.labels.join(' | ')}`);
   ok(live.offNotes === 0 && live.offState === false && live.savedMusic === false && live.muted === true && live.backOn, `music off: ${live.offNotes} notes, on ${live.offState}, saved ${live.savedMusic}; sound off: muted ${live.muted}; back on: ${live.backOn}`);

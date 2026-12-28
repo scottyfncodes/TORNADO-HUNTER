@@ -6,17 +6,15 @@
 
 ## 0. The one-paragraph game
 
-You drive an overpowered storm truck at 140 mph after a super tornado doing a hundred and jinking like it knows you are there. A fight has five phases:
+You drive an overpowered storm truck at 140 mph after a super tornado that runs as fast as you do and jinks like it knows you are there. You have four vehicles and jump between them. A hunt has five steps:
 
-1. **Chase (the wheel).** It runs, and looks back at you. Stay on it and it tires; fall away and it gets its wind back. It reaches into the plains for cars, trees and cows and throws them at where you are going; a fresh one swipes at a truck on its tail. Run it down.
-2. **Weaken (the wheel, or the turret).** Run down, it turns to fight. Hold FIRE and keep driving: the turret tracks its heart, its guard takes most of it, and just after it attacks (a throw, a swipe, a slam, a grab) it is open. Once it tries to break away.
-3. **Restrain (the wheel).** Weakened, it reels, and anchor posts stand round it. Drive into each and harpoon it from there while its guard is down: a line from every side, and it struggles against them.
-4. **DOROTHY (Doc's bus).** You take the wheel of the science bus and drive it right up to the foot of the restrained funnel, past its lunges, and deploy her.
-5. **Kill shot (Sparks' rocket truck).** The core opens when it roars. One rocket into it, and it comes apart.
+1. **Chase it (your rig).** It is as fast as you or faster. Tearing something up slows it: that is when you catch it. In range, harpoon it.
+2. **Hold it (Winch's truck).** One line only drags you along. Switch to Winch, get round to its far side and put a second line in it.
+3. **Weaken it (your rig).** Held from both sides it cannot run, and it goes wild. Switch back and hold FIRE from outside its reach.
+4. **DOROTHY (Doc's bus).** Switch to Doc, drive her to its foot past its lunges, and deploy her.
+5. **Rocket (Sparks' truck).** Switch to Sparks. The core opens when it roars. One rocket into it, and it comes apart.
 
-(Until 2.41 the turret came up the moment you were in range and was the whole of phase 2, and the harpoon was one shot from Winch's truck: see *The creature and the five phases*.)
-
-Bigger storms shed their outer bands to gunfire first: each one answers with a wall of debris and a bolt, and you chase again. Phases 3 to 5 happen once, on the last band, as the finale.
+Bigger storms shed their outer bands in step 3: each answers with a wall of debris, and the biggest snap Winch's line once, so it is step 2 again. (The steps before 2.49: *The creature and the five phases*. Why they changed: *The hunt in five steps*.)
 
 The storm is not a target dummy. It is a 150-mph natural disaster with an attitude.
 
@@ -42,6 +40,8 @@ Kept from version 1: the three storms and their names, the the storm's phases (i
 ---
 
 ## 2. The loop
+
+*(2.49 re-ordered the fight and gave you the vehicles: the steps, the switching and the race are in [The hunt in five steps](#the-hunt-in-five-steps-249). Where this section and that one differ, that one is right; the harpooned storm's lunges, the autodrive and the turret's rules below still hold.)*
 
 **HUNT → CHASE → SURVIVE → ATTACK → ESCAPE → REENGAGE → DESTROY**
 
@@ -145,7 +145,7 @@ The results screen reads the fight back in six numbers, the ones a grade is made
 | Part | Weight | Full marks | Nothing |
 |---|---|---|---|
 | Damage prevented | 40% (new in 2.40) | 90% of what it would have done unopposed | 20% |
-| Time | 15% (35%) | at par (2.44: Pete 117 s, Agnes 164, the Sisters 176, Old Midnight 156, the sharp gunner's median in whole five-phase fights with the short first chase; 2.41: Pete 68 s, Agnes 100, the Sisters 120, Old Midnight 95, with the pursuit; until 2.41 45, 78, 80, 76): Pete 45 s, Agnes 78 s, the Sisters 80 s, a clean fight by a gunner who never misses (40, 72 and 75 until 2.11) | 3 times par (2.2 until 2.11) |
+| Time | 15% (35%) | at par (2.49: Pete 101 s, Agnes 111, the Sisters 130, Old Midnight 98, the sharp gunner's median over the re-ordered fight; 2.44: Pete 117 s, Agnes 164, the Sisters 176, Old Midnight 156, the sharp gunner's median in whole five-phase fights with the short first chase; 2.41: Pete 68 s, Agnes 100, the Sisters 120, Old Midnight 95, with the pursuit; until 2.41 45, 78, 80, 76): Pete 45 s, Agnes 78 s, the Sisters 80 s, a clean fight by a gunner who never misses (40, 72 and 75 until 2.11) | 3 times par (2.2 until 2.11) |
 | Hull left | 15% (25%) | all of it | none |
 | Accuracy | 10% (15%) | 85% of turret rounds on something you can hurt | 20% (30% until 2.11) |
 | Critical hits | 12% (15%) | a share of turret rounds: Pete 90% (55% until 2.28, when his heart was too small for a thumb), Agnes 85%, the Sisters 60%, Old Midnight 90% critical (a count until 2.13, Pete 170, Agnes 360, the Sisters 275, which a faster gun ran up for the same aim) | none |
@@ -180,6 +180,32 @@ One storm a day, the same for everyone. The day is the date in America/Denver; i
 The Daily Storm opens on the title once the first storm has been beaten, so nobody's first fight is The Sisters.
 
 ---
+
+## The hunt in five steps (2.49)
+
+The report, from a person playing it: *not clear what I'm supposed to be doing*. And what they wanted: a storm that runs as fast as you, slowed by its own destruction; vehicles you switch between yourself; and an order that makes sense to say out loud: chase it and harpoon it with one, hold it with two, it goes wild, shoot it from another, then DOROTHY, then the rocket. Each complaint had a cause:
+
+| It was | Now |
+|---|---|
+| The harpoon, the thing you catch a storm with, came third, after the guns | It is how you catch it: step 1 ends with it |
+| "Run it down" was a hidden number (its wind) draining while you were near | A distance you can see: a ring on the ground, metres on the button, HARPOON lit when you are in it |
+| It ran at its own speed, well under yours, and a chase was a wait | It runs at yours (below) |
+| The game put you in other vehicles, when it chose | You switch, when you choose, and it never does it for you |
+| The line under the storm shared itself between lessons, seat reasons and hints, at 13 px with no plate | One instruction, always the next thing to do, a size up on its own plate; the button and the vehicle it means light up with it |
+
+**The race** (`RACE` in `src/config.js`). Fresh, every storm's pace is your truck's top speed where you are driving it (a field's in a field, a road's on a road), times its own `pace`: 1.10 for Pete and Agnes, 1.12 for the Sisters, 1.16 for Midnight. So flat out behind it you lose ground. What closes the gap:
+
+- **What it tears up.** A house costs it 24% of its speed, a church, a tower or an elevator 45%, up to 62%; it lasts 1.3 s and wears off over the next few. The plate's mph turns green, and IT SLOWED! says it once.
+- **Boost**, the inside of its corners, a road when it is in the field, and getting in front of the turn it has painted (CUT IT OFF: 30%).
+- **Time.** After 40 s of a chase it wears down, to 84% by 95 s, and more than 480 m ahead it looks back and waits: it can always be caught.
+
+**The two lines.** The first goes in from anywhere inside the ring (72% of the zone). It drags the truck that holds it at half its running speed, and the line lasts 34 s (Winch's perk and upgrades add to it). The second has to come from the far side, 100 degrees round or more: a green beacon stands there. Pete lets you; the others swat a harpoon fired into their guard, so wait for the arm to drop. Line gone, it runs again with some of its wind back.
+
+**Held, it is worse.** Your rig's line goes to a stake so the rig is free. It attacks from 1.15 times as often at full strength to 2.1 times at the end, thrashing on the lines, and storms with three bands snap Winch's after the first one tears.
+
+**The vehicles.** Four chips beside the pad (above it upright), or keys 1 to 4: Rig, Winch, Doc, Sparks. Amber is the one you are in, green is the one this step needs, a red dot marks one holding a line. When you are in the wrong one the big button is the switch, so one thumb can play the whole hunt. They share one hull. The one you leave keeps up on its own. The clocks on DOROTHY and the rocket run only while you are in the seat for them. You cannot switch in mid-shot, in its grip, with DOROTHY on the ground or in a cinematic.
+
+**Found on the way.** A second line landing in the middle of a swipe left the swipe unfinished and the storm never attacked again for the rest of the band; it ends with the line now. DOROTHY's gauge drew its green zone outside its own bar (a style meant for the storm's plate reached it): anyone deploying on the green was aiming at a target drawn in the wrong place. Agnes's foot leans off DOROTHY's ring, and a bus driven straight at her was hurt before it could set her down: touching the foot now counts, unless she is already lunging at you (a windup is still only a warning). Both lines were first tied on the heart itself, across the thing you aim at: they are tied under it.
 
 ## Black on a phone (2.48.1)
 
@@ -460,6 +486,8 @@ Nothing a player sees or plays changed. The browser simulations (`tests/firstmin
 
 ## The first storm teaches (2.43)
 
+*(2.49 changed the order of the fight, how you change vehicle and what the harpoon is for: [The hunt in five steps](#the-hunt-in-five-steps-249) is right where this differs.)*
+
 *One thing at a time, on the line under the storm.*
 
 **What a new player met (measured on 2.42).** The first storm was played start to finish through the game's own touch input on an iPhone-sized landscape screen (844×390) with a fresh save, by a scripted player that knows nothing: it steers at what it can see (the storm, a post, the green ring), swerves off circles marked where it is going, and does what the coach line and the big button say. What it was told:
@@ -498,6 +526,8 @@ On 2.42 the same player was wrecked in WEAKEN both times it was run (at 64 s and
 The scripted player is worse than a person at dodging (it swerves only from what will hit it), so the grades are a floor, not a target. The lines fit a 375-wide phone in portrait on one line (the coach line is set 0.07 em tighter there). `tests/lesson.test.mjs` holds the order, the minimum and maximum, that a lesson's clock runs only while it is read, the gates, and that no lesson is left behind in a phase already past.
 
 ## The creature and the five phases (2.42)
+
+*(2.49 changed the order of the fight, how you change vehicle and what the harpoon is for: [The hunt in five steps](#the-hunt-in-five-steps-249) is right where this differs.)*
 
 *Twister meets Monster Hunter meets Mad Max. The tornado is the villain, and it acts like one.*
 
@@ -719,6 +749,8 @@ Left alone, on purpose: the speed feel. The lens widens 16 degrees at road top s
 
 ## 4. The arsenal
 
+*(2.49 changed the order of the fight, how you change vehicle and what the harpoon is for: [The hunt in five steps](#the-hunt-in-five-steps-249) is right where this differs.)*
+
 Protecting the truck and hurting the storm are different jobs done by different weapons. Bullets do not kill tornadoes.
 
 | Weapon | Who fires | Job | Limits |
@@ -780,6 +812,8 @@ The reticle is the weapon: an open cross for the gun, corner brackets with a rin
 ---
 
 ## 5. Controls and HUD
+
+*(2.49 changed the order of the fight, how you change vehicle and what the harpoon is for: [The hunt in five steps](#the-hunt-in-five-steps-249) is right where this differs.)*
 
 **Landscape iPhone, two thumbs.** Portrait works too.
 
@@ -849,6 +883,8 @@ Each band the storm loses makes it 6% faster; the music goes with it, 4% a band.
 ---
 
 ## 6. The storms
+
+*(2.49 changed the order of the fight, how you change vehicle and what the harpoon is for: [The hunt in five steps](#the-hunt-in-five-steps-249) is right where this differs.)*
 
 | Storm | Speed | Stages | Temperament |
 |---|---|---|---|

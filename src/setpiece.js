@@ -61,7 +61,7 @@ export class SetPiece {
   // ---- can it come now, and where ----
   eligible() {
     const m = this.m, G = this.G, w = G.weather, r = m.rig;
-    if (!this.planned || this.state !== 'idle' || m.result || m.phase !== 'chase' || m.view !== 'drive' || m.home) return false;
+    if (!this.planned || this.state !== 'idle' || m.result || !m.pursuit || m.phase !== 'chase' || m.view !== 'drive' || m.home) return false; // (2.49: the pursuit's: once it is on a line there is enough going on)
     if (m.time < SP.after || m.surge || m.windWait > 0 || m.wind || m.time - m.seatT < 1.5) return false;
     if (w && (w.spell > 0 || w.nextHail < SP.hailClear)) return false; // never with a hail core, and not with one about to arrive
     return Math.hypot(r.vx, r.vz) > SP.minSpeed;

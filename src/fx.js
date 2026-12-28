@@ -327,7 +327,7 @@ export class Fx {
     for (let s = 0; s <= SEG; s++) {
       const u = s / SEG; _c.lerpVectors(a, b, u); const arch = Math.sin(u * Math.PI); _c.y -= sag * arch; _c.y += Math.sin(u * 30 + t * 60) * vib * arch;
       const gy = this.ground(_c.x, _c.z) + 0.4; if (_c.y < gy) _c.y = gy;
-      _b.subVectors(this.camera.position, _c); _a.crossVectors(_d, _b).normalize().multiplyScalar((0.11 + u * 0.42 + (tension > 1 ? 0.12 : 0)) * w);
+      _b.subVectors(this.camera.position, _c); _a.crossVectors(_d, _b).normalize().multiplyScalar(Math.min((0.11 + u * 0.42 + (tension > 1 ? 0.12 : 0)) * w, _b.length() * 0.01)); // (2.49: never wider than this to the eye: a line staked beside the camera was a wedge across the screen)
       pos.setXYZ(s * 2, _c.x - _a.x, _c.y - _a.y, _c.z - _a.z); pos.setXYZ(s * 2 + 1, _c.x + _a.x, _c.y + _a.y, _c.z + _a.z);
     }
     pos.needsUpdate = true;

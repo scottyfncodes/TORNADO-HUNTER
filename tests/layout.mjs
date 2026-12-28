@@ -15,7 +15,7 @@ const { chromium } = require('playwright');
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const PORT = 8000 + Math.floor(Math.random() * 900), URL = `http://127.0.0.1:${PORT}/`;
 const SHOTS = process.env.SHOTS || '';
-const SIZES = [[667, 375], [844, 390], [390, 844]], PERF_SIZES = [...SIZES, [375, 667]]; // the readout also on a short phone (2.34)
+const SIZES = [[667, 375], [844, 390], [390, 844], [390, 664]], PERF_SIZES = [...SIZES, [375, 667]]; // the readout also on a short phone (2.34); 390x664 (2.49): upright in Safari with its bars showing
 const server = spawn('python3', ['-m', 'http.server', String(PORT), '--bind', '127.0.0.1'], { cwd: ROOT, stdio: 'ignore' });
 const fails = []; let checks = 0;
 const ok = (cond, msg) => { checks++; if (!cond) { fails.push(msg); console.log('  FAIL', msg); } };
@@ -38,19 +38,19 @@ export const STATES = {
   lesson: async () => { // 2.43: the first storm's longest lesson on the line, with a crew bark and a callout up
     const G = window.__G, { STORMS } = await import('/src/config.js'); G.startMission(STORMS[0], { coach: true }); const m = G.mission;
     for (let i = 0; i < 10; i++) await new Promise((r) => requestAnimationFrame(r));
-    m.runDown = true; m.lesson.i = 4; m.lesson.t = 0; m.seatNote = null; m.call('IT IS OPEN: FIRE', 'good', 9, 2); m.bark = { name: 'Doc Vane', text: 'It is doing a hundred and climbing. I was right.' }; m.barkT = 9;
+    G.debug.pinned(); m.leaveUnit(); m.lesson.i = 4; m.lesson.t = 0; m.seatNote = null; m.call('IT IS OPEN: FIRE', 'good', 9, 2); m.bark = { name: 'Doc Vane', text: 'It is doing a hundred and climbing. I was right.' }; m.barkT = 9;
   },
   gun: async () => { // on the gun, put there by the game: the reason and the way back
     const G = window.__G, { STORMS } = await import('/src/config.js'); G.startMission(STORMS[2]); const m = G.mission;
     for (let i = 0; i < 10; i++) await new Promise((r) => requestAnimationFrame(r));
-    m.enterGun('auto'); m.bark = { name: 'June Bug', text: 'Guns are hot. Nobody tell my mom.' }; m.barkT = 9; m.seatNote.at = m.time - 2; m.call('DEBRIS FIELD', 'bad', 9, 3);
+    G.debug.pinned(); m.enterGun('auto'); m.bark = { name: 'June Bug', text: 'Guns are hot. Nobody tell my mom.' }; m.barkT = 9; m.seatNote.at = m.time - 2; m.call('DEBRIS FIELD', 'bad', 9, 3); document.getElementById('ret-info').hidden = false; // (and what it is hitting, named under the sights)
   },
   skip: async () => { // the DOROTHY ride, already seen: TAP TO SKIP
     const G = window.__G, { STORMS } = await import('/src/config.js'); G.save.s.seen = { dorothy: true, kill: true };
     G.tetherSeed = 3; G.startMission(STORMS[0]); G.fast = 6; const m = G.mission, s = m.storm, frame = () => new Promise((r) => requestAnimationFrame(r));
-    while (s.bandsLeft > 1) { while (m.phase !== 'chase') await frame(); m.damageStorm(m.hp + 1, { x: s.x, y: 40, z: s.z }); }
-    while (m.phase !== 'chase') await frame(); m.damageStorm(m.hp + 1, { x: s.x, y: 40, z: s.z });
-    while (m.phase !== 'rip') { if (m.phase === 'stagger' && !m.harpoonFly) G.debug.harpoon(); await frame(); }
+    while (s.bandsLeft > 1) { while (!G.debug.pinned()) await frame(); m.damageStorm(m.hp + 1, { x: s.x, y: 40, z: s.z }); }
+    while (!G.debug.pinned()) await frame(); m.damageStorm(m.hp + 1, { x: s.x, y: 40, z: s.z });
+    while (m.role !== 'dorothy') { G.debug.seat(); await frame(); }
     m.rig.place(s.ax + m.dropR + 2, s.az, -Math.PI / 2, G.world); while (!m.dropped) await frame();
     G.fast = 1; while (!m.deploySweet()) await frame(); m.act(); for (let i = 0; i < 40; i++) await frame(); G.fx.stopT = 1e9;
   },
@@ -58,7 +58,7 @@ export const STATES = {
 
 // a fight played straight to its results screen (bands shed by the test, the finale's steps taken as soon as they open)
 const FINISH = `async (m, G) => { const s = m.storm, frame = () => new Promise((r) => requestAnimationFrame(r)); G.fast = 6;
-  while (!m.result) { if (m.phase === 'chase') { m.stats.close += 1; m.damageStorm(m.hp + 1, { x: s.x, y: 40, z: s.z }); } else if (m.phase === 'stagger' && !m.harpoonFly) G.debug.harpoon(); else if (m.phase === 'rip') { if (!m.dropped) { m.rig.place(s.ax + m.dropR + 2, s.az, -Math.PI / 2, G.world); m.home.place(s.ax - 140, s.az, Math.PI / 2, G.world); } else if (m.deploySweet()) m.act(); } else if (m.phase === 'kill' && m.reload <= 0 && m.coreOpen) { m.stats.rounds = 940; m.stats.fired = 702; m.stats.crits = 241; m.rig.hull = m.rig.hullMax * 0.71; m.time = 88.4; G.debug.fire(); } await frame(); } // a believable fight for the numbers on the screen, set before the grade is worked out
+  while (!m.result) { if (G.debug.pinned()) { m.stats.close += 1; m.damageStorm(m.hp + 1, { x: s.x, y: 40, z: s.z }); } else if (m.phase === 'rip') { if (m.role !== 'dorothy') G.debug.seat(); else if (!m.dropped) { m.rig.place(s.ax + m.dropR + 2, s.az, -Math.PI / 2, G.world); m.home.place(s.ax - 140, s.az, Math.PI / 2, G.world); } else if (m.deploySweet()) m.act(); } else if (m.phase === 'kill' && m.role !== 'rocket') G.debug.seat(); else if (m.phase === 'kill' && m.reload <= 0 && m.coreOpen) { m.stats.rounds = 940; m.stats.fired = 702; m.stats.crits = 241; m.rig.hull = m.rig.hullMax * 0.71; m.time = 88.4; G.debug.fire(); } await frame(); } // a believable fight for the numbers on the screen, set before the grade is worked out
   while (!G.resultShown) await frame(); G.fast = 1; }`;
 Object.assign(STATES, {
   // the title once the Daily Storm is open: today's storm, the streak, how today went
@@ -85,12 +85,15 @@ Object.assign(STATES, {
     const g = m.gn, e = G.camera.position, dx = z.h.x - e.x, dy = z.h.y - e.y, dz = z.h.z - e.z; g.yaw = Math.atan2(dx, dz) + 0.28; g.pitch = Math.atan2(dy, Math.hypot(dx, dz)) - 0.12; // the sights beside it, as a thumb chasing it would have them
     for (let i = 0; i < 3; i++) await frame(); G.setpiece = undefined; G.fx.stopT = 1e9;
   },
-  // the harpoon seat while Winch's truck is still closing to range: no lock, the reason on the coach line and the button
-  closing: async () => {
-    const G = window.__G, { STORMS } = await import('/src/config.js'), frame = () => new Promise((r) => requestAnimationFrame(r)); G.setpiece = 'never'; G.startMission(STORMS[0]); G.fast = 4; const m = G.mission, s = m.storm, u = m.convoy.unit('harpoon');
-    while (s.bandsLeft > 1) { while (m.phase !== 'chase') await frame(); m.damageStorm(m.hp + 1, { x: s.x, y: 40, z: s.z }); }
-    while (m.phase !== 'chase') await frame(); u.x = s.x + 430; u.z = s.z; m.damageStorm(m.hp + 1, { x: s.x, y: 40, z: s.z }); G.fast = 1;
-    G.bot = true; const t0 = m.time; while (m.time - t0 < 2.4 && m.phase === 'stagger') await frame(); G.bot = false; G.setpiece = undefined; G.fx.stopT = 1e9;
+  // 2.49: one line in, still in the rig: the switch to Winch asked for by the line, the chip and the big button at once
+  switch: async () => {
+    const G = window.__G, { STORMS } = await import('/src/config.js'), frame = () => new Promise((r) => requestAnimationFrame(r)); G.setpiece = 'never'; G.startMission(STORMS[2]); G.fast = 4; const m = G.mission;
+    await frame(); m.lineHit('rig', false); while (!(m.canSwitch && m.phaseT > 2)) await frame(); m.bark = { name: 'Winch Okafor', text: 'Cable is greased. Do not embarrass it.' }; m.barkT = 9; m.call('THE LINE IS GOING', 'bad', 9, 3); G.fast = 1; G.setpiece = undefined; G.fx.stopT = 1e9;
+  },
+  // in Winch's truck, going round to the beacon
+  winch: async () => {
+    const G = window.__G, { STORMS } = await import('/src/config.js'), frame = () => new Promise((r) => requestAnimationFrame(r)); G.setpiece = 'never'; G.startMission(STORMS[1]); G.fast = 4; const m = G.mission;
+    await frame(); m.lineHit('rig', false); while (!m.canSwitch) await frame(); m.act(); const t = m.time; while (m.time - t < 2.5) await frame(); G.fast = 1; G.setpiece = undefined; G.fx.stopT = 1e9;
   },
   'results-lost': async () => { const G = window.__G, { STORMS } = await import('/src/config.js'); G.startMission(STORMS[2]); const m = G.mission; for (let i = 0; i < 20; i++) await new Promise((r) => requestAnimationFrame(r)); m.rig.hull = 5; m.rig.immune = 0; m.hurt(20); while (!G.resultShown) await new Promise((r) => requestAnimationFrame(r)); },
 });
@@ -115,7 +118,7 @@ function audit() {
     const r = e.getBoundingClientRect(); if (r.width && (r.left < -1 || r.right > W + 1)) out.off.push(`text "${n.textContent.trim().slice(0, 24)}" ${Math.round(r.left)}..${Math.round(r.right)}`);
   }
   // the HUD: none of these may overlap each other
-  const ids = ['hud-hull', 'hud-speed', 'hud-storm', 'btn-pause', 'hud-coach', 'hud-callout', 'hud-bark', 'btn-boost', 'btn-action', 'btn-fire', 'btn-swap', 'btn-drive'];
+  const ids = ['hud-hull', 'hud-speed', 'hud-storm', 'btn-pause', 'hud-coach', 'hud-callout', 'hud-bark', 'btn-boost', 'btn-action', 'btn-fire', 'btn-swap', 'btn-drive', 'btn-turret', 'btn-od', 'gauge', 'ret-info', 'crew-rig', 'crew-harpoon', 'crew-dorothy', 'crew-rocket'];
   // a mark for a piece that will hit must be clear of the plates along the top and of the coach line
   for (const e of document.querySelectorAll('#marks i.hit')) { if (e.hidden) continue; const r = e.getBoundingClientRect(); for (const id of ['hud-storm', 'hud-coach', 'hud-hull', 'hud-speed']) { const B = document.getElementById(id).getBoundingClientRect(); if (shown(document.getElementById(id)) && r.left < B.right && B.left < r.right && r.top < B.bottom && B.top < r.bottom) out.overlap.push(`hit mark / ${id}`); } }
   const boxes = ids.map((id) => { const e = document.getElementById(id); return e && shown(e) && !document.getElementById('hud').hidden ? [id, e.getBoundingClientRect()] : null; }).filter(Boolean);
@@ -126,7 +129,7 @@ function audit() {
   // ?perf (2.33): the readout is clear of every plate, button and line of the HUD, the sights and the title's own REC
   const P = document.getElementById('perf');
   if (P) { const A = P.getBoundingClientRect(); out.perf = { n: [...P.querySelectorAll('b')].map((b) => parseFloat(b.textContent.replace(/[^0-9.]/g, ''))) };
-    for (const id of [...ids, 'btn-od', 'hud-rec', 'hud-right', 'gauge', 'grab', 'reticle']) { const e = document.getElementById(id) || document.querySelector('.' + id); if (!e || !shown(e) || document.getElementById('hud').hidden) continue; const B = e.getBoundingClientRect(), x = Math.min(A.right, B.right) - Math.max(A.left, B.left), y = Math.min(A.bottom, B.bottom) - Math.max(A.top, B.top); if (x > 1 && y > 1) out.overlap.push(`perf / ${id} (${Math.round(x)}x${Math.round(y)})`); }
+    for (const id of [...ids, 'hud-rec', 'hud-right', 'grab', 'reticle']) { const e = document.getElementById(id) || document.querySelector('.' + id); if (!e || !shown(e) || document.getElementById('hud').hidden) continue; const B = e.getBoundingClientRect(), x = Math.min(A.right, B.right) - Math.max(A.left, B.left), y = Math.min(A.bottom, B.bottom) - Math.max(A.top, B.top); if (x > 1 && y > 1) out.overlap.push(`perf / ${id} (${Math.round(x)}x${Math.round(y)})`); }
     for (const e of document.querySelectorAll('.rec-title, #title:not([hidden]) .title-block, .screen:not([hidden]) button')) { if (!shown(e)) continue; const B = e.getBoundingClientRect(), x = Math.min(A.right, B.right) - Math.max(A.left, B.left), y = Math.min(A.bottom, B.bottom) - Math.max(A.top, B.top); if (x > 1 && y > 1) out.overlap.push(`perf / ${e.id || e.className} (${Math.round(x)}x${Math.round(y)})`); }
     if (A.left < -0.5 || A.top < -0.5 || A.right > W + 0.5 || A.bottom > H + 0.5) out.off.push(`perf at ${Math.round(A.left)},${Math.round(A.top)}`); }
   // the title: its block never runs into the credit at the bottom
@@ -145,7 +148,7 @@ export async function run(states = Object.keys(STATES), shots = SHOTS, query = '
     if (query) ok(off.el && !off.reset, `${w}x${h}: ?perf did not put the readout up`); else ok(!off.el && off.reset, `${w}x${h}: the perf readout is in the page without ?perf`);
     for (const name of states) {
       await page.evaluate(`(${STATES[name].toString().replace('FINISH_FN', FINISH)})()`);
-      if (['drive', 'gun', 'elevator', 'lines', 'threat', 'closing'].includes(name)) await page.touchscreen.tap(Math.round(w * 0.2), Math.round(h * 0.62)); // a thumb on the glass: the game knows it is on a phone
+      if (['drive', 'gun', 'elevator', 'lines', 'threat', 'switch', 'winch'].includes(name)) await page.touchscreen.tap(Math.round(w * 0.2), Math.round(h * 0.62)); // a thumb on the glass: the game knows it is on a phone
       await page.waitForTimeout(350);
       const A = await page.evaluate(audit), tag = `${name} ${w}x${h}`;
       ok(!A.small.length, `${tag}: touch targets under 44 px: ${A.small.join(', ')}`);
@@ -167,7 +170,7 @@ export async function run(states = Object.keys(STATES), shots = SHOTS, query = '
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   try { await new Promise((r) => setTimeout(r, 600)); const only = (process.env.STATES || '').split(',').filter(Boolean);
     await run(only.length ? only : undefined);
-    const inPlay = ['title', 'pause', 'drive', 'gun', 'threat', 'closing', 'skip'].filter((s) => !only.length || only.includes(s)); if (inPlay.length) { console.log('\nwith ?perf'); await run(inPlay, SHOTS, '?perf'); } }
+    const inPlay = ['title', 'pause', 'drive', 'gun', 'threat', 'switch', 'winch', 'skip'].filter((s) => !only.length || only.includes(s)); if (inPlay.length) { console.log('\nwith ?perf'); await run(inPlay, SHOTS, '?perf'); } }
   finally { server.kill(); }
   console.log(`\n${checks - fails.length}/${checks} checks passed`);
   process.exit(fails.length ? 1 : 0);

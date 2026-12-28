@@ -76,12 +76,12 @@ export class Mind {
     const rate = this.rate(Math.hypot(me.vx, me.vz)), d = wrap(this.goal - this.h);
     this.h = wrap(this.h + clamp(d, -rate * dt, rate * dt)); this.hx = Math.cos(this.h); this.hz = Math.sin(this.h);
     this.hunger = Math.min(1, this.hunger + I.hunger[1] * dt);
-    // 2.41, the pursuit (o.pursuit: hunted and not yet run down): pressed, it sprints, up to INSTINCT.sprint of its run when fresh and
+    // 2.41, the pursuit (o.pursuit: hunted and not yet harpooned): pressed, it sprints, up to INSTINCT.sprint of its run when fresh and
     // toward its run as its wind goes. Sprinting costs wind (all of it in T.stamina s flat out); left alone it gets it back
     this.pursuit = !!o.pursuit;
     if (this.pursuit) {
       // (2.42: with o.pressure, how hard the hunter is on it, 0..1, from the fight: that is what tires it, and nothing else does)
-      const P = o.pressure, drain = P === undefined ? (this.flee > 0.15 ? this.flee / this.T.stamina : 0) : P > 0.02 || this.flee > 0.15 ? (P + I.sprintCost * this.flee) / (this.T.stamina * I.chaseStamina * (o.chase ?? 1)) : 0; // (sprinting away costs it too, less)
+      const P = o.pressure, drain = P === undefined ? (this.flee > 0.15 ? this.flee / this.T.stamina : 0) : P > 0.02 || this.flee > 0.15 ? (P + I.sprintCost * this.flee) / (this.T.stamina * I.chaseStamina) : 0; // (sprinting away costs it too, less)
       this.wind = clamp(this.wind + (drain > 0 ? -drain : I.recover) * dt, 0, this.windMax);
       const run = P === undefined ? this.flee : Math.max(this.flee, Math.min(1, P * 1.4));
       const sprint = (I.sprint - 1) * this.wind * run; this.speed += (I.cruise + (1 - I.cruise) * Math.max(this.arousal, run) + sprint - this.speed) * Math.min(1, dt * I.arouseRate * 1.5);
@@ -160,7 +160,7 @@ export class Mind {
     // fear quickens it only as it gets away (bearing down on a town with you beside it, it does not hurry because of you), and only
     // once you are close (a truck still a long way behind it does not set it running)
     const fleeK = near ? clamp(0.5 - Math.cos(wrap(chosen - near.a)), 0, 1) : 0;
-    // (2.41: hunted and not yet run down, it runs flat out at much less fear: the pursuit is a sprint)
+    // (2.41: hunted and not yet harpooned, it runs flat out at much less fear: the pursuit is a sprint)
     const f0 = this.pursuit ? 0.05 : I.fearRun, f1 = this.pursuit ? 0.6 : 1;
     this.flee = this.pursuit ? Math.max(clamp((this.fear - f0) / (f1 - f0), 0, 1) * fleeK, this.desp) : 0; // running from you: what sprints, and what tires it
     this.arousal = Math.max(clamp((this.fear - I.fearRun) / (1 - I.fearRun), 0, 1) * fleeK, this.flee, this.desp, pounce, this.startled);

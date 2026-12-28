@@ -1,5 +1,5 @@
 // The finale, played in a real browser: node tests/e2e.mjs  (needs Playwright with Chromium; serves the repo itself)
-// For each storm: shed the outer bands, harpoon, drive Doc's bus to the ring past the lunges, set DOROTHY down, DEPLOY,
+// For each storm: both lines in, shed the bands, switch to Doc's bus, drive it to the ring past the lunges, set DOROTHY down, DEPLOY,
 // and fire Sparks' kill shot. Two drivers: an attentive one that steps out of the way of a telegraphed lunge, and a naive
 // one that drives straight at the ring whatever the storm does. Plus: the line running out, driving into the wall, and a wreck.
 // Deterministic tether seeds (G.tetherSeed). This proves the systems work together; it does not prove the Sisters feel fair.
@@ -28,11 +28,11 @@ async function finale(page, { id, seed, driver, scenario = 'full' }) {
     const frame = () => new Promise((r) => requestAnimationFrame(() => r()));
     const until = async (cond, secs, what) => { const t0 = G.mission.time; while (!cond()) { if (G.mission.time - t0 > secs) throw new Error(`timed out (${secs} s of game time): ${what}`); await frame(); } };
     const m = G.mission, s = m.storm, log = { id, seed, driver, scenario, hits: [], lunges: [], windups: [], maxOff: 0, maxStep: 0, radius: 0, teleShown: 0, threatened: 0 };
-    // ---- the fight up to the harpoon: bands shot off by the test, not by aim ----
-    while (s.bandsLeft > 1) { await until(() => m.phase === 'chase', 30, 'back to the chase'); m.damageStorm(m.hp + 1, { x: s.x, y: 40, z: s.z }); }
-    await until(() => m.phase === 'chase', 30, 'the last band'); m.damageStorm(m.hp + 1, { x: s.x, y: 40, z: s.z });
-    log.stagger = m.phase === 'stagger' && m.view === 'drive' && m.posts.length === (def.anchors || 3); // (2.42: the anchor posts, from your own wheel)
-    await until(() => { if (m.phase === 'stagger' && !m.harpoonFly) G.debug.harpoon(); return m.phase === 'rip'; }, 30, 'every anchor to bite');
+    // ---- the fight up to the harpoon: both lines put in and the bands shot off by the test, not by aim ----
+    while (s.bandsLeft > 1) { await until(() => G.debug.pinned(), 30, 'held again'); m.damageStorm(m.hp + 1, { x: s.x, y: 40, z: s.z }); }
+    await until(() => G.debug.pinned(), 30, 'the last band'); m.damageStorm(m.hp + 1, { x: s.x, y: 40, z: s.z });
+    log.weakened = m.phase === 'rip' && m.view === 'drive' && m.role === 'rig' && m.need === 'dorothy' && m.anchors.length === 2; // (2.49: your own wheel still; the switch to Doc is yours to make)
+    await until(() => m.canSwitch, 5, 'a moment to switch'); m.act();
     G.fast = 2;
     log.hooked = { bus: !!m.home && m.rig.def.id === 'bus', tether: !!m.tether, seed: m.tetherSeed, hookT: m.hookT };
     log.radius = m.tether.radius; log.wall = m.dropR - FEEL.dropMargin + TETHER.hitPad;
@@ -59,10 +59,10 @@ async function finale(page, { id, seed, driver, scenario = 'full' }) {
       if (driver === 'wall') return { steer: steerTo(r, s.x, s.z), throttle: 1 }; // straight into the funnel, DOROTHY or not
       const te = m.tether, d = m.ringDist - m.dropR;
       if (driver === 'attentive' && te && te.dangerous && te.reaches(m.tc)) { // it is winding up at me: get off its line
-        const tx = s.ax + te.targetX(), tz = s.az + te.targetZ(), ax = r.x - tx, az = r.z - tz, l = Math.hypot(ax, az) || 1, side = (ax * te.dz - az * te.dx) >= 0 ? 1 : -1;
-        return { steer: steerTo(r, r.x + ax / l * 30 + te.dz * side * 30, r.z + az / l * 30 - te.dx * side * 30), throttle: 1 };
+        const tx = s.ax + te.targetX(), tz = s.az + te.targetZ(), ax = r.x - tx, az = r.z - tz, l = Math.hypot(ax, az) || 1, side = (ax * te.dz - az * te.dx) >= 0 ? 1 : -1, away = Math.sin(r.heading) * ax + Math.cos(r.heading) * az > 0;
+        return { steer: steerTo(r, r.x + ax / l * 30 + te.dz * side * 30, r.z + az / l * 30 - te.dx * side * 30), throttle: away || r.speed < 18 ? 1 : -0.6 }; // (2.49: braking into the turn: it can be coming at 50 m/s)
       }
-      return { steer: steerTo(r, s.ax, s.az), throttle: d > 30 ? 1 : 0.55 };
+      return { steer: steerTo(r, s.ax, s.az), throttle: d > (driver === 'attentive' ? 90 : 30) ? 1 : 0.55 }; // (2.49: the bus starts from wherever the convoy was, up to 300 m out: who is paying attention comes in off the throttle)
     };
     try {
       if (scenario === 'expire') {
@@ -75,12 +75,12 @@ async function finale(page, { id, seed, driver, scenario = 'full' }) {
       }
       await until(() => m.dropped || m.phase !== 'rip', 25, 'DOROTHY to be set down');
       log.dropped = m.dropped; log.leftAtDrop = m.hookT; log.braked = Math.hypot(m.rig.vx, m.rig.vz);
-      log.drum = m.dropped && m.dorothy.visible && Math.abs(m.ringDist - m.dropR) < 12 && Math.hypot(m.dorothy.position.x - m.ringX, m.dorothy.position.z - m.ringZ) < m.dropR + 6 /* 2.29: Agnes's ring drifts */; // she is on the ground, on the ring
+      log.drum = m.dropped && m.dorothy.visible && [[m.ringX, m.ringZ], [s.x, s.z]].some(([x, z]) => Math.abs(Math.hypot(m.rig.x - x, m.rig.z - z) - m.dropR) < 14 && Math.hypot(m.dorothy.position.x - x, m.dorothy.position.z - z) < m.dropR + 6) /* 2.29: Agnes's ring drifts */; // she is on the ground, on the ring or (2.49) at its foot where that leans off it
       if (!m.dropped) return { ...log, phaseAfter: m.phase };
       for (let i = 0; i < 3; i++) await frame(); await until(() => m.deploySweet(), 4, 'the DEPLOY needle'); log.deploy = m.act(); await frame();
       log.dorothy = m.phase === 'dorothy'; log.swarm = !!(G.fx.swarm && G.fx.swarm.on); log.cine = !!m.cine;
       G.fast = 6; await until(() => m.phase === 'kill', 10, 'the core to go critical');
-      log.killSeat = m.gn.seatId; log.killTether = !!m.tether;
+      m.act(); log.killSeat = m.gn.seatId; log.killTether = !!m.tether;
       await until(() => { if (m.phase === 'kill') G.debug.fire(); return !!m.result; }, 15, 'the kill shot');
       log.result = { won: m.result.won, reason: m.result.reason, phase: m.phase, tug: s.tug, tether: m.tether };
       // the data: every band's shards, the last one's included, banked once; the HUD, the results screen and the save agree
@@ -99,9 +99,9 @@ async function shoot(page, id, file) {
   await page.evaluate(async ({ id }) => {
     const { STORMS } = await import('/src/config.js'); const G = window.__G, def = STORMS.find((s) => s.id === id);
     G.tetherSeed = 99; G.startMission(def); G.fast = 6; const m = G.mission, s = m.storm, frame = () => new Promise((r) => requestAnimationFrame(r));
-    while (s.bandsLeft > 1) { while (m.phase !== 'chase') await frame(); m.damageStorm(m.hp + 1, { x: s.x, y: 40, z: s.z }); }
-    while (m.phase !== 'chase') await frame(); m.damageStorm(m.hp + 1, { x: s.x, y: 40, z: s.z });
-    while (m.phase !== 'rip') { if (m.phase === 'stagger' && !m.harpoonFly) G.debug.harpoon(); await frame(); }
+    while (s.bandsLeft > 1) { while (!G.debug.pinned()) await frame(); m.damageStorm(m.hp + 1, { x: s.x, y: 40, z: s.z }); }
+    while (!G.debug.pinned()) await frame(); m.damageStorm(m.hp + 1, { x: s.x, y: 40, z: s.z });
+    while (m.role !== 'dorothy') { G.debug.seat(); await frame(); }
     G.fast = 1; m.hookT = 6; // into the second act, the bus three quarters of the way in
     const axes0 = G.input.axes; G.input.axes = () => { const r = m.rig, dx = s.ax - r.x, dz = s.az - r.z, l = Math.hypot(dx, dz) || 1, hx = Math.sin(r.heading), hz = Math.cos(r.heading); return { steer: Math.max(-1, Math.min(1, (hx * dz / l - hz * dx / l) * 3)), throttle: m.ringDist - m.dropR > 45 ? 1 : 0 }; };
     const t0 = m.time; while (!(m.tether && m.tether.tier === 2 && m.tether.step === 'windup' && m.tether.stepT > m.tether.stepDur * 0.75) && m.time - t0 < 30 && m.phase === 'rip') { if (m.hookT < 3) m.hookT = 6; await frame(); }
@@ -124,8 +124,8 @@ try {
       const lungeHits = L.hits.filter((h) => h.phase === 'rip' && h.funnel < 4), satHits = L.hits.filter((h) => h.phase === 'rip' && h.funnel >= 4);
       console.log(`${id.padEnd(8)} ${driver.padEnd(9)} seed ${seed}: hooked at ${L.hooked.mph} mph, ${L.lunges.length} dangerous lunges (${L.lunges.filter((x) => x.tier === 2).length} violent, ${L.threatened} at the bus, ${L.teleShown ? 'marked' : 'unmarked'}), max offset ${L.maxOff.toFixed(1)}/${L.radius.toFixed(1)} m, max step ${L.maxStep.toFixed(2)} m, dropped with ${L.leftAtDrop?.toFixed(1)} s left, funnel hits ${lungeHits.length}, satellite hits ${satHits.length}, result ${L.result ? L.result.reason : L.phaseAfter}`);
       const tag = `${id}/${driver}/${seed}`;
-      ok(L.stagger, `${tag}: WEAKENED did not stand its anchor posts round it`);
-      ok(L.hooked.bus && L.hooked.tether && L.hooked.seed === seed, `${tag}: the hook did not hand you Doc's bus with the storm on the tether`);
+      ok(L.weakened, `${tag}: WEAKENED did not leave you at your own wheel, two lines in it, and ask for Doc's bus`);
+      ok(L.hooked.bus && L.hooked.tether && L.hooked.seed === seed, `${tag}: the switch did not put you in Doc's bus with the storm on the tether`);
       ok(L.hooked.mph <= 10, `${tag}: HUD reads ${L.hooked.mph} mph for a pinned storm`);
       ok(L.maxOff <= L.radius + 1e-6, `${tag}: funnel went ${L.maxOff.toFixed(1)} m from its anchor (line allows ${L.radius.toFixed(1)})`);
       ok(L.maxStep < 3, `${tag}: funnel moved ${L.maxStep.toFixed(2)} m in one step`);
@@ -147,7 +147,7 @@ try {
     // the line runs out with nobody coming: the storm is let go, as before
     const E = await finale(page, { id, seed: 31, driver: 'idle', scenario: 'expire' });
     console.log(`${id.padEnd(8)} line runs out: phase ${E.after.phase}, strength back to ${E.after.hp.toFixed(2)}`);
-    ok(E.after.phase === 'chase' && !E.after.line && !E.after.tether && !E.after.tug && Math.abs(E.after.hp - E.after.hookRecover) < 1e-6, `${id}: the line running out did not let the storm go cleanly`);
+    ok(E.after.phase === 'hold' && !E.after.line && !E.after.tether && !E.after.tug && Math.abs(E.after.hp - E.after.hookRecover) < 1e-6, `${id}: the time running out did not take it back to one line cleanly`);
     // straight into the wall: thrown back out, hurt once per contact, never inside the grace period
     const W = await finale(page, { id, seed: 41, driver: 'wall', scenario: 'wall' });
     const wh = W.hits.filter((h) => h.phase === 'rip'); let spaced = true; for (let i = 1; i < wh.length; i++) if (wh[i].t - wh[i - 1].t < 1.05) spaced = false;
@@ -155,6 +155,7 @@ try {
     ok(wh.length >= 1, `${id}: driving into the wall did not hurt`); ok(spaced, `${id}: repeated damage from one contact`);
     ok(wh.every((h) => h.sinceDrop === null || h.sinceDrop > 1.0), `${id}: the wall hurt inside the grace period`);
   }
+  if (process.env.PART !== 'finale') { // PART=finale stops here, STORMS= skips to here: two halves to run side by side
   // ---- seats and cinematics (2.7): every seat change the game makes says why; DOROTHY and the kill shot skip once seen ----
   const cineRun = (opts) => page.evaluate(async ({ calm, skipAt }) => {
     const { STORMS, FEEL } = await import('/src/config.js'); const G = window.__G, frame = () => new Promise((r) => requestAnimationFrame(r));
@@ -163,16 +164,16 @@ try {
     const until = async (c, secs, what) => { const t0 = m.time; while (!c()) { if (m.time - t0 > secs) throw new Error(`timed out: ${what} (phase ${m.phase}, cine ${m.cine && m.cine.kind}, reload ${m.reload}, dist ${Math.round(m.dist)}, rockets on ${G.fx.rockets.filter((r) => r.on).length})`); await frame(); } };
     const note = (k) => { out.notes[k] = m.coachLine(); out.tones = out.tones || {}; out.tones[k] = document.getElementById('hud-coach').className; };
     // into the zone: put on the gun by the game
-    G.autoTurret = true; m.ai.blow(1); m.rig.place(s.x + 150, s.z, -Math.PI / 2, G.world); m.storm.vx = 0; /* (2.41: run it down first: the turret waits for that) (2.42: only the tests' aimer is put on it by the zone) */ await until(() => m.view === 'gun', 5, 'auto seat'); note('auto'); await frame(); await frame(); out.tones.auto = document.getElementById('hud-coach').className; G.autoTurret = false;
-    while (s.bandsLeft > 1) { await until(() => m.phase === 'chase', 30, 'chase'); if (m.view !== 'gun') m.enterGun('auto'); m.damageStorm(m.hp + 1, { x: s.x, y: 40, z: s.z }); note('band'); }
-    await until(() => m.phase === 'chase', 30, 'last band'); m.damageStorm(m.hp + 1, { x: s.x, y: 40, z: s.z }); note('harpoon');
-    await until(() => { if (m.phase === 'stagger' && !m.harpoonFly) G.debug.harpoon(); return m.phase === 'rip'; }, 30, 'hook'); note('bus');
+    G.autoTurret = true; G.debug.pinned(); m.rig.place(s.x + 150, s.z, -Math.PI / 2, G.world); m.storm.vx = 0; /* (the turret waits until it is held) (2.42: only the tests' aimer is put on it by the zone) */ await until(() => m.view === 'gun', 5, 'auto seat'); note('auto'); await frame(); await frame(); out.tones.auto = document.getElementById('hud-coach').className; G.autoTurret = false;
+    while (s.bandsLeft > 1) { await until(() => G.debug.pinned(), 30, 'chase'); if (m.view !== 'gun') m.enterGun('auto'); m.damageStorm(m.hp + 1, { x: s.x, y: 40, z: s.z }); note('band'); }
+    await until(() => G.debug.pinned(), 30, 'last band'); m.damageStorm(m.hp + 1, { x: s.x, y: 40, z: s.z }); note('weakened');
+    await until(() => m.canSwitch, 5, 'to switch'); m.act(); note('bus');
     m.rig.place(s.ax + m.dropR + 2, s.az, -Math.PI / 2, G.world); m.home.place(s.ax - 140, s.az, Math.PI / 2, G.world); await until(() => m.dropped, 6, 'drop'); // your own rig where its autodrive holds it
     // DEPLOY, and a tap in the same moment: that tap started it, it must not skip it
     G.fast = 1; await until(() => m.deploySweet(), 4, 'the DEPLOY needle'); m.act(); tap(); await frame(); await frame(); const t0 = m.time; await until(() => m.time - t0 > 0.5, 3, 'half a second'); out.skips.deployTap = m.phase !== 'dorothy';
     if (skipAt !== null) { tap(); for (let i = 0; i < 4; i++) await frame(); out.skips.dorothy = { phase: m.phase, after: +(m.time - t0).toFixed(2), coach: m.coachLine() }; }
-    G.fast = 4; await until(() => m.phase === 'kill', 8, 'kill'); note('kill'); out.killSeat = m.gn.seatId; out.view = G.input.mode;
-    { const u = m.seatAt, d = Math.hypot(u.x - s.x, u.z - s.z) || 1; if (d < 240) { u.x = s.x + (u.x - s.x) / d * 240; u.z = s.z + (u.z - s.z) / d * 240; } } // (2.42: the anchor posts put the convoy closer than Winch's seat did: a flight long enough to tap during)
+    G.fast = 4; await until(() => m.phase === 'kill', 8, 'kill'); note('kill'); m.act(); out.killSeat = m.gn.seatId; out.view = G.input.mode;
+    { const u = m.seatAt, d = Math.hypot(u.x - s.x, u.z - s.z) || 1; if (d < 240) { u.x = s.x + (u.x - s.x) / d * 240; u.z = s.z + (u.z - s.z) / d * 240; } } // (a flight long enough to tap during)
     out.guarded = !G.input.firing; await until(() => m.reload <= 0 && m.coreOpen, 5, 'the wall to open'); G.fast = 1; G.debug.fire(); await frame(); await frame(); const t1 = m.time; await until(() => m.time - t1 > 0.35 || m.result, 3, 'rocket away');
     out.skipLine = m.cine ? m.coachLine() : null; if (skipAt !== null) { tap(); for (let i = 0; i < 4; i++) await frame(); out.skips.kill = { result: m.result && m.result.reason, after: +(m.time - t1).toFixed(2) }; }
     await until(() => !!m.result, 8, 'result'); out.seen = { ...G.save.s.seen }; out.result = m.result.reason; G.fx.calm = false; G.fast = 1;
@@ -186,14 +187,14 @@ try {
   ok(C1.skips.kill && !C1.skips.kill.result, 'the first kill-shot camera was skippable');
   ok(C1.seen.dorothy && C1.seen.kill && C1.result === 'destroyed', 'watching both cinematics to the end did not mark them seen');
   ok(/^IN RANGE: YOU SHOOT, IT DRIVES$/.test(C1.notes.auto) && /seat/.test(C1.tones.auto), `no reason for the automatic seat change to the gun (${C1.notes.auto}, ${C1.tones.auto})`);
-  ok(/^TORN OPEN: YOUR WHEEL/.test(C1.notes.band), `no reason for being put back at the wheel (${C1.notes.band})`);
-  ok(/POST/.test(C1.notes.harpoon) && /DOC'S BUS/.test(C1.notes.bus) && /SPARKS/.test(C1.notes.kill), `no reason for a crew seat change (${C1.notes.harpoon} / ${C1.notes.bus} / ${C1.notes.kill})`);
+  ok(/^TORN OPEN: YOUR WHEEL|^OUTRUN THE WALL/.test(C1.notes.band), `no reason for being put back at the wheel (${C1.notes.band})`);
+  ok(/^SWITCH TO DOC/.test(C1.notes.weakened) && /DOROTHY/.test(C1.notes.bus) && /^SWITCH TO SPARKS/.test(C1.notes.kill), `the line does not say which vehicle is next (${C1.notes.weakened} / ${C1.notes.bus} / ${C1.notes.kill})`);
   for (const calm of [false, true]) {
     const C2 = await cineRun({ calm, skipAt: 0.5 });
     console.log(`seen before${calm ? ', calm' : ''}:`, JSON.stringify(C2.skips), C2.skipLine, C2.killSeat);
     ok(!C2.skips.deployTap, `${calm ? 'calm: ' : ''}the DEPLOY tap skipped the cinematic it started`);
     ok(C2.skips.dorothy && C2.skips.dorothy.phase === 'kill', `${calm ? 'calm: ' : ''}a tap did not skip a DOROTHY ride already seen (${JSON.stringify(C2.skips.dorothy)})`);
-    ok(C2.killSeat === 'rocket' && C2.view === 'gun' && C2.guarded, `${calm ? 'calm: ' : ''}skipping DOROTHY did not land on Sparks' launcher like the ride does`);
+    ok(C2.killSeat === 'rocket' && C2.view === 'gun' && C2.guarded, `${calm ? 'calm: ' : ''}after skipping DOROTHY the button did not put you on Sparks' launcher`);
     ok(/SKIP/.test(C2.skipLine || ''), `${calm ? 'calm: ' : ''}no TAP TO SKIP on a cinematic already seen`);
     ok(C2.skips.kill && C2.skips.kill.result === 'destroyed', `${calm ? 'calm: ' : ''}a tap did not skip the kill-shot camera (${JSON.stringify(C2.skips.kill)})`);
   }
@@ -209,7 +210,7 @@ try {
     const out = { storm: m.def.id, want: dailyFor(day).storm.id, daily: m.daily, j: trail.j.slice(0, 8).map((v) => v.toFixed(8)), a: trail.a.slice(0, 16).map((v) => v.toFixed(8)), hail0, used: G.save.s.daily.used, chip: document.getElementById('storm-ef').textContent };
     if (finish) { // see it to the end: shed every band, harpoon, DOROTHY, kill shot
       G.fast = 6; const s = m.storm; m.rig.hull = m.rig.hullMax;
-      while (!m.result) { if (m.phase === 'chase') m.damageStorm(m.hp + 1, { x: s.x, y: 40, z: s.z }); else if (m.phase === 'stagger' && !m.harpoonFly) G.debug.harpoon(); else if (m.phase === 'rip') { if (!m.dropped) { m.rig.place(s.ax + m.dropR + 2, s.az, -Math.PI / 2, G.world); m.home.place(s.ax - 140, s.az, Math.PI / 2, G.world); } else if (m.deploySweet()) m.act(); } else if (m.phase === 'kill') G.debug.fire(); await frame(); }
+      while (!m.result) { if (G.debug.pinned()) m.damageStorm(m.hp + 1, { x: s.x, y: 40, z: s.z }); else if (m.phase === 'rip') { if (m.role !== 'dorothy') G.debug.seat(); else if (!m.dropped) { m.rig.place(s.ax + m.dropR + 2, s.az, -Math.PI / 2, G.world); m.home.place(s.ax - 140, s.az, Math.PI / 2, G.world); } else if (m.deploySweet()) m.act(); } else if (m.phase === 'kill') G.debug.fire(); await frame(); }
       while (!G.resultShown) await frame(); out.tether = m.tetherSeed === dailyFor(day).tetherSeed; out.result = { ...G.save.s.daily.result, rows: undefined }; out.streak = { ...G.save.s.streak }; out.share = !document.getElementById('res-share').hidden; out.grade = document.getElementById('res-letter').textContent;
     }
     Math.random = R; G.fast = 1; return out;
@@ -319,44 +320,57 @@ try {
     const out = all[kind] = { chase: sp.eligible() };
     W.spell = 5; out.hail = sp.eligible(); W.spell = 0; W.nextHail = 3; out.hailSoon = sp.eligible(); W.nextHail = 99;
     m.surge = { x: 0, z: 0, r: 30 }; out.wall = sp.eligible(); m.surge = null;
-    for (const ph of ['stagger', 'rip', 'dorothy', 'kill', 'surge']) { m.phase = ph; out[ph] = sp.eligible(); } m.phase = 'chase';
-    m.runDown = true; m.enterGun('manual'); out.gun = sp.eligible(); m.leaveGun(true);
+    for (const ph of ['hold', 'rip', 'dorothy', 'kill', 'surge']) { m.phase = ph; out[ph] = sp.eligible(); } m.phase = 'chase';
+    m.phase = 'chase'; m.held = true; out.held = sp.eligible(); m.enterGun('manual'); out.gun = sp.eligible(); m.leaveGun(true); m.held = false;
     // and once it is going the hail waits for it
     sp.arm(sp.road() || sp.track()); sp.state = 'fall'; sp.fallT = 0; W.spell = 0; W.nextHail = 0.01; const before = W.spells; W.update(0.5, 1, m, m.storm, G.camera); out.hailStarted = W.spells !== before;
    }
     G.setpiece = undefined; return all;
   });
   console.log('set piece rules:', JSON.stringify(rules));
-  for (const [kind, r] of Object.entries(rules)) ok(r.chase && !r.hail && !r.hailSoon && !r.wall && !r.gun && ['stagger', 'rip', 'dorothy', 'kill', 'surge'].every((k) => !r[k]) && !r.hailStarted, `${kind === 'force' ? 'elevator' : kind}: it could come at the wrong time ${JSON.stringify(r)}`);
+  for (const [kind, r] of Object.entries(rules)) ok(r.chase && !r.hail && !r.hailSoon && !r.wall && !r.gun && !r.held && ['hold', 'rip', 'dorothy', 'kill', 'surge'].every((k) => !r[k]) && !r.hailStarted, `${kind === 'force' ? 'elevator' : kind}: it could come at the wrong time ${JSON.stringify(r)}`);
 
   // ---- turret fairness (2.11): a lock that means it, a warning where the gunner is looking, no chains of hits ----
-  // ---- 2.42: RESTRAIN. A post for every line; a harpoon fired outside one is refused, into its guard is swatted, in the opening bites ----
-  const anchor = await page.evaluate(async () => {
+  // ---- 2.49: the two lines and the four vehicles. Out of range a harpoon is refused; the first drags your rig; the second is
+  // refused from your side of it, and fired into its guard it is swatted; from the far side, in the opening, it holds it. Every
+  // vehicle can be taken by its chip or its key, and the hull goes with you ----
+  const lines = await page.evaluate(async () => {
     const { STORMS, FEEL } = await import('/src/config.js'); const G = window.__G, frame = () => new Promise((r) => requestAnimationFrame(r)), out = [];
+    const tap = async (id) => { document.getElementById(id).dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerId: 7, pointerType: 'touch' })); await frame(); await frame(); document.getElementById(id).dispatchEvent(new PointerEvent('pointerup', { bubbles: true, pointerId: 7, pointerType: 'touch' })); };
+    const key = async (code) => { window.dispatchEvent(new KeyboardEvent('keydown', { code, key: code.slice(-1), bubbles: true })); await frame(); await frame(); window.dispatchEvent(new KeyboardEvent('keyup', { code, key: code.slice(-1), bubbles: true })); };
+    const flown = async (m) => { for (let i = 0; i < 90 && m.harpoonFly; i++) await frame(); m.reload = 0; };
     for (const id of ['pete', 'agnes']) {
-      G.setpiece = 'never'; G.startMission(STORMS.find((s) => s.id === id)); G.fast = 2; const m = G.mission, s = m.storm;
-      while (s.bandsLeft > 1) { while (m.phase !== 'chase') await frame(); m.damageStorm(m.hp + 1, { x: s.x, y: 40, z: s.z }); }
-      while (m.phase !== 'chase') await frame(); m.runDown = true; m.damageStorm(m.hp + 1, { x: s.x, y: 40, z: s.z });
-      const L = { id, posts: m.posts.length, want: m.def.anchors, view: m.view, seat: m.gn.on, coachFar: '', refused: false, swatted: false, anchored: 0, restrained: false, spread: 0 };
-      // the posts stand round it: every pair at least 90 degrees apart
-      const ang = m.posts.map((p) => Math.atan2(p.z - s.z, p.x - s.x)); let minGap = 9; for (let i = 0; i < ang.length; i++) for (let j = i + 1; j < ang.length; j++) minGap = Math.min(minGap, Math.abs(Math.atan2(Math.sin(ang[i] - ang[j]), Math.cos(ang[i] - ang[j])))); L.spread = +(minGap * 180 / Math.PI).toFixed(0);
-      // outside a post: refused, and the coach line says where to go
-      m.rig.place(s.x + 400, s.z + 400, 0, G.world); await frame(); L.coachFar = m.coachLine(); L.refused = m.fireAnchor() === false;
-      // inside one, its guard up: swatted, and no line
-      const p0 = m.posts[0]; m.rig.place(p0.x, p0.z, 0, G.world); m.rig.vx = m.rig.vz = m.rig.speed = 0; m.guard = 'guard'; m.guardT = 5; m.fireAnchor(); for (let i = 0; i < 60 && m.harpoonFly; i++) await frame(); L.swatted = m.stats.swatted === 1 && m.anchors.length === 0;
-      // its guard down: it bites. Then the next, until every post has its line
-      for (let k = 0; k < 6 && m.phase === 'stagger'; k++) { m.guard = 'open'; m.guardT = 5; G.debug.harpoon(); for (let i = 0; i < 60 && m.harpoonFly; i++) await frame(); if (m.phase === 'stagger') L.anchored = m.anchors.length; }
-      L.restrained = m.phase === 'rip' && !!m.home && m.stats.anchors === L.want; G.fast = 1; out.push(L);
+      G.setpiece = 'never'; G.startMission(STORMS.find((s) => s.id === id)); G.fast = 2; const m = G.mission, s = m.storm, L = { id, roles: [], guard: !!m.def.guard }; m.attackT = 99; m.rig.immune = 99;
+      await frame(); L.need0 = [m.step, m.role, m.need];
+      // the switch, by chip and by key, there and back; the hull is one between you
+      m.rig.hull = 77; for (const [f, a] of [[tap, 'crew-harpoon'], [key, 'Digit3'], [tap, 'crew-rocket'], [key, 'Digit1']]) { await new Promise((r) => setTimeout(r, 900)); /* (a new seat ignores its first third of a second of taps) */ await f(a); L.roles.push(m.role); L.hull = m.rig.hull; m.rig.immune = 99; }
+      m.rig.hull = m.rig.hullMax; L.far = m.fireLine() === false && m.pursuit;
+      const at = (a, d) => { m.rig.place(s.x + Math.cos(a) * d, s.z + Math.sin(a) * d, Math.atan2(-Math.cos(a), -Math.sin(a)), G.world); m.dist = d; };
+      at(0, m.ropeR * 0.8); L.first = m.act(); await flown(m); L.held1 = [m.step, m.role, m.need, m.anchors.length, m.coachLine()];
+      // it runs on, and the truck that hooked it is dragged along behind it
+      const x0 = s.x, z0 = s.z, axes0 = G.input.axes; G.input.axes = () => ({ steer: 0, throttle: 0 }); for (let i = 0; i < 90; i++) { m.holdT = Math.max(m.holdT, 9); m.guardT = Math.max(m.guardT, 1); await frame(); } L.towed = Math.hypot(s.x - x0, s.z - z0); L.lineLeft = Math.hypot(m.rig.x - s.x, m.rig.z - s.z) / m.anchors[0].L; G.input.axes = axes0;
+      m.act(); L.role2 = m.role; for (let i = 0; i < 3; i++) await frame(); L.beacon = m.mark.beam.visible;
+      const a0 = Math.atan2(m.anchors[0].z - s.z, m.anchors[0].x - s.x); at(a0, m.ropeR * 0.8); L.sameSide = m.fireLine() === false;
+      at(a0 + Math.PI, m.ropeR * 0.8); m.guard = 'guard'; m.guardT = 5; m.fireLine(); await flown(m); L.swatted = m.stats.swatted; if (!m.held) { at(Math.atan2(m.anchors[0].z - s.z, m.anchors[0].x - s.x) + Math.PI, m.ropeR * 0.8); m.guard = 'open'; m.guardT = 5; m.fireLine(); m.melee = m.melee || { left: true }; /* caught in the middle of a swipe */ await flown(m); }
+      L.midSwipe = !!m.melee; L.pinned = [m.held, m.step, m.anchors.map((a) => a.by).join(), m.need, m.coachLine()]; const x1 = s.x, z1 = s.z; for (let i = 0; i < 60; i++) await frame(); L.drift = Math.hypot(s.x - x1, s.z - z1);
+      m.act(); L.role3 = m.role; L.guns = m.actionState().label; G.fast = 1; out.push(L);
     }
     G.setpiece = undefined; return out;
   });
-  for (const L of anchor) {
-    console.log('restrain:', JSON.stringify(L));
-    ok(L.posts === L.want && L.view === 'drive' && !L.seat, `${L.id}: WEAKENED did not stand ${L.want} anchor posts round it with you at the wheel (${L.posts}, ${L.view})`);
-    ok(L.spread >= 90, `${L.id}: two anchor posts only ${L.spread} degrees apart: lines from one side do not hold it`);
-    ok(L.refused && /DRIVE INTO/.test(L.coachFar), `${L.id}: a harpoon outside a post was not refused with where to go (${L.coachFar})`);
-    ok(L.swatted, `${L.id}: a harpoon fired into its guard was not swatted`);
-    ok(L.restrained, `${L.id}: every line in did not restrain it and hand you Doc's bus (${L.anchored} of ${L.want})`);
+  for (const L of lines) {
+    console.log('lines:', JSON.stringify(L));
+    ok(L.need0.join() === 'chase,rig,rig', `${L.id}: the hunt does not start with the chase in your rig (${L.need0})`);
+    ok(L.roles.join() === 'harpoon,dorothy,rocket,rig' && L.hull === 77, `${L.id}: a chip or a key did not switch vehicle, or the hull did not go with you (${L.roles}, ${L.hull})`);
+    ok(L.far, `${L.id}: a harpoon out of range was not refused`);
+    ok(L.first && L.held1.slice(0, 4).join() === 'hold,rig,harpoon,1' && /^SWITCH TO WINCH/.test(L.held1[4]), `${L.id}: the first line did not ask for Winch and the second (${L.held1})`);
+    ok(L.towed > 20 && L.lineLeft < 1.15, `${L.id}: on one line it does not drag the truck that hooked it (${L.towed.toFixed(0)} m, line at ${L.lineLeft.toFixed(2)})`);
+    ok(L.role2 === 'harpoon' && L.beacon, `${L.id}: the big button did not switch to Winch, or there is no beacon to drive to`);
+    ok(L.sameSide, `${L.id}: a second line from the same side was not refused`);
+    ok((L.guard ? L.swatted === 1 : !L.swatted), `${L.id}: a harpoon into its guard was not swatted, or one was from a storm that has none (${L.swatted})`);
+    ok(L.pinned[0] && L.pinned[1] === 'weaken' && L.pinned[2] === 'stake,harpoon' && L.pinned[3] === 'rig' && /^SWITCH TO YOUR RIG/.test(L.pinned[4]), `${L.id}: two lines did not hold it, stake your rig free and send you to the guns (${L.pinned})`);
+    ok(L.drift < L.towed / 2, `${L.id}: held by two it moves as far as on one (${L.drift.toFixed(0)} m against ${L.towed.toFixed(0)})`);
+    ok(!L.midSwipe, `${L.id}: the swipe it was in the middle of when the second line bit was never over: it would not attack again`);
+    ok(L.role3 === 'rig' && L.guns === 'FIRE', `${L.id}: the big button did not put you back on the guns (${L.role3}, ${L.guns})`);
   }
   const fair = await page.evaluate(async () => {
     const { STORMS, FEEL } = await import('/src/config.js'); const G = window.__G, frame = () => new Promise((r) => requestAnimationFrame(r));
@@ -421,7 +435,7 @@ try {
     for (const def of STORMS) {
       G.startMission(def); const m = G.mission, s = m.storm, g = m.gn, r = m.rig;
       const a = Math.atan2(r.x - s.x, r.z - s.z); r.x = s.x + Math.sin(a) * def.zone * 0.7; r.z = s.z + Math.cos(a) * def.zone * 0.7; // where the autodrive holds the gun
-      m.runDown = true; m.enterGun('manual'); for (let i = 0; i < 6; i++) await frame();
+      G.debug.pinned(); m.enterGun('manual'); for (let i = 0; i < 6; i++) await frame();
       // rounds across and up the heart, out past its edge: wherever one lands on the band, it is critical exactly when it lands inside the heart
       const B = g.bandGeo({}), d = Math.hypot(B.cx - r.x, B.cz - r.z), e = g.eye(g.weak.clone()), side = g.weak.clone().sub(e).cross({ x: 0, y: 1, z: 0 }).normalize(), up = { x: 0, y: 1, z: 0 };
       let shots = 0, crits = 0, wrong = 0, past = 0;
@@ -449,6 +463,7 @@ try {
   ok(lost && !lost.won && lost.reason === 'wrecked', 'a wreck did not end the fight'); console.log('wreck:', JSON.stringify(lost));
   ok(errors.length === 0, `page errors: ${errors.join(' | ')}`);
 
+  }
   if (SHOTS) {
     for (const [w, h, tag] of [[390, 844, 'portrait'], [844, 390, 'landscape']]) {
       await page.setViewportSize({ width: w, height: h }); await page.waitForTimeout(400);
