@@ -224,7 +224,7 @@ b, .num { font-variant-numeric: tabular-nums; }
 .pips i.gone { border-color: rgba(237, 230, 211, 0.18); background: rgba(237, 230, 211, 0.18); }
 .stab { display: flex; align-items: center; gap: var(--s2); position: relative; }
 /* 2.42: the hunt's five phases, a strip under the bar: done, now, to come. The label beside the bar names the one you are in */
-.track { position: absolute; left: calc(9ch + var(--s2)); right: 0; bottom: -5px; height: 3px; display: flex; gap: 3px; pointer-events: none; }
+.track { position: absolute; left: calc(10ch + var(--s2)); right: 0; bottom: -5px; height: 3px; display: flex; gap: 3px; pointer-events: none; }
 .track i { flex: 1; background: rgba(237, 230, 211, 0.16); border-radius: 1px; }
 .track i.done { background: var(--primary); }
 .track i.now { background: var(--text); animation: track-now 1s steps(2) infinite; }
@@ -510,7 +510,7 @@ body:not(.playing) #lens { display: none; }
 /* DEPLOY: the needle sweeps; press in the green band at the top */
 .gauge { left: 50%; bottom: calc(150px + var(--sb)); transform: translateX(-50%); display: grid; gap: 4px; justify-items: center; padding: 6px 10px 8px; background: rgba(17, 21, 17, 0.72); }
 .gauge span { font-weight: 800; font-size: var(--t-sm); letter-spacing: 0.14em; color: var(--primary); white-space: nowrap; }
-.gauge .track { position: relative; width: 240px; height: 16px; background: rgba(237, 230, 211, 0.16); }
+.gauge .track { position: relative; left: 0; bottom: 0; width: 240px; height: 16px; background: rgba(237, 230, 211, 0.16); }
 .gauge .sweet { position: absolute; top: 0; bottom: 0; right: 0; background: var(--signal); opacity: 0.85; }
 .gauge .needle { position: absolute; top: -4px; bottom: -4px; left: 0; width: 4px; margin-left: -2px; background: var(--text); box-shadow: 0 0 0 1px var(--ink); will-change: transform; }
 .gauge.in .needle { background: var(--signal); }
@@ -702,3 +702,42 @@ body:not(.playing) #lens { display: none; }
 .storm-list .art { object-position: 50% 32%; }
 @media (max-width: 620px) { .storm-list .card.has-art { padding-top: 86px; } .storm-list .art { height: 116px; object-position: 50% 14%; } }
 @media (max-height: 480px) { .screen-pause .btn-col .slab { letter-spacing: 0.05em; padding: 0 var(--s3); } } /* (SCREEN SHAKE ON on one line) */
+
+/* 2.49: the four vehicles. A row of four beside the pad (above it on an upright phone): filled is the one you are in, the green
+   one breathing is the one this step needs, and the hook in the corner marks a vehicle that is holding a line */
+.crew-bar { display: flex; gap: 6px; right: calc(var(--s4) + var(--sr) + 246px); bottom: calc(var(--s4) + var(--sb)); }
+.crew-btn { position: relative; display: grid; justify-items: center; align-content: center; gap: 2px; width: 56px; height: 54px; padding: 0; border: 0; border-radius: 3px; color: var(--text); background: rgba(14, 18, 15, 0.8); box-shadow: inset 0 0 0 1.5px rgba(237, 230, 211, 0.26), 0 4px 12px rgba(0, 0, 0, 0.36); font-weight: 800; font-size: 12px; line-height: 1; letter-spacing: 0.04em; text-transform: uppercase; }
+.crew-btn svg { width: 22px; height: 22px; }
+.crew-btn kbd { position: absolute; left: 5px; top: 4px; font: inherit; opacity: 0.6; }
+.crew-btn.now { background: linear-gradient(#ffdc62, #e0a91c); color: var(--ink); box-shadow: inset 0 0 0 2px var(--ink), 0 4px 12px rgba(0, 0, 0, 0.36); }
+.crew-btn.need { color: var(--ink); background: linear-gradient(#c9f5ab, #82bd62); box-shadow: inset 0 0 0 2px var(--ink), 0 0 0 2px var(--signal), 0 0 18px rgba(155, 220, 120, 0.6); animation: crew-need 0.7s ease-in-out infinite alternate; }
+.crew-btn.tied::after { content: ''; position: absolute; right: 5px; top: 5px; width: 8px; height: 8px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 1.5px var(--ink); }
+.crew-btn.down { filter: brightness(1.2); }
+.crew-btn.deny { box-shadow: inset 0 0 0 2px var(--accent); }
+.crew-bar.off .crew-btn:not(.now) { opacity: 0.5; }
+@keyframes crew-need { from { transform: none; } to { transform: translateY(-3px); } }
+@media (hover: hover) { .crew-btn:hover { filter: brightness(1.12); } }
+@media (pointer: coarse) { .crew-btn kbd { display: none; } }
+@media (max-width: 620px) and (orientation: portrait) { .crew-bar { right: calc(var(--s4) + var(--sr)); bottom: calc(var(--s4) + var(--sb) + 218px); } }
+body:not(.playing) .crew-bar { display: none; }
+#hud.cine .crew-bar { opacity: 0; pointer-events: none; }
+@media (prefers-reduced-motion: reduce) { .crew-btn.need { animation: none; } }
+/* the big button as the switch itself: green, like the chip it stands for, "switch to" above the name */
+.pad-action.sw { background: radial-gradient(circle at 50% 22%, #e0ffc9, #9fd97c 55%, #6fae50); color: var(--ink); box-shadow: inset 0 0 0 3px var(--ink), inset 0 0 0 5px rgba(240, 255, 230, 0.7), 0 5px 14px rgba(0, 0, 0, 0.42); text-shadow: none; }
+.pad-action.sw small { order: -1; font-weight: 800; }
+/* what it has torn up is slowing it: its speed says so */
+#hud .hud-storm.slowed .storm-mph, #hud .hud-storm.slowed .storm-mph b { color: var(--signal); }
+.stab .lbl { white-space: nowrap; min-width: 10ch; }
+
+/* the instruction is the most important text on the screen: on its own plate, a size up, the colour of what it asks for on its edge */
+.coach { font-size: clamp(14px, 1.15vw + 7px, 20px); letter-spacing: 0.06em; padding: 7px 14px; background: rgba(12, 16, 13, 0.82); border-radius: 3px; border-bottom: 3px solid currentColor; text-shadow: none; max-width: calc(100vw - 2 * var(--s4)); }
+@media (max-width: 620px) and (orientation: portrait) { .coach { top: calc(170px + var(--st)); font-size: clamp(13.5px, 4vw, 16px); letter-spacing: 0.02em; padding: 8px 10px; white-space: normal; width: max-content; text-wrap: balance; line-height: 1.2; } }
+/* what sits under the line makes room for it: the crew's words, and a call on the turret */
+#hud .hud-bark { top: calc(138px + var(--st)); }
+@media (orientation: landscape) { .gauge { bottom: calc(82px + var(--sb)); } } /* (just over the vehicles, clear of the shout) */
+.gunning .callout { top: max(32%, calc(140px + var(--st))); }
+@media (max-width: 620px) and (orientation: portrait) {
+  #hud .hud-bark { top: calc(218px + var(--st)); }
+  .gunning .callout { top: max(33%, calc(226px + var(--st))); }
+  .gunning .crew-bar { right: auto; left: calc(var(--s4) + var(--sl)); } /* the turret's own buttons run up the right side */
+}

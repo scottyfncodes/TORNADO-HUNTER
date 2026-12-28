@@ -26,7 +26,7 @@ export const FIGHT = (storm) => [
   [4, 'surge', { scene: 'mission', run: 1, storm, phase: 'surge', view: 'drive', stage: 1, hull: 0.84 }],
   [5, 'chase 2', { scene: 'mission', run: 1, storm, phase: 'chase', view: 'drive', inZone: false, stage: 1, hull: 0.84 }],
   [17, 'zone 2', { scene: 'mission', run: 1, storm, phase: 'chase', view: 'gun', inZone: true, stage: 1, hull: 0.6, threat: true }],
-  [8, 'stagger', { scene: 'mission', run: 1, storm, phase: 'stagger', view: 'gun', stage: 1, hull: 0.6, ramp: 3 }],
+  [8, 'stagger', { scene: 'mission', run: 1, storm, phase: 'hold', view: 'drive', stage: 1, hull: 0.6, ramp: 3 }],
   [13, 'rip', { scene: 'mission', run: 1, storm, phase: 'rip', view: 'drive', stage: 1, hull: 0.6, ramp: 5 }],
   [5, 'dorothy', { scene: 'mission', run: 1, storm, phase: 'rip', cine: 'pod', view: 'drive', stage: 1, hull: 0.6 }],
   [7, 'kill', { scene: 'mission', run: 1, storm, phase: 'kill', view: 'gun', stage: 1, hull: 0.6, ramp: 3 }],

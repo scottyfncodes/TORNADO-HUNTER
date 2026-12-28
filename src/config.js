@@ -54,7 +54,6 @@ export const FEEL = {
   killSeconds: 8,             // s to fire the kill shot once DOROTHY has done her work
   shotgunRange: 22,           // m
   shotgunReload: 4,         // s
-  staggerSeconds: 7,          // s the core stays exposed after the shield breaks: land the harpoon
   deathShot: 2.8, deathStandOff: 46, // 2.24: s the camera holds on the storm as it dies, and how near (m) the rocket camera rides to its heart
   hookSeconds: 15,            // s the line holds a hooked storm: time to drive Doc's bus to its foot and set DOROTHY down
   hookedSpeed: 0.04,          // share of its speed a hooked storm keeps: the anchor creeps at this, the lunges are on top (TETHER)
@@ -62,11 +61,6 @@ export const FEEL = {
   dmgTooClose: 12,            // driving the bus into the wall
   hookRecover: 0.5,           // share of shield it rebuilds if the line lets go before the kill shot
   dorothyBoost: 2,            // shield damage multiplier while DOROTHY is in the funnel
-  staggerRecover: 0.4,        // share of shield it rebuilds if you miss the harpoon window
-  harpoonRange: 230,          // m
-  harpoonCloseMax: 6,         // s at most the harpoon window waits for Winch's truck to close to range before it starts to run down
-  ripSeconds: 1.5,            // s of full-throttle pull to tear a band off
-  ripIdle: 0.25,              // rip rate with no pull at all (never a softlock)
   surgeSpeed: 52,             // m/s the debris wall expands
   surgeRadius: 235,           // m it reaches
   dmgSurge: 18,
@@ -146,10 +140,6 @@ export const FEEL = {
   grabPull: 22,               // m/s^2 toward the funnel while it has you
   grabHull: 14,               // hull lost if it keeps you
   // ---- 2.29: the finale can be missed ----
-  harpoonSpeed: 140,          // m/s: no homing, it flies where it was aimed and drops
-  harpoonGravity: 9,          // m/s^2
-  harpoonShots: 2,
-  harpoonHit: 1.5,            // times the glow's radius that counts as hooked
   deployPeriod: 1.6,          // s for the DEPLOY needle to sweep and come back
   deploySweet: 0.22,          // share of the sweep that is the green band
   dorothyDrums: 2,
@@ -163,7 +153,6 @@ export const FEEL = {
   // ---- 2.42: the creature's fight (src/creature.js, src/combat.js) ----
   wheelGunRange: 1.35,        // share of the danger zone the turret reaches with you at the wheel (it tracks the heart itself)
   wheelMercy: 1.8,            // s after a hit at the wheel before it attacks again
-  fightSpeed: 0.55,           // share of its speed a run-down storm keeps: it has turned to fight, not to run
   guardMul: 0.35,             // what a round does to it while its guard is up
   turretGuard: 0.4,           // the same on the turret (you aim it: a hit on the heart is a critical, so it is guarded harder)
   openMul: 1.6,               // and while it is open: it has just attacked and over-reached
@@ -171,17 +160,20 @@ export const FEEL = {
   open: { throw: 1.5, swipe: 2.0, slam: 2.8, grab: 1.8, lightning: 1.0 }, // s it is open after each attack
   dmgSwipe: 18, dmgSlam: 22,
   swipeBand: 15,              // m: how close to its sweeping hand is a hit
-  swipeFresh: 0.3,            // wind a running storm needs to turn and swipe at whoever is on its tail
   swipeCd: 5,                 // s between swipes in the pursuit
   slamRadius: 18,             // m: the circle both hands come down in
-  escapeAt: 0.62,             // share of the first band's strength at which it tries to break away
-  escapeWind: 0.26,           // the wind it finds to try
-  anchorDist: 0.6,            // share of the danger zone the anchor posts stand at
-  anchorR: 26,                // m: drive inside a post to fire its harpoon
-  anchorSeconds: 9,           // s the restrain window gives per anchor
+  // ---- 2.49: the two lines (CHASE, then HOLD) ----
+  ropeRange: 0.72,            // share of the danger zone a harpoon reaches from: get this close and the button is HARPOON
+  ropeReload: 1.6,            // s before another try after a line is swatted away
+  ropeSide: 100,              // degrees: how far round from the first line the second has to come from to hold it
+  ropeMarkR: 34,              // m: its ring
+  ropeSeconds: 34,            // s one line holds before it snaps
+  ropeFirst: 1.4,             // the first storm's is this many times longer (you are learning to switch)
+  towPace: 0.5,               // share of its running speed a storm on one line keeps: it drags the truck that hooked it
+  holdRecover: 0.4,           // the wind it has when a lone line snaps
   guardCycle: [1.7, 1.6],     // s guarding, then open (a lash at you between them when you are in reach)
-  leashMin: 0.6,              // share of its first length each line is reeled in to
-  harpoonFlight: 0.32,        // s from the launcher to the funnel
+  pinRage: [1.15, 2.1],       // held by both, how much faster it attacks: freshly pinned, and as its last strength goes
+  switchGrace: 1.4,           // s nothing can hurt you after you jump into another vehicle
 
   // ---- weather ----
   hailFirst: [20, 30], hailSeconds: [10, 13], hailGap: [28, 42], // s
@@ -318,21 +310,18 @@ export const INSTINCT = {
   minLead: 1.4,            // s: the least warning any turn gets (FEEL.telegraphMin plus a margin)
   lateral: 26,             // m/s^2 the most it can corner with: flat out it swings wide, prowling it can turn on its agility
   cruise: 0.78,            // share of its `run` it prowls at; fear, desperation and the pounce take it to all of it (0.72 in 2.40)
-  // ---- 2.41: the pursuit. Until it is run down, a hunted storm sprints from whoever is on it, and the turret waits ----
+  // ---- 2.41: the pursuit. Until it is harpooned, a hunted storm sprints from whoever is on it ----
   sprint: 1.4,             // share of its `run` it sprints at, fresh and pressed hard: it falls toward `run` as its wind goes
-  sprintCap: 0.92,         // and never faster than this share of your rig's top speed on a road: off the road a fresh one outruns you
   recover: 1 / 45,         // wind it gets back a second while nobody is pressing it (1/30 until 2.42)
   turnCost: 0.05,          // wind a sharp change of course costs it, a radian
   interceptWind: 0.2,      // wind it loses when you cut it off (an intercept, src/chase.js) (0.3 until 2.42)
-  tiring: 0.5,             // wind under which it is tiring (said once a band)
-  winded: 0.12,            // wind under which it is run down: it slows, and the guns come up
+  tiring: 0.5,             // wind under which it is tiring
+  winded: 0.12,            // wind under which it is spent
   spent: 0.8,              // share of its speed a storm with no wind left keeps (one never hunted has all its wind)
   windBands: [1, 0.3, 0.22], // the wind it has at the start of each band: the first pursuit is the long one, later bands it bolts in bursts
   // ---- 2.42: the pursuit is pressure. It tires only while you are on it (the closer, the faster), gets its wind back when it
   // hits you or you fall away, and loses some when you make it miss or cut it off ----
   chaseStamina: 9.5,       // its stamina, under pressure, is this many times its `stamina` dial: a pursuit of a minute or more
-  firstChase: 0.45,        // 2.44: and the first one, from the start of the fight, this share of it: run down in 25 to 35 s by a good driver,
-                           // so the first shot comes within half a minute. Breaking away and every later band keep the full pursuit
   pressure: [130, 470],    // m: full pressure inside the first, none outside the second
   sprintCost: 0.45,        // and sprinting away from you costs it this share of what full pressure does
   hitBack: 0.07,           // wind it gets back when it lands one on you
@@ -348,11 +337,27 @@ export const INSTINCT = {
 // value: $k to rebuild each kind of structure (towns and farms; soft things, trees and cattle are not counted). critical: what a
 // town cannot do without. life: s the storm would live with nobody hunting it: the horizon of the unopposed run it is measured
 // against, the same for every hunt of it (2.44: 300, longer than a fight; 180 until 2.44, and as long as the hunt when that was
-// longer, so a slower hunt was measured against more potential damage and graded as having prevented more). feedHeal: share of a band's strength it takes back per $1M it tears up, in a chase.
+// longer, so a slower hunt was measured against more potential damage and graded as having prevented more).
 export const HUNT = {
   value: { house: 260, shop: 420, church: 1400, tower: 1800, elevator: 3200, barn: 180, silo: 90, windmill: 25, pole: 12 },
   critical: { church: 'church', tower: 'water tower', elevator: 'grain elevator' },
-  life: 300, dt: 1 / 20, feedHeal: 0.03,
+  life: 300, dt: 1 / 20,
+};
+
+// ---- 2.49: the race. It runs as fast as you can drive, wherever you are driving: on a road, a road's speed, across a field, a
+// field's. Tearing something up slows it (`drag`), and so does being cut off; boost, the inside of a corner and the ruins it leaves
+// are how you catch it. STORMS[].pace is its speed as a share of yours ----
+export const RACE = {
+  ease: 1.1,           // 1/s: how fast its pace follows yours (drop onto a road and you gain on it for a moment)
+  tired: 0.94,         // share of that it keeps with no wind left: stay on it and it gives, a little
+  late: [40, 95, 0.84], // s into a chase, from and to: a long one wears it down to this share, so none goes on for ever
+  waits: [480, 760, 0.62], // m ahead, from and to: that far off it looks back and slows to this share. It is enjoying itself
+  hit: 0.24, critical: 0.45, small: 0.004, // speed it loses to each building it tears up, a church, tower or elevator, a tree or a fence
+  cut: 0.3,            // and to being cut off (the beam, src/chase.js)
+  most: 0.62,          // the most it can lose at once
+  keep: 1.3,           // s it stays that slow
+  back: 0.13,          // 1/s it picks up again after
+  shown: 0.12,         // slowed by more than this, the HUD says so
 };
 
 export const WORLD = { scale: 3, size: 3072, yScale: 1.6, roadSpacing: 512, roadOffset: 256, roadHalf: 6.5, highwayHalf: 9, north: { x: 0, z: -1 } };
@@ -368,7 +373,7 @@ export const STORMS = [
     temper: { evasion: 0.7, aggression: 0.4, persistence: 0.35, opportunism: 0.6, predictability: 0.7, agility: 1.0, stamina: 11 }, // 2.40: skittish and quick to turn, and it says so early: the teacher
     r0: 11, r1: 74, height: 310, suckR: 115, suck: 12, killR: 15, dorothyRange: 135,
     attackEvery: [2.8, 2.2], attacks: [['debris', 'debris', 'crosswind', 'big'], ['debris', 'big', 'lightning', 'crosswind', 'debris']],
-    volley: [1, 2], unlocks: 'bulldog', anchors: 2, // 2.42: harpoons from two sides restrain him // (2.23: blueprints come one storm sooner, so each rig has fights left to be used in)
+    volley: [1, 2], unlocks: 'bulldog', pace: 1.1, guard: 0, // 2.49: he runs as fast as you do, and does not swat a harpoon: the teacher // (2.23: blueprints come one storm sooner, so each rig has fights left to be used in)
     twist: { id: 'ropeout', grabs: [0.5], jink: 0.35, cycle: 1.0 }, // 2.29: the teacher grabs once a band, the glow jinks gently; in the kill phase he ropes out (the window shrinks as the clock runs)
     heart: 4.6, // degrees: the least its heart may look from the truck (2.28). A rope's heart is 6 m, 2.7 degrees with the touch assist from where the gun is held: smaller than a thumb's error. Now about 5.75, between Midnight's 5.1 and Agnes's 7.1. Only Pete needs it: the others' are bigger, and the Sisters' small one is hers
     // harpooned: the teacher. Small lunges, long warnings, long breathers. Metres of reach, and multipliers on TETHER
@@ -382,7 +387,7 @@ export const STORMS = [
     temper: { evasion: 0.5, aggression: 0.75, preservation: 0.35, persistence: 0.8, risk: 0.65, predictability: 0.8, agility: 0.42, stamina: 13 }, // 2.40: hard to turn aside and slow to give up (stamina 16 until 2.44: the longest first chase, but within 35 s); she turns like a continent
     r0: 30, r1: 150, height: 340, suckR: 200, suck: 17, killR: 36, dorothyRange: 175,
     attackEvery: [2.7, 2.3, 1.9], attacks: [['field', 'big', 'debris'], ['field', 'big', 'lightning', 'field'], ['field', 'field', 'big', 'lightning']],
-    volley: [2, 2, 3], unlocks: 'whippet', anchors: 3,
+    volley: [2, 2, 3], unlocks: 'whippet', pace: 1.1, guard: 1,
     tether: { jitter: 2.5, restless: 5, aggressive: 14, violent: 30, windup: 1.05, rest: 1.1, fury: 0.95 }, // a lot of storm moving a long way
     twist: { id: 'grabber', grabs: [0.66, 0.33], pull: 1.35, drift: 22, jink: 0.45, cycle: 1.1 }, // 2.29: she grabs twice a band and pulls hardest; DOROTHY's ring drifts with her bulk
   },
@@ -394,7 +399,7 @@ export const STORMS = [
     temper: { evasion: 0.75, aggression: 0.6, opportunism: 0.8, predictability: 0.4, agility: 0.9, stamina: 11.2 }, // 2.40: slippery and greedy: the nearest thing standing (stamina 13 until 2.44: it runs more than the others, and pays for it in wind)
     r0: 16, r1: 96, height: 320, suckR: 130, suck: 13, killR: 20, dorothyRange: 145,
     attackEvery: [2.9, 2.5, 2.1], attacks: [['debris', 'lightning', 'crosswind'], ['debris', 'big', 'lightning', 'crosswind'], ['field', 'big', 'lightning', 'debris']],
-    volley: [2, 2, 3], satellites: [3, 4, 5], unlocks: null, anchors: 3,
+    volley: [2, 2, 3], satellites: [3, 4, 5], unlocks: null, pace: 1.12, guard: 1,
     tether: { jitter: 2, restless: 4, aggressive: 12, violent: 24, windup: 1, rest: 0.95, fury: 1.1 }, // the angriest; her satellites keep circling the anchor
     twist: { id: 'hop', grabs: [0.5], jink: 0.55, hop: 2.2, cycle: 0.95 }, // 2.29: for the harpoon and the kill shot her heart hops to a sister every 2.2 s: hit the one that glows
   },
@@ -409,7 +414,7 @@ export const STORMS = [
     temper: { aggression: 0.7, persistence: 0.65, risk: 0.55, predictability: 0.45, agility: 0.7, stamina: 13.5 }, // 2.40: bold, and hard to read in the dark (stamina 15 until 2.44, then 14: a good driver's first chase a median 35.2 s over 12 seeds, the top of its 25 to 35 s window; still the longest-winded of the four)
     r0: 22, r1: 118, height: 335, suckR: 160, suck: 15, killR: 27, dorothyRange: 160,
     attackEvery: [2.6, 2.2, 1.85], attacks: [['debris', 'lightning', 'big', 'debris'], ['lightning', 'debris', 'big', 'lightning', 'crosswind'], ['lightning', 'field', 'big', 'debris', 'lightning']],
-    volley: [2, 3, 3], unlocks: null, anchors: 3,
+    volley: [2, 3, 3], unlocks: null, pace: 1.16, guard: 1,
     tether: { jitter: 2, restless: 4.5, aggressive: 13, violent: 26, windup: 1.05, rest: 1.0, fury: 1.0 }, // between Agnes and the Sisters, but you see the windup by its heart
     twist: { id: 'lightning', grabs: [0.5], jink: 0.5, cycle: 1.0 }, // 2.29: its core is only exposed when the lightning flashes: wait for the light
   },
@@ -438,7 +443,7 @@ export const RIGS = [
 export const CREW = [
   { id: 'doc', name: 'Doc Vane', role: 'Scientist', ride: 'Science bus · Dorothy', perk: 'DOROTHY weakens the storm further, and you get 3 more seconds for the kill shot.',
     barks: { start: 'It is doing a hundred and climbing. I was right. Note that I was right.', seat: 'You drive. Right to its foot. Closer than you think is sensible.', probe: 'The swarm is away! Reading it now!', snap: 'Structure is gone! It is coming apart!', hurt: 'That was not in the model!', win: 'Textbook. My textbook.' } },
-  { id: 'winch', name: 'Winch Okafor', role: 'Harpooner', ride: 'Harpoon truck · the anchor lines', perk: 'More time to anchor it, and the lines hold 2 seconds longer.',
+  { id: 'winch', name: 'Winch Okafor', role: 'Harpooner', ride: 'Harpoon truck · the second line', perk: 'One line holds the storm 8 seconds longer before it snaps.',
     barks: { start: 'Cable is greased. Do not embarrass it.', seat: 'My truck, my cable. Put it in the bright part.', probe: 'Sensors away.', snap: 'She let go! Floor it!', hurt: 'Easy on my rig!', win: 'Steel beats weather. Every time.' } },
   { id: 'sparks', name: 'Sparks Marín', role: 'Engineer', ride: 'Rocket truck · kill shot', perk: 'The hull slowly repairs. Boost recharges 35% faster.',
     barks: { start: 'Everything is technically finished.', seat: 'One rocket. I only had parts for one. Make it count.', probe: 'Launcher worked! Write that down!', snap: 'Ha! Did you hear that?', hurt: 'I can fix that. Probably.', win: 'Nothing fell off. Nothing important.' } },
@@ -447,6 +452,11 @@ export const CREW = [
 ];
 
 // Doc's science bus, when you are the one driving it: heavy, steady, hard to push around
+// 2.49: Winch's harpoon truck and Sparks' rocket truck to drive: her truck is as quick as yours, his is a camper with a launcher on it
+export const CREW_RIGS = {
+  harpoon: { id: 'harpooner', name: 'Harpoon truck', gun: { name: '', dps: 0, range: 1, every: 1, sound: 'mg' }, speed: 1.06, accel: 1.15, turn: 1.02, hull: 1, resist: 0.42, boost: 1.1, body: '#353d42', trim: '#e8b21c', len: 5.6, wid: 2.3, hgt: 1.4 },
+  rocket: { id: 'camper', name: 'Rocket truck', gun: { name: '', dps: 0, range: 1, every: 1, sound: 'mg' }, speed: 0.96, accel: 1.05, turn: 0.92, hull: 1, resist: 0.45, boost: 1, body: '#353d42', trim: '#62f58c', len: 5.4, wid: 2.3, hgt: 1.6 },
+};
 export const BUS = { id: 'bus', name: 'Science bus', gun: { name: '', dps: 0, range: 1, every: 1, sound: 'mg' }, speed: 0.92, accel: 1.05, turn: 0.88, hull: 1, resist: 0.45, boost: 1, body: '#353d42', trim: '#c9412e', len: 6.8, wid: 2.4, hgt: 1.5 };
 
 // kept so old saves load; the gadget slot was retired with the tether fight
@@ -457,7 +467,7 @@ export const GADGETS = [{ id: 'anchor', name: 'Ground Anchor' }, { id: 'thumper'
 // Every level is bolted on where you can see it: plating on the sides, exhausts that flame on boost, tubes in the rocket rack,
 // cable on the drum.
 export const UPGRADES = [
-  { id: 'winch', name: 'Winch', blurb: 'The harpoon line holds longer. More cable on the drum', prices: [80, 160, 280, 480, 760] },
+  { id: 'winch', name: 'Winch', blurb: 'A lone harpoon line holds longer. More cable on the drum', prices: [80, 160, 280, 480, 760] },
   { id: 'cable', name: 'Ordnance', blurb: 'The turret hits harder; a rocket tube more in the rack, up to seven', prices: [70, 150, 260, 460, 740] },
   { id: 'plating', name: 'Plating', blurb: 'More hull. Steel bolted to the body', prices: [70, 150, 260, 460, 740] },
   { id: 'turbo', name: 'Turbo', blurb: 'Boost lasts longer and recharges faster. Exhausts that flame', prices: [60, 130, 220, 400, 640] },

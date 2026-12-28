@@ -11,7 +11,7 @@ import { World, TOWNS } from './world.js';
 import { Rig, loadModels } from './rig.js';
 import { Storm } from './tornado.js';
 import { Fx } from './fx.js';
-import { Mission } from './combat.js';
+import { Mission, ROLES } from './combat.js';
 import { Hud } from './hud.js';
 import { Weather } from './weather.js';
 import { UI } from './ui.js';
@@ -113,7 +113,7 @@ G.setPaused = (on) => {
 function scoreState(m) {
   const last = (left, span) => THREE.MathUtils.clamp(1 - left / span, 0, 1); // 0 until the last `span` seconds of a window, 1 as it closes
   return { scene: G.resultShown ? 'results' : 'mission', run: G.runN, storm: m.def.id, phase: m.phase, view: m.view, inZone: m.inZone, cine: m.cine ? m.cine.kind : null, stage: m.stage, hull: m.rig.hull / m.rig.hullMax,
-    threat: m.view === 'gun' && !!G.hud.hotOn, urgency: m.phase === 'stagger' ? last(m.staggerT, 3) : m.phase === 'kill' ? last(m.killT, 3) : m.phase === 'rip' ? last(m.hookT, 5) : 0, won: m.result ? m.result.won : null };
+    threat: m.view === 'gun' && !!G.hud.hotOn, urgency: m.phase === 'hold' ? last(m.holdT, 6) : m.phase === 'kill' ? last(m.killT, 3) : m.phase === 'rip' ? last(m.hookT, 5) : 0, won: m.result ? m.result.won : null };
 }
 function spawnAttract() {
   if (G.attract) return; const t = TOWNS.pete; G.world.reset();
@@ -149,7 +149,7 @@ function missionCamera(dt, m) {
   // aimed at the storm's anchor: on the line the funnel lunges about it, and the camera you steer by must not lunge with it
   const ad = Math.hypot(s.ax - r.x, s.az - r.z) || 1, tx = (s.ax - r.x) / ad, tz = (s.az - r.z) / ad, port = camera.aspect < 1, won = m.phase === 'won';
   // look where you are going, leaning toward the storm so it stays in frame; lean hard when you are hooked to it
-  const near = THREE.MathUtils.clamp((520 - m.dist) / 380, 0, 1), hooked = m.phase === 'rip' || m.phase === 'stagger';
+  const near = THREE.MathUtils.clamp((520 - m.dist) / 380, 0, 1), hooked = m.phase === 'rip' || m.phase === 'hold';
   // the grain elevator coming down: look down the road at it, not off at the storm
   const wS = !s.alive ? 0 : hooked ? 0.5 : m.sp && m.sp.busy ? 0.04 : 0.1 + 0.3 * near;
   _d.set(hx * (1 - wS) + tx * wS, 0, hz * (1 - wS) + tz * wS); if (_d.lengthSq() < 0.01) _d.set(hx, 0, hz); _d.normalize();
@@ -185,11 +185,11 @@ function gunCamera(dt, m) {
 }
 function viewCamera(dt, m) {
   const death = m.phase === 'won' && m.phaseT < FEEL.deathShot && !!m.impact;
-  const gun = m.view === 'gun' && !m.cine, now = m.cine ? 'cine' : death ? 'death' : gun ? 'gun:' + m.gn.seatId : 'drive', r = m.rig;
+  const gun = m.view === 'gun' && !m.cine, now = m.cine ? 'cine' : death ? 'death' : gun ? 'gun:' + m.gn.seatId : 'drive:' + m.role, r = m.rig; // (2.49: each vehicle you drive is a view of its own, so jumping between them is a swing too)
   if (now !== view.name) { // cuts to and from the cinematics stay cuts; wheel to gun, and one crew vehicle to the next, is a swing
-    const was = view.name; view.dur = now.startsWith('gun:') && now !== 'gun:rig' ? FEEL.seatBlend : FEEL.gunBlend;
+    const was = view.name; view.dur = now === 'gun:rig' || (now === 'drive:rig' && was === 'gun:rig') ? FEEL.gunBlend : FEEL.seatBlend;
     if (now !== 'cine' && was !== 'cine' && now !== 'death' && was !== 'death') { view.t = 0; view.pos.copy(camera.position).sub(_p.set(r.x, r.y, r.z)); view.quat.copy(camera.quaternion); } else view.t = 1;
-    if (now === 'drive' && was !== 'cine') camState.init = false; // (after the death shot too: a cut to the truck under the clearing sky)
+    if (now.startsWith('drive') && was !== 'cine') camState.init = false; // (after the death shot too: a cut to the truck under the clearing sky)
     if (now === 'death') deathCam.init = false;
     view.name = now;
   }
@@ -303,7 +303,7 @@ async function boot() {
   G.film = new Film(renderer, !!G.low, G.sky.uniforms.uNight);
   G.hud = new Hud(); G.fx.flashCb = (s, c) => G.hud.flash(s, c); G.fx.calm = save.s.settings.calm || window.matchMedia('(prefers-reduced-motion: reduce)').matches; document.body.classList.toggle('calm', G.fx.calm);
   G.hud.onReady = () => audio.ready_();
-  input.init({ view: canvas, zone: $('stick-zone'), aim: $('aim-zone'), base: $('stick-base'), nub: $('stick-nub'), action: $('btn-action'), boost: $('btn-boost'), fire: $('btn-fire'), swap: $('btn-swap'), drive: $('btn-drive'), od: $('btn-od'), turret: $('btn-turret') });
+  input.init({ view: canvas, zone: $('stick-zone'), aim: $('aim-zone'), base: $('stick-base'), nub: $('stick-nub'), action: $('btn-action'), boost: $('btn-boost'), fire: $('btn-fire'), swap: $('btn-swap'), drive: $('btn-drive'), od: $('btn-od'), turret: $('btn-turret'), crew: Object.fromEntries(ROLES.map((r) => [r, $('crew-' + r)])) });
   audio.setMuted(save.s.settings.mute); audio.setMusic(save.s.settings.music);
   G.ui = new UI(G); spawnAttract(); G.ui.show('title');
   window.addEventListener('pointerdown', () => audio.unlock(), { once: false, passive: true });

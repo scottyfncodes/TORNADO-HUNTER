@@ -10,7 +10,7 @@ const fight = (over = {}) => ({
   won: true, reason: 'killed', storm: pete, rematch: 0, daily: null, time: 161.24, hull: 52, hullMax: 100,
   stats: { rounds: 640, fired: 90, crits: 11, close: 6, turned: 1, grabs: 2, freed: 1, intercepts: 3, airtime: 2.46 },
   hunt: { share: 0.49 }, rows: { chase: ['y', 'r'], guns: ['r', 'r'], harpoon: ['g'], dorothy: ['g'], kill: ['g'] },
-  spent: { chase: 40.04, weaken: 60.2, restrain: 21, dorothy: 10, kill: 30 }, lostIn: 'kill', lostOn: 'gun', ...over,
+  spent: { chase: 40.04, hold: 21, weaken: 60.2, dorothy: 10, kill: 30 }, lostIn: 'kill', lostOn: 'gun', ...over,
 });
 const device = { w: 402, h: 874, dpr: 3, touch: true, low: false, scale: 1.5, ua: 'iPhone iOS 26.1' };
 
@@ -19,11 +19,11 @@ test('a won fight: grade, phase times, the grade\'s numbers, the rows and the ph
   assert.match(t, /^TORNADO HUNTER fight record · build \d+\.\d+ · 2026-12-11 14:03 UTC$/m);
   assert.match(t, /^Skinny Pete · The Mule$/m);
   assert.ok(t.includes(`WON in 161.2 s · grade ${g.letter} (${g.score}) · ${g.hint}`));
-  assert.match(t, /phases \(s\): chase 40\.0 · weaken 60\.2 · restrain 21\.0 · dorothy 10\.0 · kill 30\.0/);
+  assert.match(t, /steps \(s\): chase 40\.0 · hold 21\.0 · weaken 60\.2 · dorothy 10\.0 · kill 30\.0/);
   assert.match(t, /hull 52% \(52\/100\)/);
   assert.match(t, /accuracy 14% \(90\/640\) · crits 2% \(11\) · near misses 6/);
   assert.match(t, /saved 49% · towns turned 1 · grabbed 2 \(freed 1\) · cut-offs 3 · air 2\.5 s/);
-  assert.match(t, /rows: chase yr · guns rr · harpoon g · dorothy g · kill g/);
+  assert.match(t, /rows: chase yr · harpoon g · guns rr · dorothy g · kill g/);
   assert.match(t, /device: 402x874 @3x · touch · scale 1\.50 · iPhone iOS 26\.1/);
   for (const k of STEPS) assert.ok(t.includes(`${k} `), k);
 });
@@ -34,8 +34,8 @@ test('a wreck: where it was lost, no grade, nothing missing is invented', () => 
   assert.match(t, /^WRECKED at 161\.2 s · in weaken · at the wheel$/m);
   assert.match(t, /accuracy - \(0\/0\) · crits - \(0\)/);
   assert.match(t, /^saved - · grabbed 0/m);
-  assert.match(t, /phases \(s\): chase 0\.0 ·/);
-  assert.match(t, /rows: chase - · guns -/);
+  assert.match(t, /steps \(s\): chase 0\.0 ·/);
+  assert.match(t, /rows: chase - · harpoon -/);
   assert.match(t, /build [\d.]+ · -$/m);
   assert.doesNotMatch(t, /undefined|NaN/);
 });

@@ -41,7 +41,7 @@ export function sectionOf(st) {
   if (st.cine === 'pod') return 'dorothy';
   if (st.cine === 'rocket') return 'killcine';
   if (st.phase === 'surge') return 'surge';
-  if (st.phase === 'stagger') return 'stagger';
+  if (st.phase === 'hold') return 'stagger'; // 2.49: one line in, a clock running
   if (st.phase === 'rip' || st.phase === 'dorothy') return 'rip';
   if (st.phase === 'kill') return 'kill';
   return st.inZone || st.view === 'gun' ? 'zone' : 'chase';

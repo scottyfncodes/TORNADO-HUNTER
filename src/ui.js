@@ -18,9 +18,9 @@ export function wreckAdvice(res) {
   const by = res.dmgBy || { close: 0, far: 0 }, close = by.close > by.far;
   if (res.lostOn === 'gun') return 'On the turret, shoot down the ringed piece before it lands, rockets for cars and tractors. Or tap DRIVE and steer off the magenta circles yourself.';
   switch (res.lostIn) {
-    case 'chase': return close ? 'Stay near enough to tire it, not on top of it, and steer off the magenta circles: that is where what it throws comes down.' : 'Steer off the magenta circles: that is where what it throws comes down. Stay near enough to tire it, and it runs out of wind.';
+    case 'chase': return close ? 'You only need to be near enough to harpoon it: the ring on the ground. Fire as you cross it, and keep off its foot.' : 'Steer off the magenta circles: that is where what it throws comes down. Close in when it slows to tear something up.';
+    case 'hold': return 'Take the wide way round to the beacon on its far side, clear of its arms, and harpoon it the moment its arm drops.';
     case 'weaken': return close ? 'Too close. The ring is its reach: inside it, it swipes and slams. Hold FIRE from outside the ring, and give it everything when it is open.' : 'Steer off the magenta circles while you hold FIRE. Outside the ring it can only throw, and every throw leaves it open.';
-    case 'restrain': return 'At a post, wait for it to drop its guard (the post goes green), harpoon, and drive on before it lashes out.';
     case 'dorothy': return 'Keep the bus out of the magenta: that is where its wall will be when it lunges. Then deploy on the green.';
     default: return 'Steer off the magenta circles: that is where it hits.';
   }
@@ -56,7 +56,7 @@ export class UI {
   show(name) {
     for (const k in this.screens) this.screens[k].hidden = k !== name;
     document.body.classList.toggle('on-title', name === 'title'); // the camcorder's overlay (2.29)
-    if (name === 'title') { const first = save.firstRun(); $('btn-start').textContent = first ? 'Start the chase' : 'Play'; $('btn-hq').hidden = true; $('title-hint').textContent = first ? 'Hold to drive. Slide to steer. Run it down, then hold FIRE from outside its reach.' : `${rankFor(save.s.bands)} · ${Math.round(save.s.data)} Data banked`; }
+    if (name === 'title') { const first = save.firstRun(); $('btn-start').textContent = first ? 'Start the chase' : 'Play'; $('btn-hq').hidden = true; $('title-hint').textContent = first ? 'Hold to drive. Slide to steer. It is as fast as you: catch it when it slows to tear something up.' : `${rankFor(save.s.bands)} · ${Math.round(save.s.data)} Data banked`; }
     if (name === 'title') this.renderDaily();
     if (name === 'hq' && this.nextTab) { this.tab = this.nextTab; this.nextTab = null; } // a blueprint just recovered: open where it is built
     if (name === 'hq') { save.s.loadout.crew = crewOf(save.s.loadout.crew, CREW.map((c) => c.id)); if (!stormOpen(STORMS.find((s) => s.id === save.s.loadout.storm) || STORMS[0])) save.s.loadout.storm = 'pete'; this.renderHQ(); }
@@ -129,7 +129,7 @@ export class UI {
     body.appendChild(g);
     body.appendChild(el('h3', 'section-h', 'Fitted to every rig'));
     const kit = el('div', 'grid-4');
-    for (const [n, t] of [['Turret gun', 'Each rig mounts its own. Inside the danger zone you take it yourself while the truck drives: hit its glowing heart for critical damage (anywhere else on it only glances), and shoot down what it throws.'], ['Rockets', 'A few in the rack, two more each time you tear the storm open. Hold the reticle on a target to lock. One rocket ends a car, a tractor or a satellite twister, and tears a chunk out of the storm.'], ['Shotgun', 'The crew fire it for you: the last-second save on whatever is about to hit, and it clears wrecks off the road.'], ['The finale, a seat each', 'When it is down to its last strength you swap vehicles: Winch\'s truck to harpoon the storm, Doc\'s bus to release Dorothy, Sparks\' rocket truck to lock the kill shot on the critical core.']]) kit.appendChild(this.card(n, t, { static: true }));
+    for (const [n, t] of [['Turret gun', 'Each rig mounts its own. Once the storm is held by two lines, hold FIRE at the wheel and it aims itself, or take it yourself while the truck drives: hit its glowing heart for critical damage (anywhere else on it only glances), and shoot down what it throws.'], ['Rockets', 'A few in the rack, two more each time you tear the storm open. Hold the reticle on a target to lock. One rocket ends a car, a tractor or a satellite twister, and tears a chunk out of the storm.'], ['Shotgun', 'The crew fire it for you: the last-second save on whatever is about to hit, and it clears wrecks off the road.'], ['Four vehicles', 'Jump between them whenever you like. Your rig: the first harpoon and the guns. Winch\'s truck: the second harpoon, from the far side. Doc\'s bus: Dorothy. Sparks\' truck: the rocket that finishes it.']]) kit.appendChild(this.card(n, t, { static: true }));
     body.appendChild(kit);
   }
   buyBtn(price, onBuy) {

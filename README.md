@@ -1,28 +1,32 @@
 # Tornado Hunter
 
-Chase super tornadoes at 140 mph in an overpowered storm truck. Run it down, weaken it, rope it, Dorothy, kill shot.
+Chase super tornadoes at 140 mph in an overpowered storm truck. Harpoon it, hold it with two lines, weaken it, Dorothy, rocket.
 
 An arcade chase-combat game in two seats (third person at the wheel, first person on the gun) for the phone in your pocket: one storm per sitting, a minute or two, no installs. Built with Three.js, runs in iPhone Safari and adds to the Home Screen.
 
 ## How it plays
 
-**The creature (2.42).** The tornado is a villain with a face made of its own cloud (eyes burning out of dark sockets, a maw with debris for teeth, ten expressions from smug to panicking), two long arms of wind and debris that reach, grab, throw, swipe, slam, guard and haul, and a run: its funnel strides, leans and bobs, and it looks back over its shoulder at you. A hunt is five phases:
+**The creature (2.42).** The tornado is a villain with a face made of its own cloud (eyes burning out of dark sockets, a maw with debris for teeth, ten expressions from smug to panicking), two long arms of wind and debris that reach, grab, throw, swipe, slam, guard and haul, and a run: its funnel strides, leans and bobs, and it looks back over its shoulder at you.
 
-1. **Chase (you drive).** It runs from you, and only tires while you stay on it (the nearer, the faster): fall away and it gets its wind back; land one on you and it laughs and gets some back; make it miss or cut it off on its painted turn and it loses some. It reaches into the plains for what it throws (cars, trees, cows, bales, signs) and winds up looking at you before it lets go; a fresh storm swipes at a truck on its tail. A first pursuit takes a minute or two. Dirt ramps, the forecast beam, intercepts and boost work as before.
-2. **Weaken (you drive and shoot).** Run down, it turns round and roars and comes at you at half its pace. **Hold FIRE** (the big button, Space or a mouse button) and keep driving: the turret tracks its heart. Its guard takes most of it; just after it attacks it is **open** (its heart flares, the button lights) and every round counts. In reach of its arms it swipes (its sweep marked by circles) and slams (both hands down in a circle where you would have been: brake, boost or swerve), and it grabs your truck (shoot it loose). Once it tries to break away, and each band you tear off it bolts: run it down again. **TURRET** (or F) puts you on the gun to aim it yourself, as before.
-3. **Restrain (you drive).** Weakened, it reels, and anchor posts stand round it (two for Skinny Pete, three for the rest). Drive into a post and press HARPOON while its guard is down (the post goes green): fired into its guard, it swats the harpoon away; in reach, it lashes out first. Every post with its line, it is restrained.
-4. **DOROTHY (Doc's bus).** Drive the science bus to the foot of the restrained funnel, past its lunges, and DEPLOY on the needle.
-5. **Kill shot (Sparks' rocket truck).** It rears back and roars, and the core is open while it does. One rocket, then it screams, its arms come apart, and it slumps into the sky with everything it was carrying coming down.
+**A hunt is five steps (2.49).** The line under the storm always says the next one, and the button and the vehicle it needs light up:
+
+1. **Chase it (your rig).** It runs as fast as you do, or faster. Tearing something up slows it down, and that is your chance: boost, cut its corners, and when you are inside the ring, HARPOON.
+2. **Hold it (Winch's truck).** One line only gets you dragged. Switch to Winch, drive round to the beacon on its far side and put a second line in it before the first one goes. The bigger storms swat a harpoon fired into their guard: wait for the arm to drop.
+3. **Weaken it (your rig).** Held from both sides it cannot run, and it goes wild. Switch back, **hold FIRE** (the turret tracks its heart) and stay outside the ring, which is its reach. Just after it attacks it is open, and every round counts. The turret is yours to take and aim yourself.
+4. **DOROTHY (Doc's bus).** Switch to Doc, drive to its foot past its lunges, and DEPLOY on the green.
+5. **Rocket (Sparks' truck).** Switch to Sparks. The core is open while it roars. One rocket, and it comes apart.
+
+**Four vehicles, yours to switch (2.49).** Tap a vehicle beside the pad, press 1 to 4, or press the big button when it says SWITCH TO. Amber is the one you are in, green the one this step needs. They share one hull.
 
 **It is alive (2.40).** The tornado is a wild animal being hunted. It goes for the towns and farms, it feels you closing on it and turns away, it gives up a town that is too well guarded, it bolts when you tear it open, and it gets reckless when it is cornered. Every storm runs the same brain with its own temperament: Skinny Pete is skittish, Big Agnes is hard to turn and slow to give up, the Sisters run. Chasing it from behind pushes it into whatever is ahead; getting between it and a town turns it aside. The storm plate reads its path (the town it is going for, and how far) and what it has cost so far.
 
 **Damage prevented.** A hunt is scored on the destruction it prevented, not on the storm it killed. At the start of every fight the same storm is run with nobody hunting it, from the same place and seed, for five minutes: that is its potential damage. What the storm you hunted actually tore up is counted as it goes. The results lead with the difference: damage prevented, its share of the potential, the structures and critical sites (churches, water towers, grain elevators) saved, and how long the hunt took. It is the heaviest part of the grade: a small storm killed in the fields beats a big one killed after it has been through a town.
 
-**It can get away.** Miss every harpoon, drum or rocket (or let a window run out) and the storm **tears free**: back to the chase with some of its strength back, to run it down again.
+**It can get away.** Let the first line go and it runs again. Miss every drum or rocket (or let a window run out) and Winch's line snaps: back to one line, with some of its strength back.
 
-**The first storm teaches (2.43).** Skinny Pete, your first fight, teaches the hunt one thing at a time on the line under the storm: drive, close in, stay on it; hold FIRE, stay outside the ring (run down, the ring on the ground is how far its arms reach: magenta while you are inside it), fire when it is open; then the turret, the posts and DOROTHY's needle. Crosswinds, lightning, the beam and herding wait until what comes before them has been learnt.
+**The first storm teaches (2.43).** Skinny Pete, your first fight, adds what the line cannot say in passing: how to drive, why it can be caught, how the ring, the guard and DOROTHY's needle work. Crosswinds, lightning and the turret wait until the guns are learnt.
 
-**Fair ground (2.44).** A good driver runs a storm down for the first time in 25 to 35 seconds. The first pursuit of a fight is the short one; breaking away, and every later band, run as long as before. The truck slides round a building the way its nose points instead of pinning against it. Wedged between two buildings, it is set clear of both at once, on the side it came from. Town and farm buildings stand at least 4 m apart, so no gap between two can trap the truck. The grain elevator collides as an oval over its tower and annex: you can no longer drive into the annex. Dirt ramps keep 9 m clear of every building, the elevator's full length included. Every hunt of a storm is measured against the same five-minute unopposed run, so a slower hunt no longer scores as having prevented more.
+**Fair ground (2.44).** The truck slides round a building the way its nose points instead of pinning against it. Wedged between two buildings, it is set clear of both at once, on the side it came from. Town and farm buildings stand at least 4 m apart, so no gap between two can trap the truck. The grain elevator collides as an oval over its tower and annex: you can no longer drive into the annex. Dirt ramps keep 9 m clear of every building, the elevator's full length included. Every hunt of a storm is measured against the same five-minute unopposed run, so a slower hunt no longer scores as having prevented more.
 
 **Keep firing (2.45).** The fight says what it means. In English *hold fire* means stop shooting, and until 2.45 the run-down call, the coach lines, the grab, the first lesson and the fire button itself (HOLD, for most of the weaken phase) said it for keep shooting. Now the call is OPEN FIRE, the button reads KEEP FIRING, and the first lesson says HOLD THE FIRE BUTTON. Behind it: `?bench`'s gun scene is played on the gun again (from 2.42 to 2.44 it was the view from the wheel), the tests' fights play the same on any machine (a fixed frame clock under the tests' fast mode), and the storm's readability is measured the same way every run and held to its floors by the test itself.
 
@@ -30,17 +34,17 @@ An arcade chase-combat game in two seats (third person at the wheel, first perso
 
 **Coming apart (2.48).** Buildings are torn down in pieces instead of floating off whole: the roof goes, the walls peel off and fly round the funnel, what is left comes down, and you hear it from where it is. A ruin stays where each one stood, and you can drive through it. The storm leaves a track of torn earth and flattened crops behind it, and it enjoys a good meal. No tuning number changed: [docs/GAME_DESIGN.md](docs/GAME_DESIGN.md#coming-apart-for-good-248).
 
-Whenever the game changes your seat for you, the line under the storm says why, and how to take the wheel back. The DOROTHY ride and the kill-shot camera play in full the first time; after that a tap skips them.
+The DOROTHY ride and the kill-shot camera play in full the first time; after that a tap skips them.
 
 In about a third of chases a grain elevator stands beside the road ahead. The storm passes it, it creaks, and as you arrive it comes down across the road in three pieces, the ground under each marked in magenta: keep to the lane it does not reach, or take the field. In about a fifth it is a run of six power poles instead, going down like dominoes ahead of you: the same lane, held for three seconds. Never both in one fight.
 
 Hail cores and lightning come and go over a fight: stones on the lens, a slick road, the distance closing in, and thunder that arrives when the distance says it should.
 
-**Touch, at the wheel:** hold the left half of the screen to drive, slide to steer, pull back to brake, pull back while steering to drift. Right thumb: BOOST, and one big button that is always the next step (FIRE, held, once it is run down; HARPOON at a post; DOROTHY); TURRET above them in the fight.
+**Touch, at the wheel:** hold the left half of the screen to drive, slide to steer, pull back to brake, pull back while steering to drift. Right thumb: BOOST, and one big button that is always the next step (HARPOON, SWITCH TO, FIRE held, DOROTHY, DEPLOY). The four vehicles are beside it; TURRET above it in the fight.
 
 **Touch, on the gun:** drag anywhere to aim, hold FIRE (the thumb on FIRE can slide to aim too). ROCKETS / GUN swaps weapon, OVERDRIVE fires when it is charged, DRIVE takes the wheel.
 
-**Keyboard and mouse:** WASD or arrows drive, Space (held) or a mouse button fires at the wheel and is the action key, Shift boost, F takes the turret. On the gun: mouse or arrows aim, click or Space fires, Q swaps weapon, R fires OVERDRIVE, F takes the wheel. Esc or P pause.
+**Keyboard and mouse:** WASD or arrows drive, Space (held) or a mouse button fires at the wheel and is the action key, Shift boost, 1 to 4 switch vehicle, F takes the turret. On the gun: mouse or arrows aim, click or Space fires, Q swaps weapon, R fires OVERDRIVE, F takes the wheel. Esc or P pause.
 
 ## Run it
 
@@ -52,7 +56,7 @@ python3 -m http.server 8000
 
 Then open `http://localhost:8000`. Any static host works.
 
-**Playtesting on a phone (2.46):** add `?playtest` (`https://tornado-hunter.vercel.app/?playtest`) and the results screen gets a **Copy record** button: the fight's numbers as plain text (the time and grade, seconds in each of the five phases, hull, accuracy, crits, near misses, damage prevented, grabs, the share rows, and the screen size, tier and iOS version), sent through the share sheet or copied. Nothing else in the game changes, and nothing leaves the phone any other way. [docs/PLAYTEST.md](docs/PLAYTEST.md) is what to play and what to look for.
+**Playtesting on a phone (2.46):** add `?playtest` (`https://tornado-hunter.vercel.app/?playtest`) and the results screen gets a **Copy record** button: the fight's numbers as plain text (the time and grade, seconds in each of the five steps, hull, accuracy, crits, near misses, damage prevented, grabs, the share rows, and the screen size, tier and iOS version), sent through the share sheet or copied. Nothing else in the game changes, and nothing leaves the phone any other way. [docs/PLAYTEST.md](docs/PLAYTEST.md) is what to play and what to look for.
 
 **Measuring a device:** add `?perf` to the address (`https://tornado-hunter.vercel.app/?perf`) for a small readout: frames a second, frame time (mean and the worst frame in each half second), the render scale and distant detail the governor has settled on (amber when detail is below full or the scale is under the clarity floor; `low` on the low-detail tier), the picture's height in device pixels, and the draw calls and triangles each frame asks of the GPU. Wide screens have it at the right edge; tall ones in the bottom-left corner while you play (above the pad on phones narrower than 380). On a phone either way up it is the compact plate: the same numbers under short names (`max` the worst frame, `res` the render scale, `det` distant detail, `px` the picture's height), in about half the space. It never takes a touch. Without `?perf` it is not loaded at all.
 

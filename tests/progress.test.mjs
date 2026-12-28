@@ -136,7 +136,7 @@ test('the streak counts consecutive days played, and breaks on a missed one', ()
 });
 test('the share text is spoiler-free: storm, grade, time and a row per phase', () => {
   const t = shareText({ day: '2026-11-12', storm: 'Big Agnes', letter: 'A', time: 102.4, won: true, rows: { chase: ['g', 'y', 'g'], guns: ['g', 'g', 'y'], harpoon: ['g'], dorothy: ['g'], kill: ['g'] } });
-  assert.equal(t, 'Tornado Hunter · Daily Storm · 12 Nov 2026\nBig Agnes · A · 1:42\n🚚 🟩🟨🟩\n🎯 🟩🟩🟨\n🪝 🟩\n📡 🟩\n🚀 🟩');
+  assert.equal(t, 'Tornado Hunter · Daily Storm · 12 Nov 2026\nBig Agnes · A · 1:42\n🚚 🟩🟨🟩\n🪝 🟩\n🎯 🟩🟩🟨\n📡 🟩\n🚀 🟩');
   const l = shareText({ day: '2026-11-12', storm: 'The Sisters', letter: null, time: 61, won: false, rows: { chase: ['r'], guns: ['y'], harpoon: [], dorothy: [], kill: [] } });
   assert.equal(l, 'Tornado Hunter · Daily Storm · 12 Nov 2026\nThe Sisters · Wrecked at 1:01\n🚚 🟥\n🎯 🟨');
   assert.ok(!/\d{3,}|seed|http/i.test(t.split('\n').slice(2).join('')), 'no numbers, no seed, no link in the rows');

@@ -43,7 +43,7 @@ Answer these from memory after each fight. A word or two each is enough.
 
 ## What the record holds
 
-The storm and rig; won or wrecked, and if wrecked, in which phase and at which seat; the time and the grade with its hint; seconds in each of the five phases (chase, weaken, restrain, Dorothy, kill shot); hull left; accuracy, crits and near misses; the share of damage prevented, towns turned, grabs, cut-offs and air time; the share-card rows; and the phone's screen size, touch, quality tier, render scale and iOS version. Nothing that identifies you.
+The storm and rig; won or wrecked, and if wrecked, in which step and at which seat; the time and the grade with its hint; seconds in each of the five steps (chase, harpoon, guns, Dorothy, kill shot); hull left; accuracy, crits and near misses; the share of damage prevented, towns turned, grabs, cut-offs and air time; the share-card rows; and the phone's screen size, touch, quality tier, render scale and iOS version. Nothing that identifies you.
 
 ## For the developer
 

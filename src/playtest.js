@@ -4,8 +4,8 @@
 // address carries ?playtest; then the results screen shows the button. Pure: no DOM, no three.js (tests/playtest.test.mjs).
 // docs/PLAYTEST.md is what to play and what to look for.
 
-export const BUILD = '2.46';
-export const STEPS = ['chase', 'weaken', 'restrain', 'dorothy', 'kill']; // the hunt's five phases, as Mission.step names them
+export const BUILD = '2.49';
+export const STEPS = ['chase', 'hold', 'weaken', 'dorothy', 'kill']; // the hunt's five steps, as Mission.step names them
 
 const pct = (n, d) => (d ? `${Math.round((100 * n) / d)}%` : '-');
 const s1 = (t) => (t || 0).toFixed(1);
@@ -19,11 +19,11 @@ export function fightRecord(res, g, ctx = {}) {
     `${res.storm.name}${res.rematch ? ' (rematch)' : ''} · ${ctx.rig || '-'}${res.daily ? ` · daily ${res.daily}` : ''}`,
     res.won ? `WON in ${s1(res.time)} s · grade ${g && g.letter ? `${g.letter} (${g.score})` : '-'}${g && g.hint ? ` · ${g.hint}` : ''}`
       : `WRECKED at ${s1(res.time)} s · in ${res.lostIn || '-'} · at the ${res.lostOn === 'gun' ? 'gun' : 'wheel'}${res.reason && res.reason !== 'wrecked' ? ` · ${res.reason}` : ''}`,
-    `phases (s): ${STEPS.map((k) => `${k} ${s1(sp[k])}`).join(' · ')}`,
+    `steps (s): ${STEPS.map((k) => `${k} ${s1(sp[k])}`).join(' · ')}`,
     `hull ${pct(res.hull, res.hullMax)} (${Math.round(res.hull)}/${res.hullMax})`,
     `accuracy ${pct(st.fired, st.rounds)} (${st.fired}/${st.rounds}) · crits ${pct(st.crits, st.rounds)} (${st.crits}) · near misses ${st.close}`,
     `saved ${H ? pct(H.share, 1) : '-'}${H ? ` · towns turned ${st.turned || 0}` : ''} · grabbed ${st.grabs || 0} (freed ${st.freed || 0}) · cut-offs ${st.intercepts || 0} · air ${s1(st.airtime)} s`,
-    `rows: ${['chase', 'guns', 'harpoon', 'dorothy', 'kill'].map((k) => `${k} ${(R[k] || []).join('') || '-'}`).join(' · ')}`,
+    `rows: ${['chase', 'harpoon', 'guns', 'dorothy', 'kill'].map((k) => `${k} ${(R[k] || []).join('') || '-'}`).join(' · ')}`,
     `device: ${d.w || '?'}x${d.h || '?'} @${d.dpr || '?'}x · ${d.touch ? 'touch' : 'keys'}${d.low ? ' · low tier' : ''}${d.scale ? ` · scale ${d.scale.toFixed(2)}` : ''}${d.ua ? ` · ${d.ua}` : ''}`,
   ];
   return out.join('\n');

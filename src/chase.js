@@ -7,7 +7,7 @@
 //   ground: AIRTIME pays boost while you are up, a clean landing (the nose where you are going) pays more, a crooked one
 //   costs speed. The autodrive never goes looking for them; it does not dodge them either.
 import * as THREE from '../vendor/three.module.min.js';
-import { FEEL, PALETTE, INSTINCT } from './config.js';
+import { FEEL, PALETTE, INSTINCT, RACE } from './config.js';
 import { box, merge } from './geo.js';
 import { KIT, ovalAt } from './world.js';
 
@@ -105,15 +105,14 @@ export class Chase {
 
   // ---- crossing into the zone: an intercept or not ----
   zoneEntry() {
-    const m = this.m, G = this.G, r = m.rig, s = m.storm; if (m.phase !== 'chase' || m.view !== 'drive' || this.band === m.stage || m.result) return;
+    const m = this.m, G = this.G, r = m.rig, s = m.storm; if (!m.pursuit || m.view !== 'drive' || m.time - (this.cutAt ?? -99) < 12) return; // (2.49: as often as you can do it; once a band until then)
     const ss = Math.hypot(s.vx, s.vz), rs = Math.hypot(r.vx, r.vz); if (ss < FEEL.interceptMinStorm || rs < 10) return;
     const cos = (r.vx * s.vx + r.vz * s.vz) / (ss * rs), deg = Math.acos(clamp(cos, -1, 1)) * 180 / Math.PI;
     this.lastAngle = deg; if (deg < FEEL.interceptAngle) return;
-    this.band = m.stage; this.intercepts++; m.stats.intercepts = this.intercepts; m.ambushT = FEEL.ambushSeconds;
+    this.cutAt = m.time; this.intercepts++; m.stats.intercepts = this.intercepts; m.ambushT = FEEL.ambushSeconds;
     r.boostCharge = Math.min(1, r.boostCharge + FEEL.interceptBoost); const gn = m.gn; gn.rockets = Math.min(gn.rocketMax, gn.rockets + FEEL.interceptRockets); m.earn(FEEL.interceptData);
-    G.hud.burst('intercept', 'INTERCEPT!', `+BOOST  +1 ROCKET  AMBUSH ${FEEL.ambushSeconds}s`); G.audio.ping && G.audio.ping(); G.fx.shake(5); G.kickFov();
-    if (m.pursuit) { m.ai.blow(INSTINCT.interceptWind); m.call('CUT OFF: IT IS BLOWN', 'good', 1.2, 2); } // 2.41: cutting it off knocks the wind out of it
-    else m.call('INTERCEPT: AMBUSH', 'good', 1.2, 2);
+    G.hud.burst('intercept', 'CUT IT OFF!', 'IT SLOWED: CLOSE IN NOW'); G.audio.ping && G.audio.ping(); G.fx.shake(5); G.kickFov();
+    m.ai.blow(INSTINCT.interceptWind); m.slow(RACE.cut); // 2.41, 2.49: cutting it off knocks the wind out of it, and slows it
   }
 
   // ---- ramps ----

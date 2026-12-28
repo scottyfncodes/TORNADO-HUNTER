@@ -1,21 +1,15 @@
-// 2.42: CHASE, WEAKEN, RESTRAIN, DOROTHY, KILL SHOT. The storm is a creature (src/creature.js): it runs from you and looks back,
-// reaches into the plains for what it throws, swipes at a truck on its tail, slams, guards, struggles on the lines and dies.
-//   CHASE     it runs; pressure tires it (the closer you stay, the faster), what it lands on you gives it its wind back
-//   WEAKEN    run down, it turns to fight: hold FIRE at the wheel (the turret tracks its heart) and drive; it is hurt most when
-//             it is open, just after it attacks. Or take the turret yourself. Halfway through the first band it tries to break away
-//   RESTRAIN  weakened: drive into each anchor post round it and harpoon it from there while its guard is down; each line holds it
-//   DOROTHY and the KILL SHOT as before; the core opens when it roars
-// One mission, five phases, two seats (until 2.41):
-//   1 CHASE     you drive: close on the storm, dodging what it throws while the crew shoot wreckage out of the air
-//   2 GUNS      inside the danger zone you took the turret (first person, src/gunner.js) and the truck drove itself:
-//               machine gun on the band's seam, rockets for anything armoured, and whatever you do not shoot down lands on you
-//   3 HARPOON   back at the wheel: hook the weakened storm and it is dragged to a crawl
-//   4 DOROTHY   the hooked storm is restrained, not tamed: it fights the line (src/tether.js). You drive Doc's bus right to its foot, past its lunges, DOROTHY is set down there, and you
-//               deploy the sensors: they are sucked up the funnel (the camera rides with them, the trucks drive themselves)
-//   5 KILL SHOT the turret again: lock the launcher on the critical core, one rocket
-// Storms with more than one band shed the outer ones to gunfire first (a debris wall, a bolt, chase again).
+// 2.49: FIVE STEPS, FOUR VEHICLES, and you jump between them yourself (RIG, WINCH, DOC, SPARKS: switchTo).
+//   1 CHASE     it runs, as fast as you can drive or faster (RACE). What it tears up slows it: that is when you close. Inside rope
+//               range the button is HARPOON: one line in it
+//   2 HOLD      one line only drags on it, and will not last. Take Winch's truck round to its far side and put the second line in
+//   3 WEAKEN    held by two it can hardly move, and it is furious: worse the weaker it gets. The guns are on your rig: back to the
+//               rig, hold FIRE (it is hurt most when it is open, just after it attacks), or take the turret and aim it yourself
+//   4 DOROTHY   weakened: Doc's bus, right to its foot, past its lunges (src/tether.js), and deploy her on the green
+//   5 ROCKET    the core is critical: Sparks' truck, one rocket while the wall is open
+// The storm is a creature (src/creature.js): it looks back, reaches into the plains for what it throws, swipes, slams, guards,
+// grabs, fights the lines and dies. Storms with more than one band shed the outer ones to gunfire first (a debris wall, each time).
 import * as THREE from '../vendor/three.module.min.js';
-import { FEEL, PALETTE, CREW, BUS, TETHER, GRADE, HUNT, INSTINCT, upgradeFx } from './config.js';
+import { FEEL, PALETTE, CREW, BUS, CREW_RIGS, TETHER, GRADE, HUNT, INSTINCT, RACE, upgradeFx } from './config.js';
 import { Rig } from './rig.js';
 import { box, cyl, merge } from './geo.js';
 import { Lesson } from './lesson.js';
@@ -38,7 +32,11 @@ const rand = (a, b) => a + Math.random() * (b - a);
 const SAT_RING = new THREE.RingGeometry(7, 8.6, 28), SAT_MAT = new THREE.MeshBasicMaterial({ color: PALETTE.accent, transparent: true, opacity: 0.85, depthWrite: false, fog: false, side: THREE.DoubleSide });
 // rolling starts: rig on a road at speed, storm already running ahead of it
 const STARTS = { pete: [768, -1100, 0], agnes: [-1050, 768, Math.PI / 2], sisters: [256, 1050, Math.PI], midnight: [-768, -1100, 0] };
-const SEATS = { harpoon: 'harpoon', kill: 'rocket' };
+const SEATS = { kill: 'rocket' };
+// 2.49: the four vehicles, in the order they stand on the HUD: whose it is and what it is for
+export const ROLES = ['rig', 'harpoon', 'dorothy', 'rocket'];
+export const DRIVER = { rig: 'RIG', harpoon: 'WINCH', dorothy: 'DOC', rocket: 'SPARKS' };
+const RIG_OF = { harpoon: CREW_RIGS.harpoon, dorothy: BUS, rocket: CREW_RIGS.rocket };
 // DOROTHY herself: a steel drum of sensors with a beacon on it, set down at the foot of the funnel
 const DOROTHY_GEO = merge([cyl(0.95, 1.05, 1.5, '#c9cdca', 0, 0.75, 0, 10), cyl(1.0, 1.0, 0.22, '#e8b21c', 0, 0.5, 0, 10), cyl(1.0, 1.0, 0.22, '#e8b21c', 0, 1.1, 0, 10), cyl(0.8, 0.95, 0.12, '#1b2224', 0, 1.56, 0, 10),
   cyl(0.2, 0.2, 0.5, '#62f58c', 0.4, 1.85, 0.25, 7), cyl(0.2, 0.2, 0.5, '#62f58c', -0.4, 1.85, 0.25, 7), cyl(0.2, 0.2, 0.5, '#62f58c', 0, 1.85, -0.42, 7), box(0.08, 1.3, 0.08, '#1b2224', 0, 2.2, 0), box(0.3, 0.3, 0.3, '#ffc531', 0, 2.95, 0),
@@ -49,10 +47,10 @@ const _sat = new THREE.Vector3();
 const SMALL = ['cow', 'bale', 'cow', 'door', 'cow', 'sign'], BIG = ['car', 'tractor', 'tree'];
 // 2.42: what it can tear out of the plains to throw, and what each is when thrown
 const PROP_KIND = { cow: 'cow', bale: 'bale', car: 'car', sign: 'sign', fence: 'door', oak: 'tree', pine: 'tree' };
-// the anchor posts round a weakened storm: a ring to drive into and a beam to find it by
+// where the second line has to come from: a ring to drive into and a beam to find it by
 const POST_RING = new THREE.RingGeometry(0.86, 1, 40), POST_BEAM = (() => { const g = new THREE.CylinderGeometry(1, 1, 1, 12, 1, true); g.translate(0, 0.5, 0); return g; })();
 const STAKE_GEO = merge([cyl(0.5, 0.9, 3.6, '#2a2f30', 0, 1.8, 0, 6), box(2.6, 0.5, 2.6, '#e8b21c', 0, 0.25, 0), cyl(0.25, 0.25, 1.2, '#ff3f8e', 0, 4, 0, 6)]);
-const NONE = [];
+const NONE = [], STILL = { steer: 0, throttle: 0 };
 
 export class Mission {
   constructor(G, def, loadout, upgrades, opts = {}) {
@@ -66,7 +64,7 @@ export class Mission {
     this.crew = loadout.crew.map((id) => CREW.find((c) => c.id === id)).filter(Boolean); // none, one or two lead
     this.p = {
       kill: FEEL.killSeconds + (has('doc') ? 3 : 0), dorothyThin: has('doc') ? 0.5 : 0.62,
-      stagger: FEEL.staggerSeconds + (has('winch') ? 2 : 0), hook: FEEL.hookSeconds + (has('winch') ? 2 : 0) + up.hook,
+      rope: FEEL.ropeSeconds * (this.lesson ? FEEL.ropeFirst : 1) + (has('winch') ? 8 : 0) + 2 * up.hook, hook: FEEL.hookSeconds + up.hook,
             regen: has('sparks') ? 1.3 : 0, dataMul: (has('june') ? 1.2 : 1) * (1 + this.rematch * 0.5), tele: 1 - this.rematch * 0.12,
     };
     this.zone = def.zone; this.pay = def.pay; this.stageMax = def.stageHp * (1 + this.rematch * 0.3); this.hp = this.stageMax;
@@ -77,7 +75,7 @@ export class Mission {
     // come from the south-west, give or take, each fight. Its ledger counts what it tears up; the unopposed run is what it would have
     const plains = w.hunt || (w.hunt = assetsOf(w.structures(), TOWNS, w.farms)); this.flow = -Math.PI / 4 + (stream(this.mindSeed, 'weather')() - 0.5) * 1.2;
     Object.assign(this.storm, startBody({ x: sx, z: sz, heading }, def, this.rematch)); // already running, as the unopposed one starts
-    this.ai = new Mind({ def, rng: () => this.rj(), heading, flow: this.flow }); this.runDown = false; this.tiredSaid = false; this.ai.rest(INSTINCT.windBands[0]); this.ledger = new Ledger(plains); this.got = []; this.hitT = {}; this.feedT = -9; this.moodT = {};
+    this.ai = new Mind({ def, rng: () => this.rj(), heading, flow: this.flow }); this.held = false; this.ai.rest(INSTINCT.windBands[0]); this.ledger = new Ledger(plains); this.got = []; this.hitT = {}; this.moodT = {}; this.drag = 0; this.dragT = 0; this.slowSaid = -99; // 2.49: what tearing things up has cost it (RACE)
     this.base = simulate({ def, seed: this.mindSeed, start: { x: sx, z: sz, heading }, assets: plains, until: HUNT.life, flow: this.flow, rematch: this.rematch });
     this.rig = G.makeRig(); const gun = this.rig.def.gun, gk = (has('june') ? 1.3 : 1); this.gun = gun;
     // wreckRange: how far out your turret reaches wreckage (the rig's gun); mgRange: the crew's cover at the wheel
@@ -85,24 +83,24 @@ export class Mission {
     this.rig.place(rx, rz, hd, w); this.rig.vx = fx * 40; this.rig.vz = fz * 40; this.rig.speed = 40;
     this.convoy = new Convoy(G.scene, w, G.fx.dustTex, G.sky.stormEnv || G.sky.envMap, !!G.low); this.convoy.place(this.rig);
     this.phase = 'chase'; this.time = 0; this.phaseT = 0; this.stage = 0; this.data = 0; this.dataShown = 0; this.owed = 0; this.result = null; // owed: band data on its way to the truck as shards, before the multiplier
-    this.view = 'drive'; this.zoneLatch = false; this.autoHold = 0; this.inZone = false; this.killT = 0; this.cine = null; this.podBusy = false; this.harpoonBusy = false; this.reload = 0; this.shotgunCd = 0; this.mgT = 0; this.firing = 0;
-    this.staggerT = 0; this.hookT = 0; this.tether = null; this.tetherSeed = 0; this.mercyT = 0; this.taughtLunge = false; this.home = null; this.busUnit = null; this.dropped = false; this.line = null; this.surge = null; this.wind = null; this.windWait = 0; this.hz = []; this.sats = []; this.attackT = 3.2;
+    this.view = 'drive'; this.zoneLatch = false; this.autoHold = 0; this.inZone = false; this.killT = 0; this.cine = null; this.podBusy = false; this.reload = 0; this.shotgunCd = 0; this.mgT = 0; this.firing = 0;
+    this.holdT = this.holdMax = 0; this.hookT = 0; this.tether = null; this.tetherSeed = 0; this.mercyT = 0; this.taughtLunge = false; this.home = null; this.busUnit = null; this.dropped = false; this.line = null; this.surge = null; this.wind = null; this.windWait = 0; this.hz = []; this.sats = []; this.attackT = 3.2;
     this.dist = lead; this.tension = null; this.bark = null; this.barkT = 0; this.callout = null; this.calloutT = 0; this.calloutUp = 0; this.callQ = []; this.far = 0;
     this.seatT = -9; this.attacks = 0; this.lastAttack = ''; this.lastAimed = false; this.pipT = 0; this.seatWhy = ''; this.seatNote = null; this.skipped = false;
     this.stats = { snaps: 0, shot: 0, rockets: 0, direct: 0, hits: 0, close: 0, dorothys: 0, fired: 0, rounds: 0, crits: 0, sats: 0, intercepts: 0, airtime: 0, jumps: 0, grabs: 0, freed: 0, turned: 0 }; // turned (2.40): towns it gave up because you were in the way // fired: turret rounds that hit something, rounds: all of them
     // how each phase went, for the share text: hull lost at the wheel and the turret's rounds per band, each window of the finale
-    this.rec = { wheel: [], rounds: [], hits: [], harpoon: [], dorothy: [], kill: [], busHits: 0, chase: [] }; this.spent = { chase: 0, weaken: 0, restrain: 0, dorothy: 0, kill: 0 }; // 2.46: seconds in each of the five phases (?playtest's fight record) // chase (2.41): s to run each band down
+    this.rec = { wheel: [], rounds: [], hits: [], harpoon: [], dorothy: [], kill: [], busHits: 0, chase: [] }; this.spent = { chase: 0, hold: 0, weaken: 0, dorothy: 0, kill: 0 }; // 2.46: seconds in each of the five steps (?playtest's fight record) // chase (2.41): s to run each band down
     this.gn = new Gunner(this, upgrades);
     this.dorothy = new THREE.Mesh(DOROTHY_GEO, new THREE.MeshLambertMaterial({ vertexColors: true })); this.dorothy.scale.setScalar(1.5); this.dorothy.visible = false; G.scene.add(this.dorothy);
     this.say('start'); this.spawnSats(); this.sp = new SetPiece(this); this.chase = new Chase(this); this.ambushT = 0;
     // 2.42: the creature, and the fight's half of it: what it is doing with its arms, whether it is open to the guns, where it looks
-    this.cr = this.storm.creature; this.seq = null; this.openT = 0; this.openWhy = ''; this.glanceT = 1.5; this.glance = 0; this.swipeCd = 3; this.escaped = false; this.wheelT = 0; this.wheelHit = 0;
-    this.posts = []; this.anchors = []; this.harpoonFly = null; this.guard = 'open'; this.guardT = 0; this.melee = null; this.stats.anchors = 0; this.stats.swatted = 0; this.stats.openHits = 0; this.stats.escapes2 = 0;
+    this.cr = this.storm.creature; this.seq = null; this.openT = 0; this.openWhy = ''; this.glanceT = 1.5; this.glance = 0; this.swipeCd = 3; this.wheelT = 0; this.wheelHit = 0;
+    this.mark = null; this.anchors = []; this.harpoonFly = null; this.guard = 'open'; this.guardT = 0; this.melee = null; this.stats.anchors = 0; this.stats.swatted = 0; this.stats.openHits = 0; this.stats.switches = 0; this.stats.slowed = 0;
     this.postMat = new THREE.MeshBasicMaterial({ color: PALETTE.signal, transparent: true, opacity: 0.9, depthWrite: false, fog: false, side: THREE.DoubleSide });
     this.beamMat = new THREE.MeshBasicMaterial({ color: PALETTE.signal, transparent: true, opacity: 0.35, depthWrite: false, fog: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending });
     this.stakeMat = new THREE.MeshLambertMaterial({ vertexColors: true });
   }
-  dispose() { this.clearPosts(true); this.postMat.dispose(); this.beamMat.dispose(); this.stakeMat.dispose(); this.chase.dispose(); this.sp.dispose(); this.leaveBus(); this.G.scene.remove(this.dorothy); this.dorothy.material.dispose(); this.gn.dispose(); this.storm.dispose(); this.convoy.dispose(); for (const s of this.sats) { s.storm.dispose(); this.G.scene.remove(s.mark); } this.rig.dispose(); this.G.fx.reset(); }
+  dispose() { this.clearLines(); if (this.mark) this.G.scene.remove(this.mark.ring, this.mark.beam); this.postMat.dispose(); this.beamMat.dispose(); this.stakeMat.dispose(); this.chase.dispose(); this.sp.dispose(); this.leaveUnit(); this.G.scene.remove(this.dorothy); this.dorothy.material.dispose(); this.gn.dispose(); this.storm.dispose(); this.convoy.dispose(); for (const s of this.sats) { s.storm.dispose(); this.G.scene.remove(s.mark); } this.rig.dispose(); this.G.fx.reset(); }
 
   ar(a, b) { return a + this.ra() * (b - a); } // an attack draw
   say(key, who) { const c = who || this.crew[(Math.random() * this.crew.length) | 0]; if (!c) return; this.bark = { name: c.name, text: c.barks[key] }; this.barkT = 3.4; }
@@ -142,12 +140,12 @@ export class Mission {
   get ringDist() { return Math.hypot(this.rig.x - this.ringX, this.rig.z - this.ringZ); }
   get ringX() { const d = this.def.twist && this.def.twist.drift; return this.storm.ax + (d ? Math.cos(this.time * 0.4) * d : 0); } // 2.29: Agnes's ring drifts with her bulk
   get ringZ() { const d = this.def.twist && this.def.twist.drift; return this.storm.az + (d ? Math.sin(this.time * 0.4) * d : 0); }
-  // 2.42: which of the hunt's five phases this is: CHASE, WEAKEN, RESTRAIN, DOROTHY, KILL SHOT
-  get step() { const ph = this.phase; return ph === 'stagger' ? 'restrain' : ph === 'rip' || ph === 'dorothy' ? 'dorothy' : ph === 'kill' || ph === 'won' ? 'kill' : ph === 'lost' ? (this.runDown ? 'weaken' : 'chase') : this.runDown && ph === 'chase' ? 'weaken' : 'chase'; }
-  // 2.43: how far its arms reach (inside it, run down, it swipes and slams): the ring on the ground in WEAKEN
+  // 2.49: which of the hunt's five steps this is: CHASE, HOLD, WEAKEN, DOROTHY, ROCKET
+  get step() { const ph = this.phase; return ph === 'hold' ? 'hold' : ph === 'rip' || ph === 'dorothy' ? 'dorothy' : ph === 'kill' || ph === 'won' ? 'kill' : this.held ? 'weaken' : 'chase'; }
+  // 2.43: how far its arms reach (inside it, held, it swipes and slams): the ring on the ground in WEAKEN
   get reach() { return this.cr ? this.cr.armLen * 0.92 : this.zone; }
   get inReach() { return this.dist < this.reach; }
-  get shield() { return this.phase === 'stagger' || this.phase === 'rip' ? 0 : this.hp / this.stageMax; }
+  get shield() { return this.phase === 'rip' ? 0 : this.hp / this.stageMax; }
   get stability() { return this.shield; }
   get stormMph() { return Math.round(Math.hypot(this.storm.vx, this.storm.vz) * FEEL.mph); }
   // danger close pays: a miss by a truck length tops up the boost
@@ -165,143 +163,169 @@ export class Mission {
 
   // ---- seats. Yours: the wheel and the turret of your own rig. The crew's: one vehicle for each phase of the finale ----
   // why: 'auto' (you crossed into the danger zone) and 'manual' (you asked) put you on your own turret;
-  // 'harpoon' is Winch's truck, 'kill' is Sparks' rocket truck. (Doc's bus is not a gun seat: you drive it, takeBus.)
+  // 'kill' is Sparks' rocket truck. (Winch's truck and Doc's bus are not gun seats: you drive them, takeUnit.)
   enterGun(why) {
     if (this.result || this.rig.dead) return; const role = SEATS[why], unit = role ? this.convoy.unit(role) : null; if (this.gn.on && this.gn.mount === unit && this.gn.why === why) return;
-    if (why === 'manual' && (this.phase !== 'chase' || !this.runDown)) { this.call(this.phase === 'chase' ? 'RUN IT DOWN FIRST' : 'NOT NOW', 'warn', 0.8, 1); this.G.audio.deny(); return; } // (2.42: the turret is for the fight, not the pursuit)
+    if (why === 'manual' && (this.phase !== 'chase' || !this.held || this.home)) { this.call(this.home && this.held ? 'THE TURRET IS ON YOUR RIG' : this.pursuit || this.phase === 'hold' ? 'HOLD IT WITH TWO LINES FIRST' : 'NOT NOW', 'warn', 0.8, 1); this.G.audio.deny(); return; } // (2.42: the turret is for the fight, not the pursuit)
     this.gn.enter(why, unit); this.convoy.seat(unit); this.view = 'gun'; this.zoneLatch = true; this.seatT = this.time; this.seatWhy = why;
-    if (why === 'auto') { if (this.time - (this.runDownAt ?? -9) > 2) this.call('GUNS UP: AUTODRIVE', 'good', 1.1); /* (2.41: RUN DOWN: GUNS UP has just said it) */ this.note('IN RANGE: YOU SHOOT, IT DRIVES', () => (this.G.input.usingTouch ? 'TAP DRIVE TO STEER IT YOURSELF' : 'F TO STEER IT YOURSELF')); } else if (why === 'manual') { this.call('TURRET: AUTODRIVE', 'good', 0.8); this.note('YOU AIM, IT DRIVES: CRITS ON THE HEART', () => (this.G.input.usingTouch ? 'TAP DRIVE TO TAKE THE WHEEL' : 'F TO TAKE THE WHEEL')); }
+    if (why === 'auto') { this.call('GUNS UP: AUTODRIVE', 'good', 1.1); this.note('IN RANGE: YOU SHOOT, IT DRIVES', () => (this.G.input.usingTouch ? 'TAP DRIVE TO STEER IT YOURSELF' : 'F TO STEER IT YOURSELF')); } else if (why === 'manual') { this.call('TURRET: AUTODRIVE', 'good', 0.8); this.note('YOU AIM, IT DRIVES: CRITS ON THE HEART', () => (this.G.input.usingTouch ? 'TAP DRIVE TO TAKE THE WHEEL' : 'F TO TAKE THE WHEEL')); }
     else { const c = CREW.find((x) => x.id === unit.crew); this.bark = { name: c.name, text: c.barks.seat }; this.barkT = 2.6; } // whose seat this is, in their own words
   }
   leaveGun(manual) { if (!this.gn.on) return; this.gn.exit(); this.convoy.seat(null); this.view = 'drive'; this.seatT = this.time; this.seatWhy = manual ? 'manual' : 'back'; if (manual) { this.autoHold = 4; this.call('YOU HAVE THE WHEEL', 'warn', 0.8); } } // you took the wheel on purpose: it stays yours for a few seconds whatever the range
   // the vehicle you are sitting on (your rig, or a crew member's), and where its weapon leaves from
   get seatAt() { return this.gn.mount || this.rig; }
-  seatMuzzle(out) { const u = this.gn.mount; return u ? this.convoy.muzzle(u, out) : this.rig.muzzle(out); }
+  // 2.49: which of the four vehicles you are in, and the one this step needs
+  get role() { return this.home ? this.busUnit.role : this.gn.on && this.gn.mount ? this.gn.mount.role : 'rig'; }
+  seatMuzzle(out) { const u = this.gn.mount || (this.home && this.busUnit); return u ? this.convoy.muzzle(u, out) : this.rig.muzzle(out); }
 
-  // ---- the action button at the wheel. In a chase it takes your turret; in the finale it puts you in the seat whose turn it is ----
+  // ---- 2.49: the four vehicles. They are all yours, and you say when: a chip on the HUD (or 1 to 4), or the big button when this
+  // step needs another one. The one you leave looks after itself; the hull is the crew's, one between you ----
+  get need() {
+    const ph = this.phase, at = this.role, a = this.anchors[0]; if (ph === 'rip' || ph === 'dorothy') return 'dorothy'; if (ph === 'kill') return 'rocket';
+    if (ph === 'hold') return a && a.by === 'harpoon' ? 'rig' : 'harpoon'; if (this.held) return ph === 'surge' && !this.dug ? at : 'rig'; return at === 'harpoon' ? at : 'rig'; // (either truck with a harpoon can chase it down)
+  }
+  get canSwitch() { return !this.result && !this.cine && !this.harpoonFly && !this.grab && !(this.dropped && this.phase === 'rip') && !this.sp.busy && this.phase !== 'dorothy' && !this.rig.dead; }
+  get dug() { return !!(this.home && this.busUnit.anchored); } // in Winch's truck with her line holding it: she cannot drive off
+  switchTo(role) {
+    const G = this.G, seat = role === 'rocket' && this.phase === 'kill'; if (!ROLES.includes(role) || (role === this.role && !(seat && this.view !== 'gun'))) return false;
+    if (!this.canSwitch) { this.call('NOT NOW', 'warn', 0.6, 1); return false; }
+    this.leaveGun(); this.leaveUnit(); this.stats.switches++; this.autoHold = 0; this.seatT = this.time; this.seatNote = null;
+    if (seat) this.enterGun('kill'); else if (role !== 'rig') this.takeUnit(role);
+    if (this.view !== 'gun') { const c = CREW.find((x) => x.id === (this.busUnit ? this.busUnit.crew : 'june')); if (this.busUnit) { this.bark = { name: c.name, text: c.barks.seat }; this.barkT = 2.6; } }
+    this.rig.immune = Math.max(this.rig.immune, FEEL.switchGrace); this.mercyT = Math.max(this.mercyT, FEEL.switchGrace); this.attackT = Math.max(this.attackT, 1.6); // a moment to see where you are
+    G.audio.ping && G.audio.ping(); G.kickFov(); return true;
+  }
+  // the wheel of a crew vehicle: your own handling (src/rig.js, never drawn), and the convoy's own model moved with it
+  takeUnit(role) {
+    const G = this.G, u = this.convoy.unit(role); if (this.home || !u) return; const r = new Rig(G.scene, RIG_OF[role], G.sky.envMap, { hull: 1, boost: 1, recharge: this.rig.mods.recharge || 1, glow: null, ghost: true, low: true });
+    r.place(u.x, u.z, u.heading, G.world); r.vx = Math.sin(u.heading) * u.speed; r.vz = Math.cos(u.heading) * u.speed; r.speed = u.speed; r.hullMax = this.rig.hullMax; r.hull = this.rig.hull; r.gripMul = this.rig.gripMul; r.boostCharge = u.charge ?? 1;
+    this.home = this.rig; this.rig = r; this.busUnit = u; u.driven = true;
+  }
+  // hand it back to whoever it belongs to, where it stands, and you are back in your own rig
+  leaveUnit() {
+    if (!this.home) return; const r = this.rig, u = this.busUnit; u.x = r.x; u.z = r.z; u.heading = r.heading; u.speed = Math.hypot(r.vx, r.vz); u.driven = false; u.charge = r.boostT > 0 ? 0 : r.boostCharge;
+    this.home.hull = r.hull; r.dispose(); this.rig = this.home; this.home = null; this.busUnit = null;
+  }
+  // where the vehicle that holds a line is, whoever is driving it
+  bodyOf(role) { return role === 'rig' ? this.home || this.rig : this.role === role && this.home ? this.rig : this.convoy.unit(role); }
+
+  // ---- the action button at the wheel ----
   act() {
-    const s = this.storm, b = s.band; if (this.result || !b) return false;
-    // 2.42: run down, the button is FIRE, held (wheelGun reads it); before, it says what to do first
-    if (this.phase === 'chase') { if (!this.runDown) { if (!this.sp.busy) this.call('RUN IT DOWN FIRST', 'warn', 0.8, 1); return false; } return true; }
-    if (this.phase === 'stagger') return this.fireAnchor();
+    if (this.result || !this.storm.band || this.sp.busy) return false; if (this.role !== this.need) return this.switchTo(this.need);
+    if (this.pursuit || this.phase === 'hold') return this.fireLine();
+    if (this.phase === 'chase' || this.phase === 'surge') return true; // FIRE, held (wheelGun reads it)
     if (this.phase === 'rip') { if (!this.dropped) return false; if (this.deploySweet()) this.deployNow = true; else this.tumble(); return true; } // DEPLOY, once she is on the ground, on the needle (done at the top of the next step: it changes which rig is yours)
-    if (this.phase === 'kill') { this.enterGun('kill'); return true; } // phase 5 is fired from the turret
-    return false;
+    return this.phase === 'kill' && this.switchTo('rocket');
   }
-  // a lock means the shot will go. The harpoon needs Winch's truck inside its range; the kill shot needs yours inside the rocket's
-  get canFire() {
-    if (this.phase === 'stagger') { const u = this.seatAt, s = this.storm; return Math.hypot(u.x - s.x, u.z - s.z) <= FEEL.harpoonRange; }
-    if (this.phase === 'kill') return this.dist <= FEEL.rocketRange;
-    return true;
+  // a lock means the shot will go: the rocket needs its truck inside its range
+  get canFire() { return this.phase !== 'kill' || this.dist <= FEEL.rocketRange; }
+
+  // ---- steps 1 and 2: the two lines. The first from your rig (or Winch's truck, if that is what you caught it in); the second
+  // from the other, and from the far side: two lines from one side only pull it over ----
+  get ropeR() { return this.zone * FEEL.ropeRange; }
+  get guarding() { return !!this.def.guard && this.guard !== 'open'; }
+  rope() {
+    const q = this._rope || (this._rope = {}), r = this.rig, s = this.storm, a = this.anchors[0]; q.near = this.dist <= this.ropeR; q.side = true;
+    if (this.phase === 'hold' && a) { const g = Math.atan2(a.z - s.z, a.x - s.x) - Math.atan2(r.z - s.z, r.x - s.x); q.side = Math.abs(Math.atan2(Math.sin(g), Math.cos(g))) >= FEEL.ropeSide * Math.PI / 180; }
+    q.ready = q.near && q.side; return q;
   }
-  get closing() { const u = this.seatAt, s = this.storm; return Math.max(0, Math.hypot(u.x - s.x, u.z - s.z) - FEEL.harpoonRange); } // m Winch's truck still has to make up
-  // ---- 2.42: phase 3, RESTRAIN. Weakened, it reels, and anchor posts stand round it, one for each line it takes to hold it. Drive
-  // into a post and fire its harpoon from there; the line goes from a stake driven in at the post to its body. It guards itself
-  // (an arm across its face: a harpoon fired then is swatted away), lashes at you if you are in reach, and is open for a moment
-  // after: that is when to fire. Each line holds it shorter; when every post has its line it is RESTRAINED, and the seat is Doc's.
-  // When the window runs out it tears free of the lines it has
-  startRestrain() {
-    const s = this.storm, r = this.rig, N = this.def.anchors || 3, a0 = Math.atan2(r.z - s.z, r.x - s.x) + 0.45, D = this.zone * FEEL.anchorDist;
-    this.clearPosts(true); this.anchors = []; this.harpoonFly = null; this.guard = 'guard'; this.guardT = FEEL.guardCycle[0] * 0.6;
-    for (let i = 0; i < N; i++) {
-      const ang = a0 + i * Math.PI * 2 / N, ring = new THREE.Mesh(POST_RING, this.postMat), beam = new THREE.Mesh(POST_BEAM, this.beamMat);
-      ring.rotation.x = -Math.PI / 2; ring.scale.setScalar(FEEL.anchorR); ring.renderOrder = 4; beam.scale.set(3.2, 120, 3.2); beam.renderOrder = 4; this.G.scene.add(ring, beam);
-      this.posts.push({ i, ang, D, ox: Math.cos(ang) * D, oz: Math.sin(ang) * D, x: s.x + Math.cos(ang) * D, z: s.z + Math.sin(ang) * D, ring, beam, done: false });
-    }
-    this.staggerMax = this.staggerT = FEEL.anchorSeconds * N + (this.crew.some((c) => c.id === 'winch') ? 4 : 0);
-  }
-  clearPosts(all) {
-    for (const p of this.posts) { this.G.scene.remove(p.ring, p.beam); }
-    this.posts = []; if (all) { for (const a of this.anchors) this.G.scene.remove(a.stake); this.anchors = []; for (let i = 1; i < 5; i++) this.G.fx.hideCable(i); }
-  }
-  // the post you are inside, if any
-  atPost() { const r = this.rig; for (const p of this.posts) if (!p.done && Math.hypot(r.x - p.x, r.z - p.z) < FEEL.anchorR) return p; return null; }
-  nearestPost() { const r = this.rig; let best = null, bd = 1e9; for (const p of this.posts) { if (p.done) continue; const d = Math.hypot(r.x - p.x, r.z - p.z); if (d < bd) { bd = d; best = p; } } return best ? { p: best, d: bd } : null; }
-  fireAnchor() {
-    const G = this.G, s = this.storm, b = s.band, r = this.rig; if (this.phase !== 'stagger' || this.harpoonFly || !b || this.result) return false;
-    const post = this.atPost(); if (!post) { this.call('DRIVE INTO A POST', 'warn', 0.8, 1); return false; }
-    const guarded = this.guard !== 'open', c = this.cr, from = r.muzzle(_a).clone(); this.harpoonFly = { post, guarded };
+  fireLine() {
+    const G = this.G, s = this.storm, b = s.band, r = this.rig, by = this.role, c = this.cr; if (this.harpoonFly || this.reload > 0 || !b || this.result) return false;
+    const q = this.rope(); if (!q.ready) { this.call(q.near ? 'FROM ITS FAR SIDE' : 'GET CLOSER', 'warn', 0.8, 1); return false; }
+    const guarded = this.phase === 'hold' && this.guarding, from = this.seatMuzzle(_a).clone(); this.harpoonFly = { by, guarded }; this.reload = FEEL.ropeReload;
     G.audio.harpoon(); G.fx.shake(3); r.aim = Math.atan2(s.x - r.x, s.z - r.z);
     if (guarded && c) { s.seam(b, r.x, r.z, _b); c.act('swat', { side: c.sideFor(r.x, r.z), at: { x: (_b.x + from.x) / 2, y: (_b.y + from.y) / 2, z: (_b.z + from.z) / 2 } }); }
     // it flies at its body where the line will bite; a guarded storm meets it halfway with the back of its hand
-    G.fx.launchHarpoon(from, (out) => (guarded ? out.copy(s.seam(b, r.x, r.z, out)).lerp(from, 0.5) : s.seam(b, r.x, r.z, out)), () => this.anchorHit(post, guarded));
+    G.fx.launchHarpoon(from, (out) => (guarded ? out.copy(s.seam(b, r.x, r.z, out)).lerp(from, 0.5) : s.seam(b, r.x, r.z, out)), () => this.lineHit(by, guarded));
     return true;
   }
-  anchorHit(post, guarded) {
-    const G = this.G, fx = G.fx, s = this.storm, b = s.band, c = this.cr; this.harpoonFly = null; if (this.phase !== 'stagger' || !b || this.result) { fx.hideCable(0); return; }
+  lineHit(by, guarded) {
+    const G = this.G, fx = G.fx, s = this.storm, b = s.band, c = this.cr; this.harpoonFly = null; fx.hideCable(0); if ((!this.pursuit && this.phase !== 'hold') || !b || this.result) return;
     if (guarded) { // swatted: the line falls slack, it laughs at you
-      fx.hideCable(0); this.stats.swatted++; fx.puff(fx.bolt.position.x, fx.bolt.position.y, fx.bolt.position.z, 10, '#b89a58', 0.8); G.audio.deny(); G.audio.impact(); fx.shake(4);
-      if (c) c.express('amused', 1.4); this.call('SWATTED: WAIT FOR AN OPENING', 'bad', 1.3, 3); this.say('hurt'); return;
+      this.stats.swatted++; fx.puff(fx.bolt.position.x, fx.bolt.position.y, fx.bolt.position.z, 10, '#b89a58', 0.8); G.audio.deny(); G.audio.impact(); fx.shake(4);
+      if (c) c.express('amused', 1.4); this.call('SWATTED: WAIT FOR ITS ARM TO DROP', 'bad', 1.3, 3); this.say('hurt'); return;
     }
-    fx.hideCable(0); post.done = true; this.G.scene.remove(post.ring, post.beam);
-    const stake = new THREE.Mesh(STAKE_GEO, this.stakeMat); stake.position.set(post.x, fx.ground(post.x, post.z), post.z); stake.scale.setScalar(1.6); this.G.scene.add(stake);
-    const L = Math.hypot(s.x - post.x, s.z - post.z); this.anchors.push({ x: post.x, z: post.z, L, L0: L, stake, tension: 0 }); this.stats.anchors++;
-    G.audio.twang(); G.audio.stagger(); fx.hitStop(FEEL.hitStopHarpoon); fx.shake(9); s.seam(b, post.x, post.z, _a); fx.blowout(_a.x, _a.y, _a.z, 16, PALETTE.primary, 0.5);
-    if (c) { c.flinch(1.2); c.express('pain', 1.1); } this.earn(6); this.guard = 'guard'; this.guardT = FEEL.guardCycle[0];
-    const n = this.anchors.length, N = this.posts.length;
-    if (n >= N) { this.restrained(); return; }
-    this.staggerT = Math.max(this.staggerT, FEEL.anchorSeconds); this.call(`ANCHORED ${n}/${N}`, 'good', 1.2, 3); G.hud.burst('anchor', `ANCHOR ${n}/${N}`, 'NEXT POST');
+    const p = this.bodyOf(by), L = Math.max(this.ropeR * 0.75, Math.hypot(s.x - p.x, s.z - p.z)); this.anchors.push({ by, x: p.x, z: p.z, L, tension: 0.4, stake: null }); this.stats.anchors++;
+    G.audio.twang(); G.audio.stagger(); fx.hitStop(FEEL.hitStopHarpoon); fx.shake(9); s.seam(b, p.x, p.z, _a); fx.blowout(_a.x, _a.y, _a.z, 16, PALETTE.primary, 0.5);
+    if (c) { c.flinch(1.2); c.express('pain', 1.1); } this.earn(6); if (this.anchors.length > 1) this.pinIt(); else this.hooked();
   }
-  // every line holds: it is restrained, not tamed. Then the seat is Doc's
-  restrained() {
-    const G = this.G, fx = G.fx; this.rec.harpoon.push(this.stats.swatted ? 'y' : 'g'); this.phase = 'rip'; this.phaseT = 0; this.hookT = this.p.hook; this.line = { anchors: true }; this.restrainStart();
-    G.audio.twang(); G.audio.stagger(); fx.hitStop(FEEL.hitStopHarpoon); fx.shake(10); fx.slowMo(0.35); this.call('RESTRAINED', 'good', 1.4); G.hud.burst('hooked', 'RESTRAINED!', this.coach ? 'PHASE 4 OF 5 · DOROTHY' : 'GET DOROTHY IN', this.coach ? 1600 : undefined);
-    if (this.cr) { this.cr.stop(); this.cr.act('struggle', { hold: true }); } this.leaveGun(); this.takeBus();
+  // one line in: it drags whoever holds it, and it will not last
+  hooked() {
+    const G = this.G; this.rec.chase[this.stage] = +(this.time - (this.bandAt || 0)).toFixed(1); this.phase = 'hold'; this.phaseT = 0; this.holdT = this.holdMax = this.p.rope; this.drag = 0; this.abortSeq(); this.clearHazards(true); this.wind = null; this.windWait = 0;
+    this.guard = 'guard'; this.guardT = FEEL.guardCycle[0] + 1.5; this.clearCalls(); G.audio.roar(0.6); G.hud.burst('anchor', 'HARPOONED!', 'STEP 2 OF 5 · HOLD IT', 1600);
   }
-  // each step of RESTRAIN: the posts ride with it, its guard comes up and down, the lines hold it and are reeled in
-  restrainStep(dt) {
-    const s = this.storm, r = this.rig, c = this.cr, G = this.G, fx = G.fx, t = this.time;
-    for (const p of this.posts) { if (p.done) continue; p.x = s.x + p.ox; p.z = s.z + p.oz; const y = fx.ground(p.x, p.z), on = Math.hypot(r.x - p.x, r.z - p.z) < FEEL.anchorR;
-      p.ring.position.set(p.x, y + 0.6, p.z); p.beam.position.set(p.x, y, p.z); const pulse = 1 + 0.06 * Math.sin(t * 6 + p.i); p.ring.scale.setScalar(FEEL.anchorR * pulse); p.beam.scale.x = p.beam.scale.z = on ? 5 : 3.2; }
-    this.postMat.color.set(this.guard === 'open' ? PALETTE.signal : PALETTE.primary); this.beamMat.color.copy(this.postMat.color);
-    // its guard: up, a lash at you if you are in reach, open; the face shows which
+  // held from both sides. Your rig's end goes to a stake in the ground, so the rig is free to fight; Winch digs her truck in
+  pinIt() {
+    const G = this.G, fx = G.fx; this.rec.harpoon.push(this.stats.swatted ? 'y' : 'g'); this.hideMark();
+    for (const a of this.anchors) if (a.by === 'rig') { const p = this.bodyOf('rig'); a.by = 'stake'; a.x = p.x; a.z = p.z; a.stake = new THREE.Mesh(STAKE_GEO, this.stakeMat); a.stake.position.set(p.x, fx.ground(p.x, p.z), p.z); a.stake.scale.setScalar(1.6); G.scene.add(a.stake); } else if (a.by === 'harpoon') { const u = this.convoy.unit('harpoon'); u.tow = 0; u.anchored = true; }
+    this.abortSeq(); this.endGrab(); this.melee = null; // (what it was in the middle of ends with the line: a swipe cut short here used to leave it never attacking again)
+    this.phase = 'chase'; this.phaseT = 0; this.held = true; this.heldAt = this.time; this.holdT = 0; this.line = { anchors: true }; this.drag = 0; this.restrainStart(); this.attackT = 2.4; this.guard = 'open'; if (this.cr) { this.cr.stop(); this.cr.act('roar', { speed: 1.2, on: { impact: () => this.cr.release() } }); }
+    fx.slowMo(0.35); fx.shake(10); G.audio.roar(0.9); this.clearCalls(); G.hud.burst('hooked', 'HELD FAST!', 'STEP 3 OF 5 · SHOOT IT', 1600);
+  }
+  // Winch's line goes; the stake still has it, so it is step 2 again
+  snapLine() {
+    const G = this.G, s = this.storm, u = this.convoy.unit('harpoon'); u.anchored = false; u.tow = 0; this.anchors = this.anchors.filter((a) => a.by !== 'harpoon'); this.hideCables(); this.leaveGun(); this.line = null; this.tether = null; s.tug = null;
+    this.held = false; this.phase = 'hold'; this.phaseT = 0; this.holdT = this.holdMax = this.p.rope; this.guard = 'guard'; this.guardT = FEEL.guardCycle[0]; this.openT = 0; this.abortSeq(); this.endGrab(); this.melee = null;
+    if (this.cr) { this.cr.stop(); this.cr.struggle = 0; this.cr.express('amused', 2.5); this.cr.act('taunt'); }
+    G.audio.lineSnap(); G.audio.roar(0.8); G.fx.shake(10); this.clearCalls(); G.hud.burst('free', "WINCH'S LINE SNAPPED!", 'STEP 2 OF 5 · ROPE IT AGAIN', 1700);
+  }
+  // one line was not enough, and it has gone: it runs again, with less wind than it had
+  loseIt() {
+    const G = this.G; this.rec.harpoon.push('r'); this.stats.escapes = (this.stats.escapes || 0) + 1; this.clearLines(); this.hideMark(); this.abortSeq(); this.melee = null; this.phase = 'chase'; this.phaseT = 0; this.freshRun(FEEL.holdRecover); this.pace = undefined;
+    if (this.cr) { this.cr.stop(); this.cr.struggle = 0; this.cr.express('amused', 2.5); } G.audio.lineSnap(); G.audio.roar(0.8); G.fx.shake(10); this.clearCalls(); G.hud.burst('free', 'THE LINE SNAPPED!', 'STEP 1 OF 5 · CHASE IT DOWN', 1700);
+  }
+  hideCables() { for (let i = 1; i < 5; i++) this.G.fx.hideCable(i); }
+  clearLines() { for (const a of this.anchors) if (a.stake) this.G.scene.remove(a.stake); this.anchors = []; this.line = null; this.hideCables(); const u = this.convoy.unit('harpoon'); if (u) { u.anchored = false; u.tow = 0; } }
+  hideMark() { if (this.mark) this.mark.ring.visible = this.mark.beam.visible = false; }
+  // each step on one line: it drags the truck that holds it, swipes at whoever is near, and a beacon stands where the second line
+  // has to come from, straight across from the first
+  holdStep(dt) {
+    const s = this.storm, r = this.rig, c = this.cr, G = this.G, fx = G.fx, t = this.time, a = this.anchors[0]; if (!a) return;
+    const was = this.holdT; this.holdT -= dt; if (this.holdT <= 0 && !this.harpoonFly) { this.loseIt(); return; } if (was > 6 && this.holdT <= 6) { this.call('THE LINE IS GOING', 'bad', 1.4, 3); G.audio.strain && G.audio.strain(1.2, 0.8); }
+    if (a.by !== 'stake') { // towed: never further from it than the line is long
+      const p = this.bodyOf(a.by), dx = p.x - s.x, dz = p.z - s.z, d = Math.hypot(dx, dz) || 1, nx = dx / d, nz = dz / d; a.tension = d / a.L; if (a.by === 'harpoon') p.tow = a.L;
+      if (d > a.L) { p.x = s.x + nx * a.L; p.z = s.z + nz * a.L; if (p.vx !== undefined) { const k = (p.vx - s.vx) * nx + (p.vz - s.vz) * nz; if (k > 0) { p.vx -= nx * k; p.vz -= nz * k; } } if (Math.random() < dt * 22) fx.puff(p.x, fx.ground(p.x, p.z) + 0.8, p.z, 5, '#cdb27a', 0.7, 2); }
+      a.x = p.x; a.z = p.z;
+    } else { const dx = s.x - a.x, dz = s.z - a.z, d = Math.hypot(dx, dz) || 1; a.tension = d / a.L; if (d > a.L) { s.x = a.x + dx / d * a.L; s.z = a.z + dz / d * a.L; const k = (s.vx * dx + s.vz * dz) / d; if (k > 0) { s.vx -= dx / d * k; s.vz -= dz / d * k; } } }
+    if (c) c.struggle = Math.min(1, 0.4 + 0.6 * Math.min(1, a.tension));
+    // the beacon
+    if (!this.mark) { const ring = new THREE.Mesh(POST_RING, this.postMat), beam = new THREE.Mesh(POST_BEAM, this.beamMat); ring.rotation.x = -Math.PI / 2; ring.renderOrder = beam.renderOrder = 4; G.scene.add(ring, beam); this.mark = { ring, beam, x: 0, z: 0, d: 0 }; }
+    const M = this.mark, g = Math.atan2(s.z - a.z, s.x - a.x), D = this.ropeR - FEEL.ropeMarkR, q = this.rope(), can = this.role === this.need, go = can && q.ready && !this.guarding;
+    M.x = s.x + Math.cos(g) * D; M.z = s.z + Math.sin(g) * D; M.d = Math.hypot(r.x - M.x, r.z - M.z); const y = fx.ground(M.x, M.z); M.ring.visible = M.beam.visible = true;
+    M.ring.position.set(M.x, y + 0.6, M.z); M.beam.position.set(M.x, y, M.z); M.ring.scale.setScalar(FEEL.ropeMarkR * (1 + 0.05 * Math.sin(t * 6))); const w = go ? 6 : 4; M.beam.scale.set(w, 130, w);
+    this.postMat.color.set(go || !can ? PALETTE.signal : q.ready ? PALETTE.accent : PALETTE.signal); this.beamMat.color.copy(this.postMat.color);
+    // its guard: up, a lash at you if you are in reach, then open
     this.guardT -= dt;
     if (this.guardT <= 0 && !this.harpoonFly) {
-      if (this.guard === 'guard') { this.guard = 'open'; this.guardT = FEEL.guardCycle[1]; if (c) { c.release(); c.mood = 'exhausted'; } if (this.dist < (c ? c.armLen * 0.92 : 150) && c && !c.busy) this.swipe(true); else if (this.atPost()) this.call('IT IS OPEN: HARPOON', 'good', 0.9, 2); }
-      else { this.guard = 'guard'; this.guardT = FEEL.guardCycle[0] * (0.8 + 0.4 * this.rg()); if (c && (!c.action || c.action.free)) c.act('guard', { side: c.sideFor(r.x, r.z), hold: true }); }
+      if (this.guard === 'guard') { this.guard = 'open'; this.guardT = FEEL.guardCycle[1]; if (c) { if (this.def.guard) c.release(); if (this.inReach && !this.dug && !c.busy && this.time - this.seatT > 2) this.swipe(true); } }
+      else { this.guard = 'guard'; this.guardT = FEEL.guardCycle[0] * (0.8 + 0.4 * this.rg()); if (this.def.guard && c && (!c.action || c.action.free)) c.act('guard', { side: c.sideFor(r.x, r.z), hold: true }); }
     }
     if (this.guard === 'open' && c && c.action && c.action.name === 'swipe' && c.action.beat < 2) this.guardT = Math.max(this.guardT, 0.9); // the lash is not the opening: the recovery after it is
-    if (c) c.mood = this.guard === 'open' ? 'exhausted' : this.anchors.length ? 'panic' : 'aggressive';
-    this.leash(dt);
+    if (c) c.mood = this.guard === 'open' && this.def.guard ? 'exhausted' : 'panic';
   }
-  // the lines: it cannot be further from any stake than its line, and the winches reel each one in
-  leash(dt) {
-    const s = this.storm; let strain = 0;
-    for (const a of this.anchors) {
-      a.L = Math.max(a.L0 * FEEL.leashMin, a.L - 5 * dt); const dx = s.x - a.x, dz = s.z - a.z, d = Math.hypot(dx, dz) || 1; a.tension = d / a.L;
-      if (d > a.L) { s.x = a.x + dx / d * a.L; s.z = a.z + dz / d * a.L; s.ax = s.x; s.az = s.z; const k = (s.vx * dx + s.vz * dz) / d; if (k > 0) { s.vx -= dx / d * k; s.vz -= dz / d * k; } strain = Math.max(strain, 1); }
-    }
-    if (this.cr && this.anchors.length) { this.cr.struggle = Math.min(1, 0.4 + 0.6 * strain); }
-  }
-  // the lines drawn: from each stake to its body, taut as it pulls
+  // the vehicle you left on the end of the first line: it is pulled along behind
+  towAxes(p) { const s = this.storm, a = this.anchors[0], d = Math.hypot(s.x - p.x, s.z - p.z), e = Math.atan2(s.x - p.x, s.z - p.z) - p.heading, k = this._tow || (this._tow = {}); k.steer = clamp(-2 * Math.atan2(Math.sin(e), Math.cos(e)), -1, 1); k.throttle = d > a.L * 0.92 ? 0.7 : d < a.L * 0.7 ? -0.3 : 0.2; return k; }
+  // how angry it is on the two lines, 0..1: it builds all the way down to its last strength
+  get rage() { return this.held ? clamp((this.stage + 1 - this.hp / this.stageMax) / this.storm.bands.length, 0, 1) : 0; }
+  // the lines drawn: from whoever holds each to its body, taut as it pulls
   drawLines(t) {
     const s = this.storm, b = s.band, fx = this.G.fx; if (!b) return;
-    this.anchors.forEach((a, i) => { if (i > 3) return; _a.set(a.x, fx.ground(a.x, a.z) + 4.5, a.z); s.seam(b, a.x, a.z, _b); const tg = this.tether ? this.tether.out.tension : a.tension; fx.setCable(1 + i, _a, _b, Math.max(0.3, tg), t, 2.6); });
-  }
-  // phase 4 is driven. The storm is pinned on Winch's line, and you have the wheel of Doc's bus: your own handling, drawn as
-  // his bus, while your rig drives itself (this.home). Get to the ring at the funnel's foot and DOROTHY is set down.
-  takeBus() {
-    const G = this.G, u = this.convoy.unit('dorothy'); if (this.home || !u) return;
-    const bus = new Rig(G.scene, BUS, G.sky.envMap, { hull: 1, boost: 1, recharge: 1, glow: null, ghost: true, low: true }); // handling only: never drawn
-    bus.place(u.x, u.z, u.heading, G.world); bus.vx = Math.sin(u.heading) * u.speed; bus.vz = Math.cos(u.heading) * u.speed; bus.speed = u.speed; bus.hullMax = this.rig.hullMax; bus.hull = this.rig.hull; bus.gripMul = this.rig.gripMul;
-    this.home = this.rig; this.rig = bus; this.busUnit = u; u.driven = true; this.rec.busHits = 0; this.dropped = false; this.dorothy.visible = false;
-    const c = CREW.find((x) => x.id === u.crew); this.bark = { name: c.name, text: c.barks.seat }; this.barkT = 3; this.note("HOOKED: DOC'S BUS, YOU DRIVE");
-  }
-  // hand the bus back to Doc where it stands, and you are back in your own rig
-  leaveBus() {
-    if (!this.home) return; const bus = this.rig, u = this.busUnit; u.x = bus.x; u.z = bus.z; u.heading = bus.heading; u.speed = Math.hypot(bus.vx, bus.vz); u.driven = false;
-    this.home.hull = Math.min(this.home.hull, bus.hull); bus.dispose(); this.rig = this.home; this.home = null; this.busUnit = null;
+    this.anchors.forEach((a, i) => {
+      if (i > 3) return; if (a.by === 'stake') _a.set(a.x, fx.ground(a.x, a.z) + 4.5, a.z); else if (a.by === 'harpoon') { const u = this.convoy.unit('harpoon'); this.convoy.muzzle(u, _a); a.x = u.x; a.z = u.z; } else this.bodyOf('rig').muzzle(_a);
+      s.seam(b, a.x, a.z, _b); const tg = this.tether ? this.tether.out.tension : a.tension; fx.setCable(1 + i, _a, _b, Math.max(0.3, tg), t, 2.6);
+    });
   }
   // the line bites, and the storm is restrained, not tamed: from here it fights the line (src/tether.js). G.tetherSeed replays one.
-  restrainStart() { const G = this.G; this.tetherSeed = (G.tetherSeed ?? this.rt() * 4294967296) >>> 0; this.tether = new Tether(this.def.tether, this.tetherSeed); this.mercyT = 0; this.taughtLunge = false; }
+  // (2.49: the seed is the fight's, drawn once; caught again, it fights the line a new way, the same new way for everyone)
+  restrainStart() { const G = this.G; if (!this.pins) this.tetherSeed = (G.tetherSeed ?? this.rt() * 4294967296) >>> 0; this.pins = (this.pins || 0) + 1; this.tether = new Tether(this.def.tether, (this.tetherSeed + (this.pins - 1) * 7919) >>> 0); this.mercyT = 0; this.taughtLunge = false; }
   // each step on the line: the tether decides what the funnel does about it, and the encounter answers (marks, sound, shake)
   restrain(dt) {
-    const G = this.G, fx = G.fx, s = this.storm, te = this.tether, r = this.rig, bus = this.phase === 'rip' && !!this.home && !this.result, wall = this.dropR - FEEL.dropMargin + TETHER.hitPad;
+    const G = this.G, fx = G.fx, s = this.storm, te = this.tether, r = this.rig, bus = this.phase === 'rip' && this.role === 'dorothy' && !this.result, fight = this.phase === 'chase' && !this.dug && !this.result, wall = fight ? s.killRadius : this.dropR - FEEL.dropMargin + TETHER.hitPad;
     this.mercyT = Math.max(0, this.mercyT - dt);
     // no lunge is aimed at a bus that has just been hit, is in the air, or has a satellite twister on it
-    let mercy = this.mercyT > 0 || r.stun > 0 || r.air > 0;
+    let mercy = this.mercyT > 0 || r.stun > 0 || r.air > 0 || this.view === 'gun'; // (nor at a truck you are not steering)
     if (bus && !mercy) for (const st of this.sats) if (!st.dead && Math.hypot(r.x - st.storm.x, r.z - st.storm.z) < TETHER.satGuard) { mercy = true; break; }
-    const c = this.tc || (this.tc = {}); c.left = this.hookT; c.rip = bus; c.bus = bus; c.bx = r.x - s.ax; c.bz = r.z - s.az; c.wall = wall; c.mercy = mercy;
+    const c = this.tc || (this.tc = {}); c.left = fight ? 15 * (1 - this.rage) : this.hookT; c.rip = bus || (fight && this.dist < 260); c.bus = bus || fight; c.bx = r.x - s.ax; c.bz = r.z - s.az; c.wall = wall; c.mercy = mercy; // 2.49: held, it lunges harder the weaker it gets
     c.near = bus ? clamp(1 - (this.ringDist - this.dropR) / TETHER.nearRange, 0, 1) : 0; // it lashes out at whatever gets close
     s.tug = te.update(dt, c);
     if (te.ev && te.tier > 0) this.lungeCue(te.ev, c, wall);
@@ -315,7 +339,7 @@ export class Mission {
     if (ev === 'windup') {
       const threat = te.reaches(c), tx = te.targetX(), tz = te.targetZ(); G.audio.strain(te.stepDur, violent ? 1 : 0.55);
       if (violent || threat) fx.telegraph(s.ax + tx, s.az + tz, wall, te.landsIn, null, { track: (e) => { e.x = s.ax + tx; e.z = s.az + tz; } }); // where the wall will be: the storm's own magenta
-      if (!this.taughtLunge && !this.cine) { this.taughtLunge = true; this.call('IT IS FIGHTING THE LINE', 'warn', 1.8); }
+      if (!this.taughtLunge && !this.cine) { this.taughtLunge = true; this.call('IT IS FIGHTING THE LINES', 'warn', 1.8); }
       else if (threat) this.call('IT IS LUNGING', 'bad', Math.min(1.6, te.landsIn));
     } else if (ev === 'lunge') {
       G.audio.gust(); if (violent) G.audio.boom(0.35);
@@ -333,15 +357,15 @@ export class Mission {
   // the sensors go: up the funnel, and the camera with them. The bus is Doc's again and gets out of there. Then the seat is Sparks'.
   sendDorothy() {
     const G = this.G, s = this.storm; if (this.phase !== 'rip' || this.result || !this.dropped) return false;
-    _a.copy(this.dorothy.position); _a.y += 3; this.rec.dorothy.push(this.rec.busHits ? 'y' : 'g'); this.leaveBus(); const r = this.rig;
+    _a.copy(this.dorothy.position); _a.y += 3; this.rec.dorothy.push(this.rec.busHits ? 'y' : 'g'); this.leaveUnit(); const r = this.rig;
     this.phase = 'dorothy'; this.phaseT = 0; this.stats.dorothys++; G.audio.probeLaunch(); this.clearHazards(true); r.immune = Math.max(r.immune, FEEL.dorothySeconds + 0.6);
     if (this.callout && this.calloutT > 0 && /^DOROTHY IS DOWN/.test(this.callout.text)) { this.callout.moot = true; this.calloutT = 0; } // done: it must not hang over her flight (2.24); moot, not cut short (2.25)
     this.callQ = this.callQ.filter((c) => !/^DOROTHY IS DOWN/.test(c.text));
     this.cine = { kind: 'pod', pos: G.fx.swarmCenter, at: this.time }; this.call('DOROTHY IS FLYING', 'good', 1.6);
     G.fx.flashAt(_a.x, _a.y, _a.z, 12, PALETTE.signal, 0.3); G.fx.launchSwarm(_a, s, FEEL.dorothySeconds, () => {
-      this.cine = null; this.sawCine('dorothy'); this.skipped = false; if (this.phase !== 'dorothy') return; this.note("CORE CRITICAL: SPARKS' ROCKET"); if (this.coach) G.hud.burst('rundown', 'CORE CRITICAL!', 'PHASE 5 OF 5 · KILL SHOT', 1600);
-      this.phase = 'kill'; this.phaseT = 0; this.killT = this.p.kill; this.reload = 0; s.thinTarget = Math.max(0.28, s.thinTarget * this.p.dorothyThin); this.enterGun('kill');
-      G.audio.ping(); G.audio.dorothy(); G.audio.stagger(); G.fx.flash(0.6, PALETTE.signal); G.fx.shake(9); G.fx.hitStop(0.06); G.sky.strike(1); this.earn(10); this.call('CORE CRITICAL', 'good', 1.0);
+      this.cine = null; this.sawCine('dorothy'); this.skipped = false; if (this.phase !== 'dorothy') return; G.hud.burst('rundown', 'CORE CRITICAL!', 'STEP 5 OF 5 · ROCKET', 1600);
+      this.phase = 'kill'; this.phaseT = 0; this.killT = this.p.kill; this.reload = 0; s.thinTarget = Math.max(0.28, s.thinTarget * this.p.dorothyThin); // (the seat is Sparks', and you take it yourself)
+      G.audio.ping(); G.audio.dorothy(); G.audio.stagger(); G.fx.flash(0.6, PALETTE.signal); G.fx.shake(9); G.fx.hitStop(0.06); G.sky.strike(1); this.earn(10);
       for (let i = 0; i < 4; i++) { s.spineAt(0.1 + i * 0.09, _a); G.fx.blowout(s.x + _a.x, s.groundY + (0.1 + i * 0.09) * s.height, s.z + _a.z, 16, PALETTE.accent, 0.4); }
     });
     return true;
@@ -375,15 +399,19 @@ export class Mission {
     if (this.result || this.phase !== 'kill') return;
     this.stats.direct++; G.hud.burst('kill', 'DIRECT HIT!', this.storm.bandsLeft <= 1 ? 'IT IS COMING APART' : ''); this.ripBand();
   }
+  // what the big button says. In the wrong vehicle for this step it is the switch itself, and says to whose
   actionState() {
-    const ph = this.phase, d = this.dist;
-    if (ph === 'chase' && this.sp.busy) return { label: 'FIRE', ready: false, fill: 0, hint: 'NOT NOW' }; // (the elevator coming down: nothing else)
-    if (ph === 'chase' && !this.runDown) return { label: 'FIRE', ready: false, fill: 1 - this.ai.wind / Math.max(0.01, this.ai.windMax), hint: 'RUN IT DOWN' }; // (2.41: the button fills as it tires)
-    if (ph === 'chase') { const reach = d <= this.zone * FEEL.wheelGunRange; return { label: 'FIRE', ready: reach, hot: reach && this.openT > 0, hold: true, fill: 0, hint: !reach ? `${Math.max(5, Math.round((d - this.zone * FEEL.wheelGunRange) / 5) * 5)} M` : this.openT > 0 ? 'IT IS OPEN' : 'KEEP FIRING' }; } // (2.42) (HOLD until 2.45: on a fire button that reads as cease fire)
-    if (ph === 'stagger') { const post = this.atPost(); return { label: 'HARPOON', ready: !!post && !this.harpoonFly, danger: !!post && this.guard === 'open', hot: !!post && this.guard === 'open', fill: this.anchors.length / this.posts.length, hint: post ? (this.guard === 'open' ? 'NOW' : 'GUARDED') : `${this.anchors.length}/${this.posts.length} · ${Math.ceil(this.staggerT)} s` }; }
-    if (ph === 'rip') return this.dropped ? { label: 'DEPLOY', ready: true, danger: true, fill: 0, hint: `${Math.ceil(this.hookT)} s` } : { label: 'DOROTHY', ready: false, fill: 0, hint: `${Math.max(0, Math.round((this.ringDist - this.dropR) / 5) * 5)} M` };
+    const ph = this.phase, d = this.dist, m5 = (v) => Math.max(5, Math.round(v / 5) * 5);
     if (ph === 'dorothy') return { label: 'DOROTHY', ready: false, fill: 0, hint: 'AWAY' };
-    if (ph === 'kill') return { label: 'KILL SHOT', ready: this.reload <= 0, danger: true, fill: 0, hint: `${Math.ceil(this.killT)} s` };
+    if (this.sp.busy) return { label: 'HARPOON', ready: false, fill: 0, hint: 'NOT NOW' }; // (the elevator coming down: nothing else)
+    if (!this.result && this.role !== this.need) return { label: DRIVER[this.need], switch: this.need, ready: this.canSwitch, danger: true, fill: 0, hint: 'SWITCH TO' };
+    if (this.pursuit || ph === 'hold') {
+      const q = this.rope(), wait = this.reload > 0 || !!this.harpoonFly, shut = ph === 'hold' && this.guarding;
+      return { label: 'HARPOON', ready: q.ready && !wait, danger: q.ready && !shut, hot: q.ready && !shut && !wait, fill: q.ready ? 0 : clamp(1 - (d - this.ropeR) / 300, 0, 1), hint: this.harpoonFly ? 'AWAY' : wait ? 'RELOADING' : q.ready ? (shut ? 'GUARDED' : 'NOW') : d > this.ropeR ? `${m5(d - this.ropeR)} M` : 'FAR SIDE' };
+    }
+    if (ph === 'chase' || ph === 'surge') { const reach = d <= this.zone * FEEL.wheelGunRange, up = ph === 'chase'; return { label: 'FIRE', ready: reach && up, hot: reach && up && this.openT > 0, hold: true, fill: 0, hint: !up ? 'GET CLEAR' : !reach ? `${m5(d - this.zone * FEEL.wheelGunRange)} M` : this.openT > 0 ? 'IT IS OPEN' : 'KEEP FIRING' }; } // (2.42) (HOLD until 2.45: on a fire button that reads as cease fire)
+    if (ph === 'rip') return this.dropped ? { label: 'DEPLOY', ready: true, danger: true, fill: 0, hint: `${Math.ceil(this.hookT)} s` } : { label: 'DOROTHY', ready: false, fill: 0, hint: `${Math.max(0, Math.round((this.ringDist - this.dropR) / 5) * 5)} M` };
+    if (ph === 'kill') return { label: 'ROCKET', ready: this.reload <= 0, danger: true, fill: 0, hint: `${Math.ceil(this.killT)} s` };
     return { label: 'GUNS', ready: false, fill: 0, hint: '' };
   }
 
@@ -395,9 +423,7 @@ export class Mission {
     if (this.hp / this.stageMax > (this.low ?? 1) + 0.05 || this.low === undefined) this.low = this.hp / this.stageMax;
     const was = this.low; this.hp -= n; const is = this.hp / this.stageMax; this.low = Math.min(this.low, is); this.storm.hit = Math.max(this.storm.hit || 0, crit ? 1 : 0.6);
     if (this.grab) this.grab.got += n; // shooting your way out of a grab (2.29)
-    else if (this.runDown && is > 0 && !(this.view === 'drive' && this.dist > this.zone)) for (const th of (this.def.twist && this.def.twist.grabs) || []) if (was > th && is <= th) { this.startGrab(); break; } // (2.42: at the wheel too; 2.48: not a truck it cannot reach, which it let go of a frame later)
-    // 2.42: halfway through the first band it tries to break away, and you are back in a pursuit (a short one)
-    if (!this.escaped && this.stage === 0 && this.runDown && !this.grab && is <= FEEL.escapeAt && is > 0.15 && this.phase === 'chase') { this.breakAway(); }
+    else if (this.held && is > 0 && !(this.view === 'drive' && this.dist > this.zone)) for (const th of (this.def.twist && this.def.twist.grabs) || []) if (was > th && is <= th) { this.startGrab(); break; } // (2.42: at the wheel too; 2.48: not a truck it cannot reach, which it let go of a frame later)
     // a band fails in stages you can see and hear: it cracks at two thirds, it is coming apart at one third
     for (const th of [0.66, 0.33]) if (was > th && is <= th && is > 0 && pt) {
       const G = this.G; G.fx.blowout(pt.x, pt.y, pt.z, 22, th > 0.5 ? PALETTE.primary : PALETTE.accent, 0.35); G.audio.crack(); G.audio.stormCrack(th < 0.5); G.fx.shake(4); this.call(th > 0.5 ? 'IT IS CRACKING' : 'IT IS COMING APART', 'good', 0.8, 1);
@@ -406,9 +432,10 @@ export class Mission {
       this.hp = 0; const G = this.G, s = this.storm;
       for (let i = 0; i < 6; i++) { const a = i / 6 * 6.283, rr = s.radiusAt(0.1) * 1.4; G.fx.explode(s.x + Math.cos(a) * rr, s.groundY + 18 + Math.random() * 30, s.z + Math.sin(a) * rr, 14); }
       if (s.bandsLeft > 1) { this.clearCalls(); this.call('TORN OPEN', 'good', 0.75, 4); G.hud.burst('torn', 'TORN OPEN!', `${s.bandsLeft - 1} TO GO`); this.ripBand(); return; }   // a phase lost: it tears, roars, surges and runs, and comes back angrier
-      this.phase = 'stagger'; this.phaseT = 0; this.closeT = 0; this.tries = { harpoon: 99, drums: FEEL.dorothyDrums, rockets: FEEL.killRockets }; this.endGrab(); this.attackT = 2.5; this.wind = null; this.abortSeq(); this.leaveGun(); this.startRestrain(); this.note('WEAKENED: DRIVE INTO EACH POST AND HARPOON IT');
-      if (this.cr) { this.cr.stop(); this.cr.express('surprised', 0.8); this.cr.mood = 'exhausted'; this.cr.fray = Math.max(this.cr.fray, 0.5); }
-      G.audio.stagger(); G.audio.roar(0.8); G.audio.boom(0.9); G.fx.hitStop(0.08); G.fx.shake(11); G.fx.flash(0.6); G.sky.strike(0.8); this.clearCalls(); this.call('WEAKENED', 'good', 1.0, 4); G.hud.burst('weak', 'WEAKENED!', this.coach ? 'PHASE 3 OF 5 · RESTRAIN IT' : 'ANCHOR IT', this.coach ? 1600 : undefined); this.clearHazards(true);
+      // 2.49: weakened, on its two lines: it is Doc's turn
+      this.phase = 'rip'; this.phaseT = 0; this.hookT = this.p.hook; this.dropped = false; this.dorothy.visible = false; this.rec.busHits = 0; this.tries = { drums: FEEL.dorothyDrums, rockets: FEEL.killRockets }; this.endGrab(); this.wind = null; this.abortSeq(); this.melee = null; this.openT = 0; this.leaveGun();
+      if (this.cr) { this.cr.stop(); this.cr.express('surprised', 0.8); this.cr.fray = Math.max(this.cr.fray, 0.5); this.cr.act('struggle', { hold: true }); }
+      G.audio.stagger(); G.audio.roar(0.8); G.audio.boom(0.9); G.fx.hitStop(0.08); G.fx.shake(11); G.fx.flash(0.6); G.sky.strike(0.8); this.clearCalls(); G.hud.burst('weak', 'WEAKENED!', 'STEP 4 OF 5 · DOROTHY', 1600); this.clearHazards(true);
     }
   }
   // ---- 2.29: the storm grabs back. Halfway through a band (twice for Agnes) it reaches for the truck and drags it toward the
@@ -434,12 +461,13 @@ export class Mission {
   }
   endGrab() { const g = this.grab; this.grab = null; if (g && g.act && this.cr && this.cr.action === g.act) this.cr.release(); }
   hurt(n, key = 'hurt') {
-    if (!this.rig.damage(n)) return false; this.stats.hits++; this.mercyT = TETHER.mercy; this.dmgBy[this.dist < this.reach + 10 ? 'close' : 'far'] += n; // 2.43: the wreck's advice reads it
+    if (this.dug || !this.rig.damage(n)) return false; // (dug in on the line in Winch's truck you cannot drive, so nothing is thrown at your account)
+    this.stats.hits++; this.mercyT = TETHER.mercy; this.dmgBy[this.dist < this.reach + 10 ? 'close' : 'far'] += n; // 2.43: the wreck's advice reads it
     if (this.view === 'gun' && this.phase === 'chase') this.attackT = Math.max(this.attackT, FEEL.gunnerMercy); // hit on the gun, where you cannot dodge: it does not throw again at once
-    if (this.pursuit) this.ai.breathe(INSTINCT.hitBack * this.chaseK); // 2.42: it landed one: it gets some wind back (2.44: the same seconds of chase in the short first one)
+    if (this.pursuit) this.ai.breathe(INSTINCT.hitBack); // 2.42: it landed one: it gets some wind back
     if (this.view === 'drive' && this.phase === 'chase') this.attackT = Math.max(this.attackT, FEEL.wheelMercy); // and gives you a moment to get going again
     if (this.cr && !this.cr.dead) { this.cr.express('amused', 1.6); if (this.pursuit && !this.cr.busy && Math.random() < 0.35) this.cr.act('taunt'); }
-    if (this.home) this.rec.busHits++; else if ((this.phase === 'chase' || this.phase === 'surge') && this.view === 'drive') this.rec.wheel[this.stage] = (this.rec.wheel[this.stage] || 0) + n;
+    if (this.phase === 'rip') this.rec.busHits++; else if (this.view === 'drive' && this.phase !== 'kill') this.rec.wheel[this.stage] = (this.rec.wheel[this.stage] || 0) + n;
     const fx = this.G.fx; fx.hitStop(FEEL.hitStopHull); fx.shake(FEEL.shakeHull); fx.flash(0.5, PALETTE.accent); this.G.audio.hurt(); if (Math.random() < 0.6) this.say(key);
     fx.puff(this.rig.x, this.rig.y + 2, this.rig.z, 9, '#2a2f30', 0.8);
     if (this.rig.hull <= 0) this.end(false, 'wrecked'); return true;
@@ -495,7 +523,7 @@ export class Mission {
     // 2.42: in reach of its arms, run down and fighting, it swipes or slams as often as it throws (you at the wheel: on the turret
     // you cannot dodge, so it keeps to throwing there)
     const melee = this.ra();
-    if (c && !c.dead && kind !== 'ranging' && this.runDown && !gun && this.dist < c.armLen * 0.92 && melee < 0.5) { this.attacks++; this.lastAttack = 'debris'; if (melee < 0.3 || this.dist < 60) this.swipe(); else this.slam(); return; }
+    if (c && !c.dead && kind !== 'ranging' && this.held && !gun && this.dist < c.armLen * 0.92 && melee < 0.5 + 0.2 * this.rage) { this.attacks++; this.lastAttack = 'debris'; if (melee < 0.3 || this.dist < 60) this.swipe(); else this.slam(); return; }
     this.attacks++; this.lastAttack = kind === 'ranging' ? 'debris' : kind; if (THROWS.includes(kind)) this.lastAimed = aimed; else if (kind === 'ranging') this.lastAimed = false;
     let go = null, carry = 'small';
     if (kind === 'ranging') { const side = this.ra() < 0.5 ? 1 : -1, k = pick(SMALL); go = () => { this.throwAt(k, 1.0, side * FEEL.rangingWide, 0, true); G.audio.whistle(1.3); }; }
@@ -525,7 +553,7 @@ export class Mission {
       const sc = -d * 0.4 + 60 * Math.cos(Math.atan2(p.z - s.z, p.x - s.x) - toward) + (k === 'car' || k === 'cow' ? 25 : 0); if (sc > bs) { bs = sc; best = p; } });
     const kind = best ? PROP_KIND[best.type] : big ? (Math.random() < 0.5 ? 'tractor' : 'car') : SMALL[(Math.random() * SMALL.length) | 0];
     const ga = toward + (Math.random() - 0.5) * 1.4, gr = s.eatRadius + 14, at = best ? { x: best.x, y: best.y, z: best.z } : { x: s.x + Math.cos(ga) * gr, y: G.fx.ground(s.x + Math.cos(ga) * gr, s.z + Math.sin(ga) * gr), z: s.z + Math.sin(ga) * gr };
-    const side = c.sideFor(at.x, at.z), speed = this.runDown ? 1.3 : 1.15, seq = { side, kind, prop: best, go };
+    const side = c.sideFor(at.x, at.z), speed = this.held ? 1.3 : 1.15, seq = { side, kind, prop: best, go };
     this.abortSeq(); this.seq = seq;
     c.act('grab', { side, at, speed, hold: true, on: {
       grab: () => { if (this.seq !== seq) return; const p = seq.prop; if (p && p.state === 0) { p.state = 2; w.place(p, 0, 0, 0); } G.fx.puff(at.x, at.y + 2, at.z, 12, '#b89a58', 0.9, 4); c.hold(side, G.fx.hazGeo[kind], BIG.includes(kind) ? 2.6 : 2.2); seq.held = true; },
@@ -534,8 +562,8 @@ export class Mission {
   }
   windUp(seq) {
     const c = this.cr, r = this.rig; if (this.seq !== seq || !c) return;
-    c.act('throw', { side: seq.side, at: { x: r.x, y: r.y, z: r.z }, speed: this.runDown ? 1.25 : 1.1, on: {
-      release: () => { if (this.seq !== seq) return; c.drop(seq.side); this.seq = null; if (this.result || (this.phase !== 'chase' && this.phase !== 'surge')) return;
+    c.act('throw', { side: seq.side, at: { x: r.x, y: r.y, z: r.z }, speed: this.held ? 1.25 : 1.1, on: {
+      release: () => { if (this.seq !== seq) return; c.drop(seq.side); this.seq = null; if (this.result || (this.phase !== 'chase' && this.phase !== 'surge' && this.phase !== 'hold')) return;
         this.throwFrom = c.handAt(seq.side, new THREE.Vector3()); this.heldKind = seq.kind; seq.go(); this.throwFrom = null; this.heldKind = null; this.opening('throw'); },
     } });
     seq.thrown = c.action; this.G.audio.whistle && this.G.audio.gust();
@@ -575,7 +603,7 @@ export class Mission {
   }
   // after an attack it is open: its heart flares, it is off balance, and the guns hurt it most (2.42)
   opening(why) {
-    const k = FEEL.open[why] || 0; if (!k || !this.runDown || this.phase !== 'chase' || this.result) return;
+    const k = FEEL.open[why] || 0; if (!k || !this.held || this.phase !== 'chase' || this.result) return;
     const was = this.openT > 0; this.openT = Math.max(this.openT, k); this.openWhy = why; if (this.cr) { this.cr.express(why === 'slam' ? 'exhausted' : 'surprised', k * 0.8); }
     if (!was && k >= 1.5) { this.call('IT IS OPEN: FIRE', 'good', Math.min(1.2, k), 2); this.G.audio.ping && this.G.audio.ping(); } // (the big openings are called; every one lights the button and the coach line)
   }
@@ -604,42 +632,40 @@ export class Mission {
   }
   // a finishing shot missed: a try gone, or the last one and it tears free
   missed(what, left) {
-    const G = this.G, say = { harpoon: 'HARPOON MISSED', rocket: 'ROCKET MISSED', wall: 'THE WALL WAS SHUT', dorothy: 'DOROTHY TUMBLED' }[what];
+    const G = this.G, say = { rocket: 'ROCKET MISSED', wall: 'THE WALL WAS SHUT', dorothy: 'DOROTHY TUMBLED' }[what];
     this.stats.misses = (this.stats.misses || 0) + 1; G.audio.deny();
     if (left > 0) { this.call(`${say}: ONE LEFT`, 'bad', 1.4, 3); G.hud.burst('miss', 'MISSED!', `${left} LEFT`); this.say('hurt'); return; }
     this.tearFree(what === 'wall' ? 'rocket' : what, FEEL.freeRecover);
   }
-  // it got away: back to the chase with some of its strength back. The timeouts come here too
+  // a finishing shot was the last one, or the time ran out: it tears Winch's line loose and gets some of its strength back. Your rig's
+  // stake still has it, so it is step 2 again: rope it from the far side
   tearFree(where, recover) {
-    const G = this.G, fx = G.fx, s = this.storm; if (this.result) return; const phase = this.phase;
-    this.rec[{ harpoon: 'harpoon', stagger: 'harpoon', dorothy: 'dorothy', rip: 'dorothy', rocket: 'kill', kill: 'kill' }[where] || 'kill'].push('r');
-    this.leaveBus(); this.leaveGun(); this.dorothy.visible = false; this.zoneLatch = false; this.phase = 'chase'; this.phaseT = 0; this.line = null; this.cine = null; fx.hideCable(0); fx.endSwarm(); this.tether = null; s.tug = null; this.harpoonBusy = false; this.coreOpen = false; this.rkOpen = false;
-    this.hp = this.stageMax * recover; s.thinTarget = 0.42 + 0.58 * s.bandsLeft / s.bands.length; this.stats.escapes = (this.stats.escapes || 0) + 1; this.freshRun(0.5); // (2.41: half its wind back)
-    this.clearPosts(true); this.harpoonFly = null; this.abortSeq(); this.openT = 0; if (this.cr) { this.cr.stop(); this.cr.struggle = 0; this.cr.express('amused', 2.5); this.cr.act('taunt'); } // 2.42: the lines go, and it laughs at you
-    G.audio.lineSnap(); G.audio.roar(0.8); fx.shake(10); this.clearCalls(); this.call('TORN FREE', 'bad', 1.6, 4); this.note(phase === 'stagger' ? 'MISSED IT: YOUR WHEEL, CLOSE IN' : 'TORN FREE: YOUR WHEEL, CHASE IT DOWN');
-    G.hud.burst('free', 'TORN FREE!', 'IT GOT AWAY: CHASE IT DOWN');
+    const G = this.G, s = this.storm; if (this.result) return;
+    this.rec[{ dorothy: 'dorothy', rip: 'dorothy' }[where] || 'kill'].push('r'); this.stats.escapes = (this.stats.escapes || 0) + 1;
+    this.leaveUnit(); this.leaveGun(); this.dorothy.visible = false; this.dropped = false; this.cine = null; G.fx.endSwarm(); this.coreOpen = false; this.rkOpen = false;
+    this.hp = this.stageMax * recover; this.low = undefined; s.thinTarget = 0.42 + 0.58 * s.bandsLeft / s.bands.length; this.snapLine();
   }
 
   // ---- the harpoon pays off ----
   ripBand() {
     const s = this.storm, b = s.band, G = this.G, fx = G.fx, r = this.rig; if (!b || this.result) return; // a band breaks once, and never after the fight is over
     s.seam(b, r.x, r.z, _a); const bx = _a.x, by = _a.y, bz = _a.z;
-    s.snapBand(b); this.stats.snaps++; this.stage++; this.line = null; this.cine = null; fx.hideCable(0); this.abortSeq(); this.clearHazards(true); this.openT = 0; this.melee = null;
-    if (this.cr) { this.cr.stop(); this.cr.flinch(2); this.cr.express('pain', 1.0); } /* 2.42: it is torn open: it reels, then it runs */ const wasGun = this.view === 'gun'; this.leaveGun(); this.zoneLatch = false; if (wasGun && s.bandsLeft > 0) this.note('TORN OPEN: YOUR WHEEL, OUTRUN IT');
+    s.snapBand(b); this.stats.snaps++; this.stage++; this.cine = null; if (s.bandsLeft === 0) this.line = null; fx.hideCable(0); this.abortSeq(); this.clearHazards(true); this.openT = 0; this.melee = null;
+    if (this.cr) { this.cr.stop(); this.cr.flinch(2); this.cr.express('pain', 1.0); } /* 2.42: it is torn open: it reels */ const wasGun = this.view === 'gun'; this.leaveGun(); this.zoneLatch = false; if (wasGun && s.bandsLeft > 0) this.note('YOUR WHEEL: OUTRUN THE WALL');
     fx.debris(bx, by, bz, 10, ['#5d6b62', '#b89a58', '#1d2a2b'], 2.2, 30);
     fx.hitStop(FEEL.hitStopBandSnap); fx.shake(FEEL.shakeBandSnap); fx.flash(1); G.audio.bandSnap(); G.audio.roar(1); G.audio.boom(1); G.sky.strike(1.2);
     fx.blowout(bx, by, bz, 40, PALETTE.accent, 1); fx.explode(bx, by, bz, 26);
     const each = this.pay / 12; this.owed += this.pay; fx.shardBurst(s.x, s.groundY + 12, s.z, 12, r, (i) => { if (!this.result) { this.owed -= each; this.earn(each); } G.audio.pickup(i); }); // the last band's shards land after the result: end() has banked them
     this.say('snap'); for (const st of this.sats) { st.storm.die(); st.dead = true; }
     if (s.bandsLeft === 0) { this.end(true, 'destroyed'); return; }
-    // it does not take that quietly: a wall of debris rolls out from where it stood, and it bolts
-    this.phase = 'surge'; this.phaseT = 0; this.surge = { x: s.x, z: s.z, r: 24, hit: false }; this.hp = this.stageMax; this.attackT = 4.5;
-    this.ai.startle(); this.freshRun(); // (2.41: and it bolts with its wind back, to be run down again) (2.40: which way it bolts is its own choice: away from you, and toward whatever it can still reach)
+    // it does not take that quietly: a wall of debris rolls out from where it stands. The lines still have it, but a storm of three
+    // bands breaks one of them the first time (2.49): when the wall has passed, it has to be roped again
+    this.phase = 'surge'; this.phaseT = 0; this.surge = { x: s.x, z: s.z, r: 24, hit: false }; this.hp = this.stageMax; this.low = undefined; this.attackT = 4.5; this.snapNext = this.stage === 1 && s.bands.length > 2;
     const n = this.gn.resupply(); this.call(n ? `GET CLEAR  ·  +${n} ROCKETS` : 'GET CLEAR', 'bad', 1.6, 3, true); G.audio.warn(); r.immune = Math.max(r.immune, 0.4);
   }
   end(won, reason) {
     if (this.result) return; const s = this.storm, fx = this.G.fx, lostIn = this.step, lostOn = this.view;
-    this.leaveBus(); this.leaveGun(); this.phase = won ? 'won' : 'lost'; this.phaseT = 0; this.cine = null; this.clearHazards(true); fx.hideCable(0); fx.hideRing(); this.line = null; this.tether = null; s.tug = null; this.surge = null; this.wind = null;
+    this.leaveUnit(); this.leaveGun(); this.hideMark(); this.phase = won ? 'won' : 'lost'; this.phaseT = 0; this.cine = null; this.clearHazards(true); fx.hideCable(0); fx.hideRing(); this.line = null; this.tether = null; s.tug = null; this.surge = null; this.wind = null;
     if (this.owed > 1e-6) { this.data += this.owed * this.p.dataMul; this.owed = 0; } // shards still flying are paid now, so the HUD, the results and the save agree
     const lines = [['Storm data', Math.round(this.data)]];
     if (won) {
@@ -648,7 +674,7 @@ export class Mission {
       s.die(); fx.slowMo(1.4); fx.flash(1); fx.shake(18); fx.hitStop(0.12); this.G.audio.win(); this.G.audio.death(); this.say('win'); fx.blowout(s.x, s.groundY + 24, s.z, 60, PALETTE.accent, 1);
       // 2.42: it dies as a creature: it screams with its arms thrown up, they come apart, it slumps and spreads, and everything it
       // was carrying comes down out of it
-      const c = this.cr; if (c) { c.stop(); c.act('collapse'); this.clearPosts(true);
+      const c = this.cr; if (c) { c.stop(); c.act('collapse'); this.clearLines();
         for (let i = 0; i < 8; i++) fx.anim(0.6 + i * 0.22, () => {}, () => { const side = i % 2, h = c.handAt(side, new THREE.Vector3()), v = 0.2 + 0.1 * i; fx.debris(h.x, h.y, h.z, 7, ['#3f4d45', '#6e5637', '#1d2a2b', '#b89a58'], 2.2, 16); s.spineAt(v, _b); fx.burst(s.x + _b.x, s.groundY + v * s.height, s.z + _b.z, 14, ['#5d6b62', '#b89a58', '#f1eee2'], 8, 0, -6, 0); }); }
       for (let i = 0; i < 4; i++) fx.anim(0.25 + i * 0.3, () => {}, () => { fx.explode(s.x + rand(-20, 20), s.groundY + 20 + i * 28, s.z + rand(-20, 20), 22); this.G.audio.boom(0.8); fx.shake(8); });
       fx.shardBurst(s.x, s.groundY + 14, s.z, 20, this.rig, (i) => this.G.audio.pickup(i));
@@ -656,19 +682,12 @@ export class Mission {
     this.result = { won, reason, storm: this.def, data: Math.round(this.data), lines, time: this.time, stats: this.stats, rematch: this.rematch, hull: Math.max(0, this.rig.hull), hullMax: this.rig.hullMax, rows: this.rows(), daily: this.daily, hunt: this.measure(won), lostIn, lostOn, spent: { ...this.spent }, dmgBy: { ...this.dmgBy } };
   }
 
-  // ---- 2.42: it tries to break away (once, halfway through the first band): it panics, finds a little wind, and runs ----
-  breakAway() {
-    const G = this.G; this.escaped = true; this.stats.escapes2++; this.abortSeq(); this.endGrab(); this.openT = 0;
-    if (this.view === 'gun') { this.leaveGun(); this.note('IT IS BREAKING AWAY: YOUR WHEEL'); }
-    this.freshRun(FEEL.escapeWind); this.ai.startle(); if (this.cr) { this.cr.stop(); this.cr.express('panic', 2.2); }
-    G.audio.roar(0.6); G.fx.shake(5); this.clearCalls(); this.call('IT IS BREAKING AWAY', 'bad', 1.4, 4); G.hud.burst('escape', 'BREAKING AWAY!', 'RUN IT DOWN AGAIN');
-  }
   // ---- 2.42: FIRE at the wheel. Run down and in reach, the turret on your truck tracks its heart while you drive: hold FIRE.
   // Its guard takes most of it; just after it attacks it is open, and every round counts for more (and some are criticals) ----
   wheelGun(dt, input) {
     const G = this.G, fx = G.fx, s = this.storm, r = this.rig; this.wheelT -= dt;
     const held = !!input && (input.holding ? input.holding('action') : false) || !!G.botWheel;
-    if (!held || this.view !== 'drive' || this.phase !== 'chase' || !this.runDown || this.result || !s.alive || this.home || this.cine) return;
+    if (!held || this.view !== 'drive' || this.phase !== 'chase' || !this.held || this.result || !s.alive || this.home || this.cine) return;
     if (this.wheelT > 0) return; const every = this.gun.every; this.wheelT = every;
     const open = this.openT > 0, reach = this.dist <= this.zone * FEEL.wheelGunRange;
     r.muzzle(_a); _c.copy(s.heart); _c.x += rand(-2, 2); _c.y += rand(-2, 2); _c.z += rand(-2, 2); r.aim = Math.atan2(s.x - r.x, s.z - r.z);
@@ -685,7 +704,7 @@ export class Mission {
   creatureTick(dt) {
     const c = this.cr, s = this.storm, r = this.rig; if (!c) return; this.openT = Math.max(0, this.openT - dt);
     if (this.result) { if (!this.result.won) { c.lookAt(r.x, r.z); c.mood = 'amused'; } return; }
-    c.rage = s.rage; c.fray = Math.max(c.fray * 0.999, 1 - s.bandsLeft / Math.max(1, s.bands.length) + (this.phase === 'chase' && this.runDown ? 0.3 * (1 - this.hp / this.stageMax) : 0));
+    c.rage = s.rage; c.fray = Math.max(c.fray * 0.999, 1 - s.bandsLeft / Math.max(1, s.bands.length) + (this.held && this.phase === 'chase' ? 0.3 * (1 - this.hp / this.stageMax) : 0));
     // where it looks: running, it watches the way it goes and glances back at you (always, when it is about to throw); fighting, at you
     const ph = this.phase, run = this.pursuit, sp = Math.hypot(s.vx, s.vz);
     this.glanceT -= dt; if (this.glanceT <= 0) { this.glance = this.glance > 0 ? 0 : 1; this.glanceT = this.glance ? 1.1 + Math.random() * 0.8 : 1.4 + Math.random() * 2.2 * this.ai.wind; }
@@ -694,38 +713,35 @@ export class Mission {
     // its mood
     if (ph === 'chase' || ph === 'surge') {
       if (run) { const w = this.ai.wind, d = this.dist; c.mood = w < 0.25 ? (d < 220 ? 'panic' : 'exhausted') : w < 0.55 ? (d < 200 ? 'aggressive' : 'menace') : d > 380 ? 'amused' : 'arrogant'; c.pump = 1 + 0.5 * (1 - w); }
-      else { const f = this.hp / this.stageMax; c.mood = this.openT > 0 ? 'exhausted' : f < 0.3 ? 'pain' : 'aggressive'; c.pump = 0.8; }
+      else { const f = this.hp / this.stageMax; c.mood = this.openT > 0 ? 'exhausted' : f < 0.3 ? 'pain' : 'aggressive'; c.pump = 0.9 + 0.6 * this.rage; c.struggle = 0.35 + 0.65 * this.rage; }
     } else if (ph === 'rip' || ph === 'dorothy') c.mood = 'panic';
     else if (ph === 'kill') c.mood = this.coreOpen ? 'roar' : 'panic';
     // the swipe's hand, the throw it is carrying if the moment for it has gone
     this.meleeStep();
-    if (this.seq && ph !== 'chase' && ph !== 'surge') this.abortSeq();
+    if (this.seq && ph !== 'chase' && ph !== 'surge' && ph !== 'hold') this.abortSeq();
   }
 
-  // ---- 2.41: the pursuit. Each band starts with the storm running, and the turret waits until it is run down ----
-  get pursuit() { return !this.runDown && (this.phase === 'chase' || this.phase === 'surge') && !this.result; }
-  // the storm's wind as the pursuit goes: tiring, then run down (the guns come up)
-  chaseDown() {
-    const a = this.ai, G = this.G;
-    if (!this.tiredSaid && a.wind < INSTINCT.tiring && this.phase === 'chase') { this.tiredSaid = true; this.call('IT IS TIRING: STAY ON IT', 'good', 1.2, 1); } // (2.44: chatter: the coach line says it too)
-    if (a.wind <= INSTINCT.winded && this.phase === 'chase') this.runItDown();
+  // ---- the race (2.49) ----
+  get pursuit() { return !this.held && (this.phase === 'chase' || this.phase === 'surge') && !this.result; }
+  freshRun(wind = 1) { this.held = false; this.bandAt = this.time; this.ai.rest(wind); }
+  // how fast it runs: as fast as what you are driving can go where you are driving it (RACE), or faster. It gives a little as its
+  // wind goes, looks back and waits when it has left you far behind, and is slowed by whatever it stops to tear up
+  racePace(dt) {
+    const r = this.rig, ramp = (v, k) => clamp((v - k[0]) / (k[1] - k[0]), 0, 1), top = (r.surface > 0 ? FEEL.rigTopSpeedRoad : FEEL.rigTopSpeedField) * r.def.speed;
+    this.pace = this.pace === undefined ? top : this.pace + (top - this.pace) * Math.min(1, dt * RACE.ease);
+    const wind = clamp(this.ai.wind / 0.6, 0, 1);
+    return this.pace * this.def.pace * (1 + 0.03 * this.rematch) * (RACE.tired + (1 - RACE.tired) * wind) * (1 - (1 - RACE.late[2]) * ramp(this.time - (this.bandAt || 0), RACE.late)) * (1 - (1 - RACE.waits[2]) * ramp(this.dist, RACE.waits));
   }
-  // run down: the guns come up. (2.45: its own step, so ?bench's gun scene comes to the gun the way a fight does)
-  runItDown() {
-    const G = this.G;
-    this.runDown = true; this.runDownAt = this.time; this.rec.chase[this.stage] = +(this.time - (this.bandAt || 0)).toFixed(1); this.earn(6);
-    G.hud.burst('rundown', 'RUN DOWN!', this.coach && !this.escaped ? 'PHASE 2 OF 5 · WEAKEN IT' : 'IT TURNS TO FIGHT', this.coach && !this.escaped ? 1600 : undefined); G.audio.ping && G.audio.ping(); G.audio.roar(0.6); G.fx.shake(4); this.clearCalls(); this.call('RUN DOWN: OPEN FIRE', 'good', 1.2, 4);
-    this.note('RUN DOWN: KEEP FIRING, KEEP DRIVING', this.lesson && !this.lesson.finished ? null : () => (this.G.input.usingTouch ? 'HIT IT WHEN IT IS OPEN · TURRET TO AIM IT YOURSELF' : 'HIT IT WHEN IT IS OPEN · F FOR THE TURRET'));
-    if (this.cr) { this.cr.stop(); this.cr.act('roar', { speed: 1.2, on: { impact: () => this.cr.release() } }); } this.attackT = Math.max(this.attackT, 1.6); // it turns round and roars at you
+  // something slowed it: what it tore up, or you cutting it off
+  slow(n) {
+    if (!this.pursuit && this.phase !== 'hold') return; this.drag = Math.min(RACE.most, this.drag + n); this.dragT = RACE.keep;
+    if (this.pursuit && this.drag >= 0.3 && this.dist > this.ropeR && this.dist < 520 && this.time - this.slowSaid > 10) { this.slowSaid = this.time; this.stats.slowed++; this.G.hud.burst('slowed', 'IT SLOWED!', 'CLOSE IN NOW'); this.G.audio.ping && this.G.audio.ping(); }
   }
-  // a new band's pursuit: it bolts with the wind that band allows (tearFree: with what it got back)
-  freshRun(wind) { this.runDown = false; this.bandAt = this.time; this.ai.rest(wind ?? INSTINCT.windBands[Math.min(this.stage, INSTINCT.windBands.length - 1)]); this.tiredSaid = this.ai.wind < INSTINCT.tiring; } // (2.44: a pursuit that starts tired, a break-away or a later band, is not news)
-  // 2.44: the first pursuit of a fight is the short one (INSTINCT.firstChase of its stamina); breaking away and later bands are not
-  get chaseK() { return this.stage === 0 && !this.escaped ? INSTINCT.firstChase : 1; }
+  get slowed() { return this.drag > RACE.shown && (this.pursuit || this.phase === 'hold'); }
 
   // ---- 2.40: what the storm feels, what it is told, and what it costs ----
   // itself: where it is and how strong (its bands left, and this band's strength), 0..1
-  sense() { const s = this.storm, me = this.me || (this.me = {}), n = s.bands.length || 1; me.x = s.x; me.z = s.z; me.vx = s.vx; me.vz = s.vz; me.strength = Math.max(0, s.bandsLeft - 1 + (this.phase === 'chase' ? this.hp / this.stageMax : 1)) / n; return me; }
+  sense() { const s = this.storm, me = this.me || (this.me = {}), n = s.bands.length || 1; me.x = s.x; me.z = s.z; me.vx = s.vx; me.vz = s.vz; me.strength = Math.max(0, s.bandsLeft - 1 + (this.phase === 'chase' || this.phase === 'hold' ? this.hp / this.stageMax : 1)) / n; return me; }
   // the hunters: your truck (or Doc's bus, while you drive it) and the crew's vehicles, which weigh less (src/instinct.js sorts out
   // which it can feel)
   hunters() {
@@ -753,22 +769,19 @@ export class Mission {
     } else if (e.kind === 'mood' && e.mood === 'cornered' && this.time - (this.moodT.cornered || -99) > 10) { this.moodT.cornered = this.time; this.call('IT IS CORNERED', 'bad', 1.2, 1); G.audio.roar(0.5); } // (the roar, its fury and the path say it too)
     else if (e.kind === 'mood' && e.mood === 'fleeing' && this.pursuit && this.view === 'drive' && this.time - (this.moodT.flee || -99) > 8) { this.moodT.flee = this.time; this.call('IT IS RUNNING', 'good', 0.9, 1); }
   }
-  // the storm's foot has just torn these up: it is fed (hunger eases, and in a chase it takes back some of the band's strength),
-  // and the places hit are named
+  // the storm's foot has just torn these up: hunger eases, it is slowed by it (2.49: RACE; until then it was fed, and stronger), and
+  // the places hit are named
   fed(list) {
-    // one call for it, the most that matters: a critical site down, a town newly hit, or that it is getting stronger. Chatter: the
+    // one call for it, the most that matters: a critical site down, or a town newly hit. Chatter: the
     // storm plate's loss flashes as it rises, so the fight's beats are never held up for it
-    let v = 0, say = null;
+    let say = null;
     for (const [id, val] of Ledger.byCluster(list)) {
-      this.ai.feed(id, val); v += val; const c = this.ledger.clusters.get(id);
+      this.ai.feed(id, val); const c = this.ledger.clusters.get(id);
       if (c.kind === 'town' && this.time - (this.hitT[id] ?? -99) > 10) { this.hitT[id] = this.time; say = say || [`${c.name.toUpperCase()} IS HIT`, 1]; }
     }
     const crit = list.find((a) => a.critical); if (crit) say = [`${crit.critical.toUpperCase()} IS DOWN`, 1];
     if (this.cr && !this.cr.dead && !this.cr.busy && (crit || list.length > 1) && this.dist < 420 && this.time - (this.smugT ?? -99) > 9) { this.smugT = this.time; this.cr.express('amused', 1.6); } // 2.48: it enjoys that
-    if (this.phase === 'chase' && !this.grab) {
-      const was = this.hp; this.hp = Math.min(this.stageMax, this.hp + this.stageMax * HUNT.feedHeal * v / 1000);
-      if (this.hp - was > this.stageMax * 0.02 && this.time - this.feedT > 6) { this.feedT = this.time; say = say || ['IT IS FEEDING: STRONGER', 1]; }
-    }
+    let n = 0; for (const a of list) n += a.critical ? RACE.critical : a.type === 'pole' || a.type === 'windmill' ? RACE.small * 3 : RACE.hit; this.slow(n);
     if (say) this.call(say[0], 'bad', 1.4, say[1]);
   }
   // the hunt's measure, when it ends: the unopposed run to the horizon, and after a wreck the storm you were hunting carried on
@@ -788,28 +801,23 @@ export class Mission {
     const pursuit = this.pursuit;
     // 2.42: how hard you are on it: the closer, the harder (only you: the crew follow you, they do not chase it). It is what tires it
     const P = INSTINCT.pressure, pressure = pursuit && !over && this.view === 'drive' && !this.home ? Math.pow(clamp((P[1] - d) / (P[1] - P[0]), 0, 1), 1.2) : 0; this.pressure = pressure;
-    a.step(dt, this.sense(), free ? this.hunters() : NONE, this.ledger.prey(), { think: free, pursuit, pressure, chase: this.chaseK });
+    // on one line it still picks its way (the towns, the edge of the map) but no longer shies from you: it is too busy pulling
+    const hold = this.phase === 'hold' && !over, think = hold || (free && !this.held);
+    a.step(dt, this.sense(), think && !hold ? this.hunters() : NONE, this.ledger.prey(), { think, pursuit, pressure });
     for (const e of a.events) this.instinct(e);
-    if (pursuit && !over) this.chaseDown();
-    // how fast: it prowls at INSTINCT.cruise of its run, and fear, desperation or a pounce take it to all of it (no rubber band:
-    // a storm nobody is near goes as fast as the storm nobody hunts)
-    let sp = this.def.run * (1 + this.rematch * 0.1) * (1 + 0.06 * this.stage) * a.speed;
-    // 2.41: running from you, fresh, it can outrun your rig across a field but never on a road (INSTINCT.sprintCap): keep to the
-    // roads, boost, cut it off. Run down, it never outruns your rig across open country until you are on top of it (2.40: 0.86 of
-    // it: a storm running from the guns stays inside the autodrive's reach, which holds 0.92 of the rig's top speed)
-    // 2.43: the first storm (coached) never outruns you across a field: roads are not taught yet, and a new player steering
-    // straight at it lost it for a minute and a half (measured). From the second storm the fields are its again.
-    if (pursuit) sp = Math.min(sp, (this.lesson ? FEEL.rigTopSpeedField * 0.94 : FEEL.rigTopSpeedRoad * INSTINCT.sprintCap) * this.rig.def.speed);
-    else if (this.runDown && this.phase === 'chase') sp *= FEEL.fightSpeed; // 2.42: run down, it turns to fight you
-    else if (d > 170) sp = Math.min(sp, FEEL.rigTopSpeedField * this.rig.def.speed * 0.86);
-    // weakened, it staggers: whatever it feels, it cannot run (2.40); hooked, it is pinned on the line
-    if (this.phase === 'stagger') sp = this.def.run * (1 + this.rematch * 0.1) * INSTINCT.cruise * 0.6; else if (this.phase === 'rip' || this.phase === 'dorothy' || this.phase === 'kill') sp *= FEEL.hookedSpeed; // pinned on the line
+    if ((this.dragT -= dt) <= 0) this.drag = Math.max(0, this.drag - RACE.back * dt);
+    // how fast (2.49): running, as fast as you or faster (racePace), less what it is tearing up; on one line, dragging you; held by
+    // two, pinned, and the tether does the fighting on top of it
+    let sp = this.def.run * (1 + this.rematch * 0.1) * a.speed;
+    if (pursuit && !over) sp = this.racePace(dt) * (1 - this.drag);
+    else if (hold) sp = (this.pace ?? FEEL.rigTopSpeedField) * FEEL.towPace * (1 - 0.5 * this.drag);
+    else if (this.held) sp *= FEEL.hookedSpeed;
     if (over) sp = this.phase === 'won' ? 0 : sp * 0.5;
-    s.moveX = a.hx; s.moveZ = a.hz; s.moveSpeed = sp; s.thrash = this.phase === 'stagger' ? 10 : 0; s.fury = free ? a.desp : 0; // cornered, it shows it: darker, its heart racing
-    // on the line the anchor creeps at that speed (what the HUD reads) and the tether does the fighting on top of it
-    if (this.tether && this.line && s.alive && (this.phase === 'rip' || this.phase === 'dorothy' || this.phase === 'kill')) this.restrain(dt); else { s.tug = null; this.tether = null; }
+    s.moveX = a.hx; s.moveZ = a.hz; s.moveSpeed = sp; s.thrash = hold ? 10 : this.held && this.phase === 'chase' ? 4 + 8 * this.rage : 0; s.fury = this.held ? this.rage : free ? a.desp : 0; // held, it shows it: darker, its heart racing
+    // on the lines the anchor creeps at that speed (what the HUD reads) and the tether does the fighting on top of it
+    if (this.tether && this.line && s.alive && !over) this.restrain(dt); else { s.tug = null; this.tether = null; }
     s.update(dt, t);
-    if (this.phase === 'stagger' && !over) this.restrainStep(dt); // 2.42: the posts, its guard, the lines holding it
+    if (hold) this.holdStep(dt);
   }
 
   update(dt, t, axes, input) {
@@ -826,8 +834,10 @@ export class Mission {
     if (!over) {
       // crossing into the danger zone puts you on the gun; leave it yourself and it stays your call until you come back in
       // (2.42: only the tests' aimer is put on the turret by the zone now: you keep the wheel and hold FIRE)
-      if (this.phase === 'chase' && this.view === 'drive' && G.autoTurret) { if (this.inZone && !this.zoneLatch) { if (this.runDown && this.phaseT > 0.5 && this.autoHold <= 0 && r.stun <= 0 && r.air <= 0 && this.windWait <= 0 && !this.wind && !this.dodging() && !this.sp.armed) this.enterGun('auto'); } else if (dist > this.zone * 1.12) this.zoneLatch = false; }
+      if (this.phase === 'chase' && this.view === 'drive' && G.autoTurret) { if (this.inZone && !this.zoneLatch) { if (this.held && !this.home && this.phaseT > 0.5 && this.autoHold <= 0 && r.stun <= 0 && r.air <= 0 && this.windWait <= 0 && !this.wind && !this.dodging() && !this.sp.armed) this.enterGun('auto'); } else if (dist > this.zone * 1.12) this.zoneLatch = false; }
       this.gn.handle(dt, input);
+      for (const q of ROLES) if (input.take(q) && q !== this.role && !this.switchTo(q)) { G.audio.deny(); G.hud.deny('crew-' + q); } // 2.49: the vehicle you asked for
+      if (this.dug) axes = STILL; // (her truck is dug in)
       if (this.view === 'drive' && input.take('action', FEEL.inputBuffer)) { if (!this.act()) { G.audio.deny(); G.hud.deny('btn-action'); } }
       if (this.view === 'drive' && input.take('boost')) { if (r.boost()) { G.audio.boost(r.mods.ups ? Math.min(5, r.mods.ups.turbo | 0) : 0); fx.shake(4); G.kickFov(); const bx = r.x - Math.sin(r.heading) * 3, bz = r.z - Math.cos(r.heading) * 3; fx.flashAt(bx, r.y + 1, bz, 7, '#ff9a3c', 0.18); for (let i = 0; i < 5; i++) fx.puff(bx + rand(-1.5, 1.5), r.y + 0.8, bz + rand(-1.5, 1.5), 4 + i, '#e9e2cc', 0.6, 2); } else { G.audio.deny(); G.hud.deny('btn-boost'); } }
     }
@@ -836,20 +846,18 @@ export class Mission {
     if (!over && (this.view === 'gun' || this.phase === 'dorothy' || (this.cine && this.cine.kind === 'rocket'))) axes = this.gn.autodrive(dt);
 
     // ---- the storm moves ----
-    if (this.lesson && !over) { this.lesson.update(dt, this.lessonView(axes, input)); if (!this.introSaid && this.time > 0.5) { this.introSaid = true; G.hud.burst('rundown', 'CHASE IT DOWN!', 'PHASE 1 OF 5 · CHASE', 1600); } }
+    if (!this.introSaid && this.time > 0.5 && !over) { this.introSaid = true; G.hud.burst('rundown', 'CHASE IT DOWN!', 'STEP 1 OF 5 · HARPOON IT', 1600); }
+    if (this.lesson && !over) this.lesson.update(dt, this.lessonView(axes, input));
     this.drive(dt, t, over); this.creatureTick(dt); if (!over) this.wheelGun(dt, input);
     // what its foot tears up is counted (2.40, src/hunt.js): the same test as the world's, so what you see go is what is counted
     if (s.alive && s.eats && !this.result && this.ledger.sweep(s.x, s.z, s.eatRadius, this.got).length) this.fed(this.got);
-    // the harpoon window is yours to aim in: it does not run down while Winch's truck is still closing to range (FEEL.harpoonCloseMax at most)
-    if (this.phase === 'stagger') { this.staggerT -= dt; if (this.staggerT <= 0 && !this.harpoonFly) this.tearFree('harpoon', FEEL.staggerRecover); } // 2.42: the restrain window
-
     this.finale(dt);
     // ---- forces on the rig: suction, crosswind, the cable ----
     let ax = 0, az = 0; this.tension = null;
     // the pinned storm still breathes in: the closer the bus gets, the harder the inflow pulls and shakes it
-    if (this.phase === 'rip' && this.home && s.alive && dist < 120) { const k = 1 - dist / 120; ax -= nx * 7 * k * r.def.resist / 0.45; az -= nz * 7 * k * r.def.resist / 0.45; fx.shake(1.5 + 5 * k); if (Math.random() < dt * 20 * k) fx.puff(r.x + rand(-9, 9), r.y + rand(0.5, 3), r.z + rand(-9, 9), 4, '#b89a58', 0.5, 1); }
+    if (this.phase === 'rip' && this.role === 'dorothy' && s.alive && dist < 120) { const k = 1 - dist / 120; ax -= nx * 7 * k * r.def.resist / 0.45; az -= nz * 7 * k * r.def.resist / 0.45; fx.shake(1.5 + 5 * k); if (Math.random() < dt * 20 * k) fx.puff(r.x + rand(-9, 9), r.y + rand(0.5, 3), r.z + rand(-9, 9), 4, '#b89a58', 0.5, 1); }
     if (this.grab) this.holdGrab(dt, nx, nz); if (this.grab && !over) { const k = FEEL.grabPull * this.grab.pull * r.def.resist; ax -= nx * k; az -= nz * k; }
-    if (s.alive && this.phase === 'chase' && dist < this.def.suckR) { const k = Math.pow(1 - dist / this.def.suckR, 1.6) * this.def.suck * r.def.resist; ax -= nx * k; az -= nz * k; }
+    if (s.alive && (this.phase === 'chase' || this.phase === 'hold') && !this.dug && dist < this.def.suckR) { const k = Math.pow(1 - dist / this.def.suckR, 1.6) * this.def.suck * r.def.resist; ax -= nx * k; az -= nz * k; }
     if (this.windWait > 0) { this.windWait -= dt; if (this.windWait <= 0) { this.wind = { t: 1.4, side: this.windSide }; G.audio.gust(); } }
     if (this.wind) {
       const wn = this.wind; wn.t -= dt; const px = -Math.cos(r.heading) * wn.side, pz = Math.sin(r.heading) * wn.side, k = FEEL.crosswind * Math.min(1, wn.t * 3) * r.def.resist; ax += px * k; az += pz * k;
@@ -857,19 +865,20 @@ export class Mission {
       if (wn.t <= 0) this.wind = null;
     }
     const b = s.band;
-    if ((this.phase === 'rip' || this.phase === 'dorothy' || this.phase === 'kill') && this.line && b) {
+    if (this.held && !over && this.line && b) {
       // restrained: the lines hold it to a crawl (2.42: from every stake)
       this.tension = 0.5 + 0.5 * Math.sin(t * 9); const hk = this.anchors.length ? this.anchors[(t * 3 | 0) % this.anchors.length] : r;
       if (Math.random() < dt * 12) { s.seam(b, hk.x, hk.z, _a); fx.flashAt(_a.x, _a.y, _a.z, 9, '#ff3f8e', 0.1); }
-      fx.shake(this.view === 'gun' ? 0.6 : 2);
-      if (this.phase === 'rip') this.hookT -= dt; else if (this.phase === 'kill' && !(this.cine && this.cine.kind === 'rocket')) this.killT -= dt;
+      fx.shake((this.view === 'gun' ? 0.6 : 2) * (this.phase === 'chase' ? 0.3 + 0.7 * this.rage : 1));
+      // 2.49: neither clock runs until you are in the vehicle for it
+      if (this.phase === 'rip' && this.role === 'dorothy') this.hookT -= dt; else if (this.phase === 'kill' && this.role === 'rocket' && !(this.cine && this.cine.kind === 'rocket')) this.killT -= dt;
       if ((this.phase === 'rip' && this.hookT <= 0) || (this.phase === 'kill' && this.killT <= 0 && !(this.cine && this.cine.kind === 'rocket'))) this.tearFree(this.phase === 'rip' ? 'dorothy' : 'kill', FEEL.hookRecover);
     }
 
     // ---- rig ----
     r.update(dt, axes, w, ax, az); if (!over) this.chase.ramp(dt); // ramps: up the slope, off the lip, the landing (src/chase.js)
-    if (this.home) { // you are driving Doc's bus: it is drawn where you are, and your own rig looks after itself
-      const u = this.busUnit; u.x = r.x; u.z = r.z; u.heading = r.heading; u.speed = Math.hypot(r.vx, r.vz); this.home.update(dt, this.gn.autodrive(dt, this.home), w, 0, 0);
+    if (this.dug) { r.vx = r.vz = r.speed = 0; } if (this.home) { // you are driving a crew vehicle: it is drawn where you are, and your own rig looks after itself
+      const u = this.busUnit; u.x = r.x; u.z = r.z; u.heading = r.heading; u.speed = Math.hypot(r.vx, r.vz); const a = this.anchors[0]; this.home.update(dt, this.phase === 'hold' && a && a.by === 'rig' ? this.towAxes(this.home) : this.gn.autodrive(dt, this.home), w, 0, 0); if (this.home.landed) this.home.landed = false;
     }
     if (!over) this.sp.update(dt); // the grain elevator
     if (r.landed) { r.landed = false; fx.puff(r.x, r.y + 1, r.z, 10); G.audio.impact(); }
@@ -916,11 +925,12 @@ export class Mission {
     }
 
     // ---- contact with the funnel, satellites, the surge ----
-    if (!over && this.phase === 'rip' && this.home && s.alive) { // DOROTHY's run: the ring is the place, the wall behind it is too far
-      if (!this.dropped && this.ringDist < this.dropR + 4) this.dropDorothy();
-      if (dist < this.dropR - FEEL.dropMargin + TETHER.hitPad && r.immune <= 0) { if (this.hurt(FEEL.dmgTooClose) && r.hull > 0) { r.fling(nx, nz, 30, 5); this.call('TOO CLOSE', 'bad', 0.8); } }
+    if (!over && this.phase === 'rip' && this.role === 'dorothy' && s.alive) { // DOROTHY's run: the ring is the place, the wall behind it is too far
+      const foot = this.dropR - FEEL.dropMargin + TETHER.hitPad; // (2.49: its foot leans off the ring as it writhes, and you can come at it from any side now: touching the foot sets her down too, unless it is already lunging at you: a windup is a warning, not a bite)
+      if (!this.dropped && (this.ringDist < this.dropR + 4 || (dist < foot + 4 && !(this.tether && this.tether.dangerous && this.tether.step !== 'windup' && this.tether.reaches(this.tc))))) this.dropDorothy();
+      if (dist < foot && r.immune <= 0) { if (this.hurt(FEEL.dmgTooClose) && r.hull > 0) { r.fling(nx, nz, 30, 5); this.call('TOO CLOSE', 'bad', 0.8); } }
     }
-    if (!over && s.alive && this.phase === 'chase' && dist < s.killRadius && r.immune <= 0) { if (this.hurt(FEEL.dmgCore) && r.hull > 0) { r.fling(nx, nz, 55); this.call('TOO CLOSE', 'bad'); } }
+    if (!over && s.alive && this.role !== 'dorothy' && !this.dug && ['chase', 'hold', 'rip'].includes(this.phase) && dist < s.killRadius && r.immune <= 0) { if (this.hurt(FEEL.dmgCore) && r.hull > 0) { r.fling(nx, nz, 55); this.call('TOO CLOSE', 'bad'); } }
     // satellites circle the anchor (the same point as the funnel until it is harpooned): on the line they do not lunge with her
     for (let i = this.sats.length - 1; i >= 0; i--) {
       const st = this.sats[i], m = st.storm; st.hit -= dt;
@@ -932,15 +942,15 @@ export class Mission {
       fx.setRing(sg.x, sg.z, sg.r, 1, 0.9 * (1 - k * k * 0.7), PALETTE.accent, 9);
       for (let i = 0; i < 3; i++) if (Math.random() < dt * 30) { const a = Math.random() * 6.283, px = sg.x + Math.cos(a) * sg.r, pz = sg.z + Math.sin(a) * sg.r; fx.puff(px, fx.ground(px, pz) + 3, pz, 14, '#6e5637', 0.8, 6); }
       if (!sg.hit && !over && Math.abs(rd - sg.r) < 8 && sg.r > 40) { sg.hit = true; if (this.hurt(FEEL.dmgSurge) && r.hull > 0) r.fling((r.x - sg.x) / (rd || 1), (r.z - sg.z) / (rd || 1), 34, 8); }
-      if (sg.r >= FEEL.surgeRadius) { if (!sg.hit && !over) { r.addBoost(0.6); this.earn(5); this.call('CLEAN ESCAPE', 'good', 0.9, 3); this.attackT = Math.max(this.attackT, FEEL.calloutRead); /* it gets read: nothing thrown over it */ } this.surge = null; fx.hideRing(); if (!over) { this.phase = 'chase'; this.phaseT = 0; this.spawnSats(); } }
+      if (sg.r >= FEEL.surgeRadius) { if (!sg.hit && !over) { r.addBoost(0.6); this.earn(5); this.call('CLEAN ESCAPE', 'good', 0.9, 3); this.attackT = Math.max(this.attackT, FEEL.calloutRead); /* it gets read: nothing thrown over it */ } this.surge = null; fx.hideRing(); if (!over) { this.phase = 'chase'; this.phaseT = 0; this.spawnSats(); if (this.snapNext) { this.snapNext = false; this.snapLine(); } } }
     }
 
     // ---- attacks ----
     const running = this.pursuit; // (2.41: it throws further and more often while it runs from you)
-    if (!over && s.alive && this.phase === 'chase' && dist < (running ? INSTINCT.pursuitThrow : 360)) {
+    if (!over && s.alive && this.phase === 'chase' && !this.dug && dist < (running ? INSTINCT.pursuitThrow : 360)) {
       // a piece that will land on the truck is heard as well as ringed: pings that close up as it comes down
       if (this.view === 'gun') { let hot = null; for (const z of this.hz) if (this.willHit(z) && (!hot || z.h.dur - z.h.t < hot.h.dur - hot.h.t)) hot = z; if (!hot) this.pipT = 0; else if ((this.pipT -= dt) <= 0) { const left = hot.h.dur - hot.h.t; G.audio.incoming(clamp(1 - left / 2.2, 0, 1), hot.big); this.pipT = clamp(left * 0.28, 0.11, 0.5); } }
-      if (!this.seq && !this.melee && !(this.cr && this.cr.busy)) this.attackT -= dt * (this.inZone ? 1.1 : 1) * (1 + 0.5 * this.ai.desp) * (running ? 1.15 : 1); /* (2.42: not while its hands are full) */ if (this.attackT <= 0 && this.time - this.seatT >= FEEL.seatQuiet && !this.sp.busy && !this.grab) { const ev = this.def.attackEvery[Math.min(this.stage, this.def.attackEvery.length - 1)]; this.attackT = ev * this.ar(0.8, 1.2) * this.p.tele * (this.view === 'gun' ? FEEL.gunnerBreather : 1); this.attack(); }
+      if (!this.seq && !this.melee && !(this.cr && this.cr.busy)) this.attackT -= dt * (this.inZone ? 1.1 : 1) * (1 + 0.5 * this.ai.desp) * (running ? 1.15 : FEEL.pinRage[0] + (FEEL.pinRage[1] - FEEL.pinRage[0]) * this.rage); /* (2.42: not while its hands are full) */ if (this.attackT <= 0 && this.time - this.seatT >= FEEL.seatQuiet && !this.sp.busy && !this.grab) { const ev = this.def.attackEvery[Math.min(this.stage, this.def.attackEvery.length - 1)]; this.attackT = ev * this.ar(0.8, 1.2) * this.p.tele * (this.view === 'gun' ? FEEL.gunnerBreather : 1); this.attack(); }
     }
 
     // ---- cable, the monster, what the storm ate ----
@@ -948,19 +958,19 @@ export class Mission {
     // from), cracks spread from it as this phase's strength goes, and it is brightest when it is yours to hit. The funnel thins too.
     const frac = this.hp / this.stageMax;
     if (b && s.alive) {
-      const fin = this.phase !== 'chase' && this.phase !== 'surge', P = this.view === 'gun' ? this.gn.weak : r, B = this.gn.bandGeo(_hb);
-      const open = this.openT > 0 || (this.phase === 'stagger' && this.guard === 'open'); // (2.42: open, its heart flares)
+      const fin = this.phase !== 'chase' && this.phase !== 'surge' && this.phase !== 'hold', P = this.view === 'gun' ? this.gn.weak : r, B = this.gn.bandGeo(_hb);
+      const open = this.openT > 0 || (this.phase === 'hold' && !this.guarding); // (2.42: open, its heart flares)
       s.setHeart(P.x, P.z, b.v, fin ? (open ? 1.3 : 1) : this.phase === 'surge' ? 0.3 : open ? 1.35 : this.inZone ? 0.85 : 0.5, this.gn.heartSize(B, fin) * (open ? 1.35 : 1)); s.wound = fin ? 1 : 1 - frac; // the size the gun's hit test uses
     }
-    if (this.phase === 'chase' && s.alive) s.thinTarget = 0.42 + 0.58 * (s.bandsLeft - 0.45 * (1 - frac)) / s.bands.length;
-    if (this.anchors.length && b && !over) this.drawLines(t); else if (this.anchors.length && over) { for (let i = 1; i < 5; i++) fx.hideCable(i); } // 2.42: a line from every stake
-    // the danger zone: amber while you are outside it, green once the guns can reach
-    if (!this.surge) { if (!over && this.phase === 'rip' && this.home && !this.dropped) fx.setRing(this.ringX, this.ringZ, this.dropR, 1, 0.6 + 0.3 * Math.sin(t * 7), PALETTE.signal, 4); else if (!over && this.phase === 'chase' && this.runDown && this.view === 'drive' && dist < this.zone * 2.6) { const inR = dist < this.reach; fx.setRing(s.x, s.z, this.reach, 1, inR ? 0.55 + 0.3 * Math.sin(t * 9) : 0.3, inR ? PALETTE.accent : PALETTE.primary, inR ? 6 : 4); } /* 2.43: run down, at the wheel, the ring is its reach: magenta and pulsing while you are inside it */ else if (!over && this.phase === 'chase' && dist < this.zone * 2.6) fx.setRing(s.x, s.z, this.zone, 1, this.inZone ? 0.28 : 0.45 + 0.2 * Math.sin(t * 5), this.inZone ? PALETTE.signal : PALETTE.primary, this.inZone ? 3 : 5); else fx.hideRing(); }
+    if ((this.phase === 'chase' || this.phase === 'hold') && s.alive) s.thinTarget = 0.42 + 0.58 * (s.bandsLeft - 0.45 * (1 - frac)) / s.bands.length;
+    if (this.anchors.length && b && !over) this.drawLines(t); else if (this.anchors.length && over) this.hideCables(); // 2.42: a line from every stake
+    // rope range: amber while you are outside it, green once the harpoon can reach (2.49)
+    if (!this.surge) { if (!over && this.phase === 'rip' && !this.dropped) fx.setRing(this.ringX, this.ringZ, this.dropR, 1, 0.6 + 0.3 * Math.sin(t * 7), PALETTE.signal, 4); else if (!over && this.phase === 'chase' && this.held && this.view === 'drive' && dist < this.zone * 2.6) { const inR = dist < this.reach; fx.setRing(s.x, s.z, this.reach, 1, inR ? 0.55 + 0.3 * Math.sin(t * 9) : 0.3, inR ? PALETTE.accent : PALETTE.primary, inR ? 6 : 4); } /* 2.43: run down, at the wheel, the ring is its reach: magenta and pulsing while you are inside it */ else if (!over && this.pursuit && dist < this.zone * 3) { const inR = dist <= this.ropeR; fx.setRing(s.x, s.z, this.ropeR, 1, inR ? 0.5 + 0.3 * Math.sin(t * 9) : 0.55 + 0.2 * Math.sin(t * 5), inR ? PALETTE.signal : PALETTE.primary, inR ? 6 : 5); } else fx.hideRing(); }
     this.convoy.update(dt, t, this.home || r, s);
     w.update(dt, s);
-    for (const e of w.events) { if (e.kind === 'rip') { fx.puff(e.x, e.y + 3, e.z, e.big ? 22 : 9, '#b89a58', 1.2); if (e.cow && dist < 420 && this.time - (this.mooT || -9) > 2.2) { this.mooT = this.time; G.audio.moo(); } if (e.big) this.wrecked(e, 'strain'); } else if (e.type && (e.kind === 'tear' || e.kind === 'crash' || e.kind === 'land')) this.wrecked(e, e.kind); else if (e.kind === 'land' && Math.hypot(e.x - r.x, e.z - r.z) < 120) fx.puff(e.x, e.y + 1, e.z, 7); }
+    for (const e of w.events) { if (e.kind === 'rip') { fx.puff(e.x, e.y + 3, e.z, e.big ? 22 : 9, '#b89a58', 1.2); if (e.cow && dist < 420 && this.time - (this.mooT || -9) > 2.2) { this.mooT = this.time; G.audio.moo(); } if (e.big) this.wrecked(e, 'strain'); else this.slow(RACE.small); } else if (e.type && (e.kind === 'tear' || e.kind === 'crash' || e.kind === 'land')) this.wrecked(e, e.kind); else if (e.kind === 'land' && Math.hypot(e.x - r.x, e.z - r.z) < 120) fx.puff(e.x, e.y + 1, e.z, 7); }
     w.events.length = 0;
-    s.hit = Math.max(0, (s.hit || 0) - dt * 3); const core = this.phase === 'dorothy' ? 0.3 + 0.5 * Math.min(1, this.phaseT / FEEL.dorothySeconds) : this.phase === 'kill' ? (this.coreOpen ? 1.0 + 0.2 * Math.sin(t * 30) : 0.3) : this.phase === 'stagger' || this.phase === 'rip' ? 0.5 + 0.2 * Math.sin(t * 10) : Math.max(s.hit * 0.8, this.inZone && this.firing > 0 ? 0.18 : 0);
+    s.hit = Math.max(0, (s.hit || 0) - dt * 3); const core = this.phase === 'dorothy' ? 0.3 + 0.5 * Math.min(1, this.phaseT / FEEL.dorothySeconds) : this.phase === 'kill' ? (this.coreOpen ? 1.0 + 0.2 * Math.sin(t * 30) : 0.3) : this.phase === 'rip' ? 0.5 + 0.2 * Math.sin(t * 10) : Math.max(s.hit * 0.8, this.inZone && this.firing > 0 ? 0.18 : 0);
     s.mat.uniforms.uCore.value += (core - s.mat.uniforms.uCore.value) * Math.min(1, dt * 10);
     this.far = dist > 460 ? this.far + dt : 0;
     this.dataShown += (this.data - this.dataShown) * Math.min(1, dt * 8);
@@ -997,23 +1007,12 @@ export class Mission {
     G.fx.flashAt(_a.x, _a.y, _a.z, 8, '#fff1c4', 0.1); G.audio.shotgun(); G.fx.shake(5); this.dropHazard(z, 'shotgun'); this.call('BOOM', 'good', 0.5, 1);
   }
 
-  // 2.40: the town it is going for, close, with nobody between them: its name, or ''. Between: inside a 35-degree cone from the
-  // storm toward the town, and nearer the storm than the town is
-  threatened() {
-    const f = this.ai.focus, s = this.storm, r = this.rig; if (!f || f.kind !== 'town' || (this.phase !== 'chase' && this.phase !== 'surge')) return '';
-    if (this.lesson && !this.lesson.allows('herd')) return ''; // 2.43: herding is taught after the fight is
-    const td = Math.hypot(f.x - s.x, f.z - s.z); if (td > 700) return '';
-    const a = Math.atan2(f.z - s.z, f.x - s.x) - Math.atan2(r.z - s.z, r.x - s.x), off = Math.abs(Math.atan2(Math.sin(a), Math.cos(a)));
-    return off < 0.6 && this.dist < td + 40 ? '' : f.name.toUpperCase();
-  }
   // 2.43: what the first storm's lesson reads (src/lesson.js): the moment, as the player sees it
   lessonView(axes, input) {
-    const r = this.rig, s = this.storm, wheel = this.view === 'drive' && !this.home, inRange = this.dist <= this.zone * FEEL.wheelGunRange;
-    const v = this._lv || (this._lv = {}); v.time = this.time; v.step = this.step; v.dist = this.dist; v.zone = this.zone; v.inReach = this.runDown && this.inReach; v.inRange = inRange; v.openT = this.openT; v.wheel = wheel;
-    v.escaped = !!this.escaped; v.runDown = this.runDown; v.anchors = this.anchors; v.anchorsLeft = this.posts ? this.posts.length - (this.anchors ? this.anchors.length : 0) : 0; v.dropped = !!this.dropped; v.cine = !!this.cine;
-    v.forecastOn = !!(this.chase && this.chase.forecast.on); v.boostReady = r.boostCharge >= 1;
+    const r = this.rig, wheel = this.view === 'drive', v = this._lv || (this._lv = {}); v.time = this.time; v.step = this.step; v.phase = this.phase; v.dist = this.dist; v.ropeR = this.ropeR; v.role = this.role; v.need = this.need; v.slowed = this.slowed;
+    v.inReach = this.held && this.inReach; v.inRange = this.dist <= this.zone * FEEL.wheelGunRange; v.openT = this.openT; v.wheel = wheel; v.held = this.held; v.dropped = !!this.dropped; v.cine = !!this.cine; v.boostReady = r.boostCharge >= 1; v.lines = this.anchors.length;
     v.markedNear = this.hz.some((z) => { if (!z || z.state !== 'fly') return false; const left = Math.max(0, z.h.dur - z.h.t); return Math.hypot(z.h.tx - r.x - r.vx * left, z.h.tz - r.z - r.vz * left) < z.rad * 2.4 + 8; }); // a circle where you are going
-    const f = this.ai.focus; v.townNext = f && f.kind === 'town' && this.pursuit && Math.hypot(f.x - s.x, f.z - s.z) < 700 ? f.name.toUpperCase() : '';
+   
     if (axes) { v.steering = wheel && Math.abs(axes.steer) > 0.3; v.driving = wheel && axes.throttle > 0.5; v.holding = !!(input && input.holding && input.holding('action')) || !!this.G.botWheel; }
     return v;
   }
@@ -1022,49 +1021,42 @@ export class Mission {
     const ph = this.phase, d = this.dist;
     if (this.cine) return this.canSkip() ? (this.G.input.usingTouch ? 'TAP TO SKIP' : 'SPACE TO SKIP') : ph === 'dorothy' ? 'DOROTHY IS READING THE CORE' : '';
     if (ph === 'chase' && this.view === 'gun' && this.gn.weapon !== 'rocket' && this.hz.some((z) => this.willHit(z))) return this.hz.some((z) => z.big && this.willHit(z)) && this.gn.rockets > 0 ? 'ARMOUR INCOMING: SWAP TO ROCKETS' : 'INCOMING: SHOOT IT DOWN'; // a hit coming outranks everything on this line (armour thrown beside the truck is not named)
-    const why = this.result ? '' : this.noteLine(); if (why) return why;
+    const touch = this.G.input.usingTouch, m5 = (v) => Math.max(5, Math.round(v / 5) * 5); if (this.result) return '';
     const out = this.sp.coach(); if (out) return out;
-    // 2.42: what it is about to do to you outranks the rest
+    // what it is about to do to you outranks the rest
     const c = this.cr, ca = c && c.action;
-    if (!this.result && ca && ca.name === 'swipe' && ca.beat < 2 && this.view === 'drive') return 'SWIPE: BRAKE OR GET OUT OF ITS REACH';
-    if (!this.result && ca && ca.name === 'slam' && ca.beat < 2 && this.view === 'drive') return 'SLAM: GET OUT OF THE CIRCLE';
-    if (!this.result && this.grab && this.view === 'drive') return 'IT HAS YOU: KEEP FIRING ON IT TO BREAK FREE';
-    if (this.lesson && !this.result && this.view === 'drive') { const l = this.lesson.line(this.lessonView(), this.G.input.usingTouch); if (l) { this.lesson.shownAt = this.time; return l; } } // 2.43: the first storm's lesson
+    if (ca && ca.name === 'swipe' && ca.beat < 2 && this.view === 'drive' && !this.dug) return 'SWIPE: BRAKE OR GET OUT OF ITS REACH';
+    if (ca && ca.name === 'slam' && ca.beat < 2 && this.view === 'drive' && !this.dug) return 'SLAM: GET OUT OF THE CIRCLE';
+    if (this.grab) return this.view === 'drive' ? 'IT HAS YOU: KEEP FIRING ON IT TO BREAK FREE' : 'IT HAS YOU: SHOOT THE HEART TO BREAK FREE';
+    if (ph === 'surge' && this.surge && !this.dug) { const gap = Math.hypot(this.rig.x - this.surge.x, this.rig.z - this.surge.z) - this.surge.r; return gap > 0 ? `OUTRUN THE WALL: ${Math.round(gap / 5) * 5} M BEHIND YOU` : 'OUTRUN THE WALL'; }
+    // 2.49: then the one thing to do now, and in the wrong vehicle for it, that is the switch
+    if (this.role !== this.need) return { harpoon: "SWITCH TO WINCH: IT NEEDS A SECOND LINE", rig: ph === 'hold' ? 'SWITCH TO YOUR RIG: IT NEEDS A SECOND LINE' : this.held ? 'SWITCH TO YOUR RIG: IT HAS THE GUNS' : 'SWITCH TO YOUR RIG', dorothy: 'SWITCH TO DOC: DOROTHY IS ON THE BUS', rocket: 'SWITCH TO SPARKS: FINISH IT WITH A ROCKET' }[this.need];
+    if (this.lesson && this.view === 'drive') { const l = this.lesson.line(this.lessonView(), touch); if (l) { this.lesson.shownAt = this.time; return l; } } // 2.43: the first storm's lesson
+    if (this.pursuit) {
+      if (d <= this.ropeR) return touch ? 'IN RANGE: TAP HARPOON' : 'IN RANGE: SPACE TO HARPOON IT';
+      if (this.slowed) return 'IT IS SLOWED: CLOSE IN NOW';
+      if (this.chase.forecast.on && d > this.zone) return 'IT WILL TURN: CUT IT OFF AT THE BEAM';
+      this.boostAsk = this.rig.boostCharge >= 1 && d > this.ropeR + (this.boostAsk ? 20 : 45); if (this.boostAsk) return 'BOOST TO CLOSE IN'; // (2.43: held until it is nearer, so the line does not flicker on the edge)
+      return this.far > 2.5 ? 'CATCH IT: ROADS ARE FASTER' : `CATCH IT: ${m5(d - this.ropeR)} M TO HARPOON RANGE`;
+    }
+    if (ph === 'hold') {
+      const q = this.rope(); if (!q.side) return `GO ROUND IT TO THE BEACON: ${m5(this.mark ? this.mark.d : d)} M`; if (!q.near) return `GET CLOSER: ${m5(d - this.ropeR)} M`;
+      return this.guarding ? 'ITS ARM IS UP: WAIT FOR IT TO DROP' : touch ? 'TAP HARPOON: SECOND LINE' : 'SPACE TO HARPOON: SECOND LINE';
+    }
     if (ph === 'chase') {
+      const why = this.noteLine(); if (why) return why;
       if (this.view === 'gun') {
-        if (this.grab) return 'IT HAS YOU: SHOOT THE HEART TO BREAK FREE';
         if (this.gn.weapon === 'rocket') return 'ROCKETS: HOLD ON TARGET TO LOCK';
-        if (this.gn.od >= 1 && this.gn.odT <= 0) return this.G.input.usingTouch ? 'OVERDRIVE READY: TAP IT' : 'OVERDRIVE READY: SHIFT';
-        const t = this.threatened(); if (t && this.time - this.seatT > 3) return `${t} IS NEXT: ${this.G.input.usingTouch ? 'TAP DRIVE' : 'F'} TO HEAD IT OFF`; // 2.40: herding outranks the heart
-        if (d > this.zone) return `AUTODRIVE IS CLOSING IN: ${Math.round((d - this.zone) / 5) * 5} M`;
-        return 'SHOOT ITS GLOWING HEART';
+        if (this.gn.od >= 1 && this.gn.odT <= 0) return touch ? 'OVERDRIVE READY: TAP IT' : 'OVERDRIVE READY: SHIFT';
+        return d > this.zone ? `AUTODRIVE IS CLOSING IN: ${m5(d - this.zone)} M` : 'SHOOT ITS GLOWING HEART';
       }
-      if (!this.runDown) { // 2.41, 2.42: the pursuit
-        if (this.chase.forecast.on && d > this.zone && (!this.lesson || this.lesson.allows('beam'))) return 'DRIVE FOR THE BEAM: CUT IT OFF';
-        if (this.far > 2.5) return 'CATCH IT: ROADS ARE FASTER';
-        this.boostAsk = this.rig.boostCharge >= 1 && d > (this.boostAsk ? 230 : 250); // (2.43: held until it is 20 m nearer, so the line does not flicker on the edge)
-        if (this.boostAsk) return 'BOOST TO CLOSE IN';
-        const town = this.threatened(); if (town) return `${town} IS NEXT: GET BETWEEN THEM`;
-        if (d > INSTINCT.pressure[1] * 0.85) return 'CLOSE IN: IT ONLY TIRES WHILE YOU ARE ON IT';
-        if (this.seq && this.seq.held) return 'IT HAS SOMETHING: WATCH FOR THE THROW';
-        return this.ai.wind < INSTINCT.tiring ? 'IT IS TIRING: STAY ON IT' : 'STAY ON IT: THE NEARER, THE FASTER IT TIRES';
-      }
-      const town = this.threatened(); if (town) return `${town} IS NEXT: GET BETWEEN THEM`;
-      if (d > this.zone * FEEL.wheelGunRange) return `GET IN RANGE: ${Math.round((d - this.zone * FEEL.wheelGunRange) / 5) * 5} M`;
+      if (d > this.zone * FEEL.wheelGunRange) return `GET IN RANGE: ${m5(d - this.zone * FEEL.wheelGunRange)} M`;
       if (this.openT > 0) return 'IT IS OPEN: FIRE!';
-      // 2.43: the ring is its reach. Outside it can only throw; inside it swipes and slams, and is open longer after
-      if (this.inReach) return 'INSIDE ITS REACH · DODGE, FIRE WHEN IT OPENS';
-      return this.G.input.usingTouch ? 'KEEP FIRING · OUTSIDE THE RING IT CAN ONLY THROW' : 'HOLD SPACE TO FIRE · OUTSIDE THE RING IT CAN ONLY THROW';
+      return touch ? 'HOLD THE FIRE BUTTON · KEEP MOVING' : 'HOLD SPACE TO FIRE, AND KEEP MOVING'; // 2.43: the ring is its reach: inside it swipes and slams
     }
-    if (ph === 'stagger') { // 2.42: RESTRAIN
-      const post = this.atPost(), n = this.anchors.length, N = this.posts.length, np = this.nearestPost();
-      if (post) return this.guard === 'open' ? 'IT IS OPEN: HARPOON!' : 'IT IS GUARDING: WAIT FOR IT TO DROP ITS ARM';
-      return `ANCHOR ${n + 1} OF ${N}: DRIVE INTO THE POST${np ? ` · ${Math.max(5, Math.round((np.d - FEEL.anchorR) / 5) * 5)} M` : ''}`;
-    }
-    if (ph === 'rip') return this.dropped ? 'DEPLOY ON THE GREEN' : `DOC'S BUS: DRIVE TO ITS FOOT: ${Math.max(0, Math.round((this.ringDist - this.dropR) / 5) * 5)} M`;
+    if (ph === 'rip') return this.dropped ? 'DEPLOY ON THE GREEN' : `DRIVE DOROTHY TO ITS FOOT: ${Math.max(0, Math.round((this.ringDist - this.dropR) / 5) * 5)} M`;
     if (ph === 'dorothy') return 'DOROTHY IS READING THE CORE';
-    if (ph === 'kill') return this.coreOpen ? 'THE WALL IS OPEN: FIRE' : "SPARKS' ROCKET: WAIT FOR THE WALL TO OPEN";
-    if (ph === 'surge' && this.surge) { const gap = Math.hypot(this.rig.x - this.surge.x, this.rig.z - this.surge.z) - this.surge.r; return gap > 0 ? `OUTRUN THE WALL: ${Math.round(gap / 5) * 5} M BEHIND YOU` : 'OUTRUN THE WALL'; }
+    if (ph === 'kill') return this.coreOpen ? 'THE WALL IS OPEN: FIRE' : 'WAIT FOR THE WALL TO OPEN, THEN FIRE';
     return '';
   }
 }

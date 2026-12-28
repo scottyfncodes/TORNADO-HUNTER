@@ -4,30 +4,33 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Lesson, LESSON_STEPS } from '../src/lesson.js';
 
-const view = (o = {}) => ({ step: 'chase', dist: 330, zone: 185, inReach: false, inRange: false, openT: 0, wheel: true, escaped: false, runDown: false, anchors: [], anchorsLeft: 0, dropped: false, cine: false, forecastOn: false, boostReady: false, markedNear: false, townNext: '', steering: false, holding: false, ...o });
+const view = (o = {}) => ({ step: 'chase', dist: 330, ropeR: 133, role: 'rig', need: 'rig', slowed: false, inReach: false, inRange: false, openT: 0, wheel: true, held: false, dropped: false, cine: false, markedNear: false, steering: false, driving: false, holding: false, time: 0, ...o });
 // run the lesson as the HUD does: read the line (that is what marks it shown), then step
 let clock = 0;
 const run = (L, f, secs, dt = 1 / 30) => { const lines = []; for (let t = 0; t < secs; t += dt) { clock += dt; f.time = clock; const l = L.line(f, true); if (l) L.shownAt = clock; lines.push(l); L.update(dt, f); } return lines; };
 
-test('the chase is taught in order: drive, close, tire', () => {
+test('the chase is taught in order: drive, then why it can be caught; then the line says what to do itself', () => {
   const L = new Lesson();
   assert.equal(L.current.id, 'drive');
   assert.match(run(L, view(), 1)[0], /HOLD THE LEFT SIDE TO DRIVE/);
-  run(L, view({ steering: true }), 2); assert.equal(L.current.id, 'close', 'steering for 0.8 s and the line up for its 2.5 s: learnt');
-  assert.match(L.line(view({ boostReady: true }), true), /TAP BOOST/, 'a full boost is part of closing in');
-  run(L, view({ dist: 400 }), 4); assert.equal(L.current.id, 'close', 'still far off: still the lesson');
-  run(L, view({ dist: 200 }), 0.2); assert.equal(L.current.id, 'tire');
-  run(L, view({ dist: 200 }), 5.1); assert.equal(L.current.id, 'fire', 'the chase is learnt');
+  run(L, view({ steering: true }), 2); assert.equal(L.current.id, 'speed', 'steering for 0.8 s and the line up for its 2.5 s: learnt');
+  assert.match(L.line(view(), true), /AS FAST AS YOU.*SLOWS IT/);
+  run(L, view(), 3.6); assert.equal(L.current.id, 'fire', 'the chase is learnt');
+  assert.equal(L.line(view(), true), '', 'and the line is the mission\'s again');
+});
+
+test('in range of the harpoon, no lesson is in the way of saying so', () => {
+  const L = new Lesson(); assert.equal(L.line(view({ dist: 120 }), true), '');
 });
 
 test('the drive lesson is learnt by driving (holding the stick) or by steering', () => {
-  const L = new Lesson(); run(L, view({ driving: true }), 2.6); assert.equal(L.current.id, 'close');
+  const L = new Lesson(); run(L, view({ driving: true }), 2.6); assert.equal(L.current.id, 'speed');
 });
 
 test('a lesson holds the line for its minimum, and gives way after its maximum', () => {
   const L = new Lesson();
   run(L, view({ steering: true }), 1); assert.equal(L.current.id, 'drive', 'learnt at once, but read for 2.5 s first');
-  const M = new Lesson(); run(M, view(), 9.2); assert.equal(M.current.id, 'close', 'never learnt: given up after 9 s');
+  const M = new Lesson(); run(M, view(), 9.2); assert.equal(M.current.id, 'speed', 'never learnt: given up after 9 s');
 });
 
 test('time only counts while the lesson is on the line', () => {
@@ -36,30 +39,20 @@ test('time only counts while the lesson is on the line', () => {
   assert.equal(L.current.id, 'drive');
 });
 
-test('what a lesson teaches waits for it: crosswinds, the beam, herding and the turret', () => {
+const held = (o) => view({ step: 'weaken', held: true, dist: 220, inRange: true, ...o });
+test('weaken: hold FIRE, stay outside the ring, fire into the opening, then the turret; what a lesson teaches waits for it', () => {
   const L = new Lesson();
-  for (const k of ['crosswind', 'lightning', 'beam', 'herd', 'turret']) assert.equal(L.allows(k), false, k);
-  run(L, view({ steering: true }), 3); run(L, view({ dist: 200 }), 8.5);
-  assert.ok(L.allows('crosswind') && L.allows('lightning'), 'the chase learnt: its hazards come in');
-  assert.equal(L.allows('beam'), false, 'the beam waits for its own cue');
-  const b = run(L, view({ dist: 300, forecastOn: true }), 1); assert.ok(b.some((l) => /PAINTED/.test(l)) && L.allows('beam'), 'and the cue says it first');
-  assert.equal(L.allows('herd'), false); assert.equal(L.allows('turret'), false);
-  assert.equal(new Lesson().allows('anything else'), true);
-});
-
-test('weaken: hold FIRE, stay outside the ring, fire into the opening, then (later) the turret', () => {
-  const L = new Lesson(); const w = (o) => view({ step: 'weaken', runDown: true, dist: 220, inRange: true, ...o });
-  run(L, view({ steering: true }), 3); run(L, view({ dist: 200 }), 8.5);
-  assert.match(L.line(w(), true), /HOLD THE FIRE BUTTON/);
-  run(L, w({ holding: true }), 2.1); assert.equal(L.current.id, 'ring');
-  assert.match(L.line(w({ inReach: true, dist: 120 }), true), /TOO CLOSE/);
-  run(L, w({ inReach: true, dist: 120 }), 5); assert.equal(L.current.id, 'ring', 'inside its reach it is not learnt');
-  run(L, w(), 3.1); assert.equal(L.current.id, 'open');
-  run(L, w({ holding: true, openT: 1 }), 3.1); assert.equal(L.current.id, 'turret');
-  assert.equal(L.line(w(), true), '', 'the turret waits until it has broken away and been run down again');
-  assert.equal(L.allows('herd'), false, 'herding waits for its cue, after the fight is learnt');
-  assert.match(L.line(w({ escaped: true }), true), /TURRET/);
-  run(L, w({ escaped: true }), 6.1); assert.ok(L.allows('turret'));
+  for (const k of ['crosswind', 'lightning', 'turret']) assert.equal(L.allows(k), false, k);
+  assert.equal(L.allows('anything else'), true);
+  assert.equal(L.line(held({ wheel: false }), true), '', 'not in the rig: first the switch');
+  L.update(1 / 30, held({ inRange: false })); assert.equal(L.line(held({ inRange: false }), true), '', 'out of range: first the way back, which the line says itself');
+  L.update(1 / 30, held()); assert.match(L.line(held(), true), /HOLD THE FIRE BUTTON/);
+  run(L, held({ holding: true }), 2.1); assert.equal(L.current.id, 'ring'); assert.ok(L.allows('crosswind') && L.allows('lightning'), 'the guns learnt: its hazards come in');
+  assert.match(L.line(held({ inReach: true, dist: 120 }), true), /TOO CLOSE/);
+  run(L, held({ inReach: true, dist: 120 }), 5); assert.equal(L.current.id, 'ring', 'inside its reach it is not learnt');
+  run(L, held(), 3.1); assert.equal(L.current.id, 'open'); assert.equal(L.allows('turret'), false);
+  const lines = run(L, held({ holding: true, openT: 1 }), 3.2); assert.equal(L.current.id, 'gauge');
+  assert.ok(lines.concat(run(L, held(), 0.2)).some((l) => /TURRET/.test(l)) && L.allows('turret'), 'said first, then the button is there');
 });
 
 test('a cue is said once, when its moment comes, and never over a step that still has the floor', () => {
@@ -70,12 +63,11 @@ test('a cue is said once, when its moment comes, and never over a step that stil
   assert.equal(L.said.has('circle'), true); assert.equal(L.cue, null, 'not twice');
 });
 
-test('a phase got past is a lesson learnt: no lesson is left behind in the wrong phase', () => {
+test('a step got past is a lesson learnt: no lesson is left behind in the wrong step', () => {
   const L = new Lesson();
-  L.update(1 / 30, view({ step: 'restrain', time: 0 }));
-  assert.equal(L.current.id, 'posts'); assert.match(L.line(view({ step: 'restrain', anchorsLeft: 2 }), true), /DRIVE INTO A POST.*2 LEFT/);
-  L.update(1 / 30, view({ step: 'dorothy', time: 0 })); assert.equal(L.current.id, 'gauge');
+  L.update(1 / 30, view({ step: 'hold' })); assert.equal(L.current.id, 'fire'); assert.equal(L.line(view({ step: 'hold' }), true), '');
+  L.update(1 / 30, view({ step: 'dorothy' })); assert.equal(L.current.id, 'gauge');
   assert.equal(L.line(view({ step: 'dorothy' }), true), '', 'the gauge lesson waits for DOROTHY to be down');
   assert.match(L.line(view({ step: 'dorothy', dropped: true }), true), /NEEDLE/);
-  assert.deepEqual(LESSON_STEPS, ['drive', 'close', 'tire', 'fire', 'ring', 'open', 'turret', 'posts', 'gauge']);
+  assert.deepEqual(LESSON_STEPS, ['drive', 'speed', 'fire', 'ring', 'open', 'gauge']);
 });

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <title>Tornado Hunter</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="description" content="Chase a living super tornado at 140 mph in an overpowered storm truck. Run it down, weaken it, rope it from every side, rocket the core.">
+<meta name="description" content="Chase a living super tornado at 140 mph in an overpowered storm truck. Harpoon it, hold it from both sides, weaken it, send DOROTHY in, rocket the core.">
 <meta name="author" content="HaveAnApp">
 <meta name="theme-color" content="#1b231e">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -63,6 +63,12 @@
     <div class="ret-info" id="ret-info" hidden><span id="ret-label"></span><div class="ret-bar"><i id="ret-fill"></i></div></div>
     <div class="ret-note" id="ret-note" hidden></div>
   </div>
+  <div class="crew-bar" id="crew-bar" role="group" aria-label="Vehicles">
+    <button class="crew-btn" id="crew-rig" aria-label="Switch to your rig: harpoon and guns" aria-pressed="false"><kbd>1</kbd><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M4 15h16v4H4zM8 10h7v5H8z" fill="currentColor"/><path d="M14 11l8-5" stroke="currentColor" stroke-width="2.6"/></svg><span>Rig</span></button>
+    <button class="crew-btn" id="crew-harpoon" aria-label="Switch to Winch's harpoon truck" aria-pressed="false"><kbd>2</kbd><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M4 20L16 8" stroke="currentColor" stroke-width="2.6"/><path d="M21 3l-2.2 9.2L11.800 5.200z" fill="currentColor"/></svg><span>Winch</span></button>
+    <button class="crew-btn" id="crew-dorothy" aria-label="Switch to Doc's bus, with Dorothy" aria-pressed="false"><kbd>3</kbd><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M6 8h12v12H6z" fill="currentColor"/><path d="M12 8V3M9 5.500L12 3l3 2.500" stroke="currentColor" stroke-width="2.200" fill="none"/><path d="M6 12h12M6 16h12" stroke="#11150f" stroke-width="1.600"/></svg><span>Doc</span></button>
+    <button class="crew-btn" id="crew-rocket" aria-label="Switch to Sparks' rocket truck" aria-pressed="false"><kbd>4</kbd><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M12 1.500c3.200 3 4 6.500 4 9.500v5H8v-5c0-3 .8-6.500 4-9.500zM8 12l-4 5v3l4-2zM16 12l4 5v3l-4-2z" fill="currentColor"/><path d="M10.500 18h3l-1.500 5z" fill="currentColor"/></svg><span>Sparks</span></button>
+  </div>
   <div class="pad">
     <button class="pad-btn pad-boost drive-only" id="btn-boost" aria-label="Boost"><span>Boost</span><i class="fill" id="boost-fill"></i><kbd>Shift</kbd></button>
     <button class="pad-btn pad-turret drive-only gone" id="btn-turret" aria-label="Take the turret and aim it yourself"><span>Turret</span><kbd>F</kbd></button>
@@ -80,14 +86,14 @@
   <div class="title-block">
     <p class="kicker" id="title-kicker">Storm chase footage · Tornado Alley</p>
     <h1 class="wordmark"><img src="assets/brand/logo.svg" alt="Tornado Hunter" width="510" height="165"></h1>
-    <p class="tagline">Chase it. Weaken it. Rope it. Kill shot.</p>
+    <p class="tagline">Harpoon it. Hold it. Bring it down.</p>
     <div class="title-actions">
       <button class="slab slab-primary" id="btn-start">Start the chase</button>
       <button class="slab slab-quiet" id="btn-hq" hidden>Headquarters</button>
       <button class="slab slab-quiet daily-btn" id="btn-daily" hidden><span class="daily-k">Daily Storm</span><span class="daily-v" id="daily-storm"></span></button>
     </div>
     <p class="daily-line" id="title-daily" hidden><span class="streak" id="daily-streak"></span><span id="daily-note"></span></p>
-    <p class="hint" id="title-hint">Hold to drive. Slide to steer. Run it down, then hold FIRE from outside its reach.</p>
+    <p class="hint" id="title-hint">Hold to drive. Slide to steer. It is as fast as you: catch it when it slows to tear something up.</p>
   </div>
   <p class="haveanapp-byline" data-haveanapp><span>Tornado Hunter <a class="haveanapp-byline__by" href="https://haveanapp.com" rel="noopener" target="_blank">by HaveAnApp</a></span></p>
 </main>
@@ -140,7 +146,7 @@
       <button class="slab slab-quiet" id="p-calm" aria-pressed="false">Screen shake on</button>
       <button class="slab slab-quiet" id="p-quit">Headquarters</button>
     </div>
-    <p class="keys">At the wheel: WASD or arrows drive, brake while turning to drift, Shift boost, Space takes the turret. On the gun: mouse or arrows aim, hold click or Space to fire, Q swaps weapon, F takes the wheel. Esc pauses.</p>
+    <p class="keys">At the wheel: WASD or arrows drive, brake while turning to drift, Shift boost, Space is the big button: harpoon, fire, deploy. 1 to 4 switch vehicle, F takes the turret. On the gun: mouse or arrows aim, hold click or Space to fire, Q swaps weapon, F takes the wheel. Esc pauses.</p>
     <p class="haveanapp-byline" data-haveanapp>Tornado Hunter <a class="haveanapp-byline__by" href="https://haveanapp.com" rel="noopener" target="_blank">by HaveAnApp</a></p>
   </div>
 </section>

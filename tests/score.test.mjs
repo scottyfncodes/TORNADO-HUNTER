@@ -15,7 +15,7 @@ test('the fight is mapped to the right part of the score', () => {
   const m = (o) => sectionOf({ scene: 'mission', storm: 'pete', phase: 'chase', view: 'drive', ...o });
   assert.equal(sectionOf({ scene: 'title' }), 'camp'); assert.equal(sectionOf({ scene: 'hq' }), 'camp'); assert.equal(sectionOf(undefined), 'camp');
   assert.equal(m({}), 'chase'); assert.equal(m({ inZone: true }), 'zone'); assert.equal(m({ view: 'gun' }), 'zone');
-  assert.equal(m({ phase: 'surge' }), 'surge'); assert.equal(m({ phase: 'stagger', view: 'gun' }), 'stagger'); assert.equal(m({ phase: 'rip' }), 'rip');
+  assert.equal(m({ phase: 'surge' }), 'surge'); assert.equal(m({ phase: 'hold', view: 'drive' }), 'stagger'); assert.equal(m({ phase: 'rip' }), 'rip');
   assert.equal(m({ phase: 'rip', cine: 'pod' }), 'dorothy'); assert.equal(m({ phase: 'kill', view: 'gun' }), 'kill'); assert.equal(m({ phase: 'kill', cine: 'rocket' }), 'killcine');
   assert.equal(m({ phase: 'won', won: true }), 'won'); assert.equal(m({ phase: 'lost', won: false }), 'lost');
   assert.equal(sectionOf({ scene: 'results', won: true }), 'after'); assert.equal(sectionOf({ scene: 'results', won: false }), 'ashes');

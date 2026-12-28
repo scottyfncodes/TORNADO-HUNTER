@@ -53,7 +53,7 @@ export function hunt(id, seed, policy, secs = 60, o = {}) {
     log.minWind = Math.min(log.minWind, mind.wind); if (o.pursuit && log.runDown === null && mind.wind <= INSTINCT.winded) log.runDown = t; log.maxSpeed = Math.max(log.maxSpeed, mind.speed);
     for (const e of mind.events) { if (e.kind === 'turn') log.turns++; if (e.kind === 'abandon') log.abandons.push(e.c.name); }
     log.moods[mind.mood] = (log.moods[mind.mood] || 0) + dt; log.desp = Math.max(log.desp, mind.desp);
-    b.moveX = mind.hx; b.moveZ = mind.hz; b.moveSpeed = def.run * mind.speed; if (o.pursuit) b.moveSpeed = Math.min(b.moveSpeed, 64 * INSTINCT.sprintCap); else if (sd > 170) b.moveSpeed = Math.min(b.moveSpeed, 53 * 0.86); // (src/combat.js drive)
+    b.moveX = mind.hx; b.moveZ = mind.hz; b.moveSpeed = def.run * mind.speed; if (o.pursuit) b.moveSpeed = Math.min(b.moveSpeed, 53 * def.pace); else if (sd > 170) b.moveSpeed = Math.min(b.moveSpeed, 53 * 0.86); // (src/combat.js drive)
     const vx0 = b.vx, vz0 = b.vz; glide(b, dt);
     log.maxRate = Math.max(log.maxRate, Math.abs(Math.atan2(Math.sin(mind.h - lastH), Math.cos(mind.h - lastH))) / dt); lastH = mind.h;
     log.maxAcc = Math.max(log.maxAcc, Math.hypot(b.vx - vx0, b.vz - vz0) / dt); log.minD = Math.min(log.minD, sd);

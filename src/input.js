@@ -5,13 +5,14 @@
 import { FEEL } from './config.js';
 
 const keys = new Set();
-const pressed = { action: 0, boost: 0, mode: 0, swap: 0, pause: 0, skip: 0, overdrive: 0 }; // time of the last unconsumed press
+const pressed = { action: 0, boost: 0, mode: 0, swap: 0, pause: 0, skip: 0, overdrive: 0, rig: 0, harpoon: 0, dorothy: 0, rocket: 0 }; // time of the last unconsumed press (2.49: the last four are the vehicles)
+const CREW_KEYS = { Digit1: 'rig', Digit2: 'harpoon', Digit3: 'dorothy', Digit4: 'rocket', Numpad1: 'rig', Numpad2: 'harpoon', Numpad3: 'dorothy', Numpad4: 'rocket' };
 let stickId = null, stickOrigin = { x: 0, y: 0 }, stick = { x: 0, y: 0, active: false };
 let now = 0, touchSeen = false, els = null, enabled = false, mode = 'drive', modeAt = 0;
 const STICK_R = 56, GUARD = FEEL.gunGuard;
 const aim = { dx: 0, dy: 0, ptrs: new Map() }; // pixels dragged since the last read
 const fire = { ptrs: new Set(), mouse: false, key: false, stale: new Set() };
-const hold = { ptrs: new Set(), key: false, mouse: false }; // 2.42: the action button held at the wheel (FIRE, once the storm is run down)
+const hold = { ptrs: new Set(), key: false, mouse: false }; // 2.42: the action button held at the wheel (FIRE, once the storm is held)
 const guarded = () => now - modeAt < GUARD;
 
 function latch(name) { pressed[name] = now || 0.0001; }
@@ -23,6 +24,7 @@ function onKey(e, down) {
     if (k === 'ShiftLeft' || k === 'ShiftRight') latch('boost');
     if (k === 'KeyF' || k === 'KeyE') latch('mode');
     if (k === 'KeyQ' || k === 'Tab') latch('swap');
+    if (CREW_KEYS[k]) latch(CREW_KEYS[k]);
     if (k === 'KeyR') latch('overdrive'); // 2.29 (Shift fires it too, on the gun)
     if (k === 'Escape' || k === 'KeyP') latch('pause');
   }
@@ -129,7 +131,7 @@ export const input = {
     document.addEventListener('mousemove', (e) => { if (document.pointerLockElement && mode === 'gun' && enabled) { aim.dx += e.movementX || 0; aim.dy += e.movementY || 0; } });
     document.addEventListener('mousedown', (e) => { if (document.pointerLockElement && mode === 'gun' && enabled && e.button === 0 && !guarded()) fire.mouse = true; });
     document.addEventListener('mouseup', () => { fire.mouse = false; hold.mouse = false; });
-    bindButton(dom.action, 'action'); bindButton(dom.boost, 'boost'); if (dom.od) bindButton(dom.od, 'overdrive'); bindButton(dom.swap, 'swap'); bindButton(dom.drive, 'mode'); if (dom.turret) bindButton(dom.turret, 'mode'); bindFire(dom.fire);
+    bindButton(dom.action, 'action'); bindButton(dom.boost, 'boost'); if (dom.od) bindButton(dom.od, 'overdrive'); bindButton(dom.swap, 'swap'); bindButton(dom.drive, 'mode'); if (dom.turret) bindButton(dom.turret, 'mode'); for (const r in dom.crew || {}) if (dom.crew[r]) bindButton(dom.crew[r], r); bindFire(dom.fire);
     // iOS: no rubber-banding, pinch or double-tap zoom on the play surface
     for (const ev of ['gesturestart', 'gesturechange', 'dblclick', 'contextmenu']) document.addEventListener(ev, (e) => e.preventDefault(), { passive: false });
     document.addEventListener('touchmove', (e) => { if (enabled) e.preventDefault(); }, { passive: false });
@@ -171,7 +173,7 @@ export const input = {
     if (k('KeyW') || k('ArrowUp')) out.y += 1; if (k('KeyS') || k('ArrowDown')) out.y -= 1;
     return out;
   },
-  // 2.42: a button held down at the wheel (the action button is FIRE once the storm is run down)
+  // 2.42: a button held down at the wheel (the action button is FIRE once the storm is held)
   holding(name) { return name === 'action' && enabled && mode === 'drive' && !guarded() && (hold.ptrs.size > 0 || hold.key || hold.mouse); },
   get firing() { return enabled && mode === 'gun' && !guarded() && (fire.ptrs.size > 0 || fire.mouse || fire.key); },
   // true once per press, remembered for `buffer` seconds so an early tap still counts
