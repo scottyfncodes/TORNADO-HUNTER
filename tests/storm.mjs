@@ -48,7 +48,9 @@ async function open(browser, width, height) {
     const OD = await import('/src/overdraw.js'), B = await import('/src/bench.js'), P = await import('/src/perf.js'), THREE = await import('/vendor/three.module.min.js');
     const gl = G.renderer.getContext(), px = new Uint8Array(4);
     const H = window.__H = { OD, B, P, THREE, frame,
-      async scene(id, storm, gun, parked) { const sc = { ...B.SCENES.find((s) => s.id === id) }; if (storm) sc.storm = storm; if (gun !== undefined) sc.gun = gun; G.paused = false; await B.setScene(G, sc); const m = G.mission; if (parked) G.input.axes = () => ({ steer: 0, throttle: 0 }); /* 2.48: the bench's truck drives now (its throttle had been behind a comment); the telegraphs' floors were set where it stood */ while (m.time < 3) await frame(); return m; },
+      // (2.49) game time gone by with nothing measured: stepped as ever, not drawn (0.6 s a frame here). The last tenth of a second is drawn
+      async pass(until) { const m = G.mission, draw = G.film.render; try { while (m.time < until) { G.film.render = m.time < until - 0.1 ? (sc, cam) => { sc.updateMatrixWorld(); cam.updateMatrixWorld(); } : draw; await frame(); } } finally { G.film.render = draw; } },
+      async scene(id, storm, gun, parked) { const sc = { ...B.SCENES.find((s) => s.id === id) }; if (storm) sc.storm = storm; if (gun !== undefined) sc.gun = gun; G.paused = false; await B.setScene(G, sc); const m = G.mission; if (parked) G.input.axes = () => ({ steer: 0, throttle: 0 }); /* 2.48: the bench's truck drives now (its throttle had been behind a comment); the telegraphs' floors were set where it stood */ await H.pass(3); return m; },
       freeze() { G.paused = true; },
       // (2.45) on the gun, really: src/bench.js gunView (the camera at the gunner's eye, down the gun's line, the weapon drawn), and
       // the weapon's own pixels in the finished picture, the frame drawn with it and without it. Until 2.45 the gun scene had been
@@ -128,7 +130,7 @@ try {
       G.fast = 1;
       try {
       for (const storm of ['pete', 'agnes', 'sisters', 'midnight']) {
-        seed(7); const m = await H.scene('gun', storm); const t0 = m.time; while (m.time - t0 < 2.5) await H.frame();
+        seed(7); const m = await H.scene('gun', storm); await H.pass(m.time + 2.5);
         // (2.45) one state, named: on the gun, inside its zone, its guard up (not open), the glow settled. The heart's glow is the game
         // telling you where you are (dimmer out of range since 2.11, brighter when it opens since 2.42), so a frame in another state
         // measures another picture: until 2.45 whichever state the moment caught was measured, and nothing said which
@@ -182,8 +184,8 @@ try {
     // 1, as played: the translucent layers in the five ?bench scenes, a frame a second for six seconds of each
     const live = await page.evaluate(async () => {
       const G = window.__G, H = window.__H, out = {};
-      for (const sc of H.B.SCENES) { G.paused = false; await H.B.setScene(G, sc); const m = G.mission; while (m.time < 2.5) await H.frame(); const v = [];
-        for (let i = 0; i < 6; i++) { const t0 = m.time; while (m.time - t0 < 1) await H.frame(); const reg = H.OD.stormRegions(G.renderer, G.camera, m.storm), r = H.OD.measure(G.renderer, G.scene, G.camera, G, { base: reg.base }, { parts: false }); v.push({ screen: r.all.screen.shaded, base: r.all.base ? r.all.base.shaded : null, max: r.all.screen.max, ...(sc.gun ? { view: H.B.gunView(G) } : {}) }); }
+      for (const sc of H.B.SCENES) { G.paused = false; await H.B.setScene(G, sc); const m = G.mission; await H.pass(2.5); const v = [];
+        for (let i = 0; i < 6; i++) { await H.pass(m.time + 1); const reg = H.OD.stormRegions(G.renderer, G.camera, m.storm), r = H.OD.measure(G.renderer, G.scene, G.camera, G, { base: reg.base }, { parts: false }); v.push({ screen: r.all.screen.shaded, base: r.all.base ? r.all.base.shaded : null, max: r.all.screen.max, ...(sc.gun ? { view: H.B.gunView(G) } : {}) }); }
         out[sc.id] = v; }
       return out;
     });
@@ -195,7 +197,7 @@ try {
       const G = window.__G, H = window.__H, out = {}; G.quality.scale = G.quality.min = G.quality.max = 1; G.renderer.setPixelRatio(1); G.renderer.setSize(innerWidth, innerHeight, false);
       for (const id of ['open', 'storm']) { const frames = []; let last = null;
         const watch = () => { const n = { cap: G.sky.captures || 0, ring: G.world.nearAt, fly: G.world.flying.length, prog: G.renderer.info.programs.length }, p = last || n; last = n; return { capture: n.cap - p.cap, ring: n.ring !== p.ring ? 1 : 0, thrown: Math.max(0, n.fly - p.fly), 'in the air': n.fly ? 1 : 0, shader: Math.max(0, n.prog - p.prog) }; };
-        G.paused = false; await H.B.setScene(G, H.B.SCENES.find((s) => s.id === id)); const m = G.mission; while (m.time < 2.5) await H.frame();
+        G.paused = false; await H.B.setScene(G, H.B.SCENES.find((s) => s.id === id)); const m = G.mission; await H.pass(2.5);
         const laps = {}; G.perf.onFrame = (dt, c, t, cpu, L) => { frames.push({ ms: dt * 1000, cpu, ev: watch() }); for (const k in L) laps[k] = (laps[k] || 0) + L[k]; };
         const t0 = performance.now(); while (performance.now() - t0 < 10000) await H.frame(); G.perf.onFrame = null;
         for (const k in laps) laps[k] = +(laps[k] / frames.length).toFixed(2);
