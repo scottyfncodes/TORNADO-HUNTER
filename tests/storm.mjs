@@ -134,11 +134,13 @@ try {
         // (2.45) one state, named: on the gun, inside its zone, its guard up (not open), the glow settled. The heart's glow is the game
         // telling you where you are (dimmer out of range since 2.11, brighter when it opens since 2.42), so a frame in another state
         // measures another picture: until 2.45 whichever state the moment caught was measured, and nothing said which
-        const settled = () => m.inZone && m.zoneT >= 1 && !(m.openT > 0) && Math.abs(m.storm.mat.uniforms.uHeartK.value - m.storm.heartK) < 0.02;
+        // ... and turned to you: it sweeps 45 degrees and more to each side as it goes (src/gunner.js placeSeam), and at the end of a sweep it is on the funnel's edge (2.49)
+        const off = () => { const s = m.storm, u = m.seatAt, d = Math.atan2(s.heart.z - s.z, s.heart.x - s.x) - Math.atan2(u.z - s.z, u.x - s.x); return Math.abs(Math.atan2(Math.sin(d), Math.cos(d))) * 180 / Math.PI; };
+        const settled = () => off() < 15 && m.inZone && m.zoneT >= 1 && !(m.openT > 0) && Math.abs(m.storm.mat.uniforms.uHeartK.value - m.storm.heartK) < 0.02;
         const t1 = m.time; while (!settled() && m.time - t1 < 30) await H.frame();
         // ... and measured over half a second of it (30 frames of the fixed clock), not one: the gun is firing, and a hit flashes the
         // veins and throws sparks over the heart for a frame or two. Each frame's heart against the funnel round it in that frame
-        const cyc = [], state = { inZone: m.inZone, open: m.openT > 0, glow: +m.storm.mat.uniforms.uHeartK.value.toFixed(2), at: +m.time.toFixed(2), settled: settled() };
+        const cyc = [], state = { inZone: m.inZone, open: m.openT > 0, glow: +m.storm.mat.uniforms.uHeartK.value.toFixed(2), off: Math.round(off()), at: +m.time.toFixed(2), settled: settled() };
         for (let i = 0; i < 30; i++) {
           await H.frame(); const s = m.storm, c = G.camera.position, hp = s.heart.clone(), toCam = c.clone().sub(hp).normalize(), side = new THREE.Vector3().crossVectors(toCam, new THREE.Vector3(0, 1, 0)).normalize(), up = new THREE.Vector3().crossVectors(side, toCam).normalize();
           const ring = (r, n = 32) => Array.from({ length: n }, (_, i) => { const a = i / n * Math.PI * 2; return hp.clone().addScaledVector(side, Math.cos(a) * r).addScaledVector(up, Math.sin(a) * r).addScaledVector(toCam, 1); });
