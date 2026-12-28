@@ -5,6 +5,13 @@
 // The low tier skips the halation taps; calm mode (and reduced motion) holds the grain still.
 import * as THREE from '../vendor/three.module.min.js';
 
+// 2.48.1: with four samples a pixel (below), a colour carried by a model's corners is read at the edge of a triangle from a point that
+// can lie outside it: on one seen edge on, thousands of times too bright (tests/strict.mjs). Three.js's own materials are told what the
+// game's shaders are (src/world.js HEAD): read it inside
+for (const k of ['color_pars_vertex', 'color_pars_fragment', 'normal_pars_vertex', 'normal_pars_fragment']) THREE.ShaderChunk[k] = THREE.ShaderChunk[k].replace(/(centroid )?varying/g, 'centroid varying');
+THREE.ShaderChunk.color_fragment = THREE.ShaderChunk.color_fragment.replace(/\*= vColor;/g, '*= clamp( vColor, 0.0, 4.0 );'); // (and on a sliver too thin for that to hold, no brighter than a colour can be)
+THREE.ShaderChunk.opaque_fragment = 'outgoingLight = min( outgoingLight, vec3( 32.0 ) );\n' + THREE.ShaderChunk.opaque_fragment; // (nothing in the game is near this bright; the bright pass stops at 6)
+
 const VERT = `varying vec2 vUv; void main() { vUv = position.xy * 0.5 + 0.5; gl_Position = vec4(position.xy, 0.0, 1.0); }`;
 // 2.47: graded for depth instead of drained. The scene is drawn into a half-float target with four samples a pixel (edges are clean;
 // a phone's tiled GPU resolves them on the way out), what is brighter than the film can hold spills over as real halation (a quarter-size
@@ -35,7 +42,7 @@ void main() {
 }`;
 // the bright pass: what is over the film's shoulder, gathered from sixteen pixels so a one-pixel lamp does not flicker as it moves
 const BRIGHT = `uniform sampler2D tFrame; uniform vec2 uPx; varying vec2 vUv;
-vec3 b(vec2 o) { vec3 c = min(texture2D(tFrame, vUv + o * uPx).rgb, vec3(6.0)); float l = max(c.r, max(c.g, c.b)); return c * smoothstep(0.62, 1.5, l); }
+vec3 b(vec2 o) { vec3 c = texture2D(tFrame, vUv + o * uPx).rgb; float l = max(c.r, max(c.g, c.b)); if (!(l < 1e4)) return vec3(0.0); /* (2.48.1: not a number, or past the end of them: it is not a light, and must not glow) */ c = min(c, vec3(6.0)); return c * smoothstep(0.62, 1.5, min(l, 6.0)); }
 void main() { gl_FragColor = vec4((b(vec2(-1.0, -1.0)) + b(vec2(1.0, -1.0)) + b(vec2(-1.0, 1.0)) + b(vec2(1.0, 1.0))) * 0.25, 1.0); }`;
 const BLUR = `uniform sampler2D tFrame; uniform vec2 uDir; varying vec2 vUv;
 void main() { vec3 c = texture2D(tFrame, vUv).rgb * 0.227; c += (texture2D(tFrame, vUv + uDir * 1.385).rgb + texture2D(tFrame, vUv - uDir * 1.385).rgb) * 0.316; c += (texture2D(tFrame, vUv + uDir * 3.231).rgb + texture2D(tFrame, vUv - uDir * 3.231).rgb) * 0.0703; gl_FragColor = vec4(c, 1.0); }`;
