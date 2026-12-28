@@ -21,10 +21,10 @@ const ok = (cond, msg) => { checks++; if (!cond) { fails.push(msg); console.log(
 // how many random numbers it has drawn: anything that draws one more or one less shows at once, before it has moved anything
 async function opening(page, { id, seed, secs }) {
   return page.evaluate(async ({ id, seed, secs }) => {
-    const { STORMS } = await import('/src/config.js');
+    const { STORMS } = await import('/src/config.js'), bot = (await import('/tests/bot.js')).scriptedPlayer; // (both loaded before the numbers are seeded: a frame that passes while they load draws some)
     let x = seed >>> 0, n = 0; const R = Math.random; Math.random = () => { n++; x = (x + 0x6d2b79f5) >>> 0; let t = x; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
     const G = window.__G, def = STORMS.find((s) => s.id === id);
-    const bot = (await import('/tests/bot.js')).scriptedPlayer; G.bot = true; G.startMission(def); G.fast = 4;
+    G.bot = true; G.startMission(def); G.fast = 4;
     const m = G.mission, frame = () => new Promise((r) => requestAnimationFrame(() => r())), axes0 = G.input.axes, line = [];
     let stops = 0; const hit = m.hurt.bind(m); m.hurt = (...a) => { const d = hit(...a); if (G.fx.stopT > 0) stops++; return d; };
     const P = bot(G, {}); // (2.49: the shared player: it harpoons it, changes vehicle and holds FIRE)
@@ -33,7 +33,7 @@ async function opening(page, { id, seed, secs }) {
       // (past `secs` it plays on until hail is falling, 120 s more at most: a fight that ends in hail leaves the weather running on the
       // title. Under G.fast the weather takes one step a frame, so its first hail comes 80 to 120 s into a fight at G.fast 4)
       while (!m.result && (m.time < secs || (G.weather.hail < 0.5 && m.time < secs + 120))) {
-        P.tick();
+        P.tick(); if (m.time >= secs && m.held && m.phase === 'chase') m.hp = Math.max(m.hp, m.stageMax * 0.3); // (2.49: fights are shorter than the wait for hail now: the storm is kept in this one until it falls)
         if (m.time >= next) { next += 0.5; const r = m.rig, s = m.storm; line.push([m.time, r.x, r.z, r.hull, s.x, s.z, m.phase, m.role, m.stats.rounds, m.stats.hits, n].map((v) => (typeof v === 'number' ? +v.toFixed(3) : v)).join(' ')); }
         await frame();
       }
