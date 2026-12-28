@@ -83,7 +83,7 @@ export class Hud {
     this.set('zone', ph === 'chase' && m.inZone, (v) => $('hud-storm').classList.toggle('inzone', v));
     // 2.40: where it is going, as a tracker reads it (the town it is after and how far it has to go, or that it is running, or
     // cornered), and what it has cost so far. Magenta when a town is close and in its path
-    const ai = m.ai, f = ai.focus, fd = f ? Math.hypot(f.x - s.x, f.z - s.z) : 0, free = ph === 'chase' || ph === 'surge';
+    const ai = m.ai, f = ai.focus, fd = f ? Math.hypot(f.x - s.x, f.z - s.z) : 0, free = m.pursuit || (ph === 'surge' && !m.held); // (2.49: held, it is going nowhere)
     const path = !s.alive ? 'Gone' : !free ? 'Held' : ai.mood === 'cornered' ? 'Cornered' : ai.mood === 'fleeing' ? 'Running' : f && f.kind === 'town' ? `${f.name} ${Math.max(0, Math.round(fd / 50) * 50)} m` : f ? 'Farmland' : 'Open country';
     this.set('path', path, (v) => { $('path-to').textContent = v; });
     this.set('pathTone', ai.mood === 'cornered' || (free && f && f.kind === 'town' && fd < 700) ? 'threat' : ai.mood === 'fleeing' ? 'running' : '', (v) => { $('storm-path').className = 'path ' + v; });

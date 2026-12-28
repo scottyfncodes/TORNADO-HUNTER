@@ -145,7 +145,7 @@ The results screen reads the fight back in six numbers, the ones a grade is made
 | Part | Weight | Full marks | Nothing |
 |---|---|---|---|
 | Damage prevented | 40% (new in 2.40) | 90% of what it would have done unopposed | 20% |
-| Time | 15% (35%) | at par (2.44: Pete 117 s, Agnes 164, the Sisters 176, Old Midnight 156, the sharp gunner's median in whole five-phase fights with the short first chase; 2.41: Pete 68 s, Agnes 100, the Sisters 120, Old Midnight 95, with the pursuit; until 2.41 45, 78, 80, 76): Pete 45 s, Agnes 78 s, the Sisters 80 s, a clean fight by a gunner who never misses (40, 72 and 75 until 2.11) | 3 times par (2.2 until 2.11) |
+| Time | 15% (35%) | at par (2.49: Pete 101 s, Agnes 111, the Sisters 130, Old Midnight 98, the sharp gunner's median over the re-ordered fight; 2.44: Pete 117 s, Agnes 164, the Sisters 176, Old Midnight 156, the sharp gunner's median in whole five-phase fights with the short first chase; 2.41: Pete 68 s, Agnes 100, the Sisters 120, Old Midnight 95, with the pursuit; until 2.41 45, 78, 80, 76): Pete 45 s, Agnes 78 s, the Sisters 80 s, a clean fight by a gunner who never misses (40, 72 and 75 until 2.11) | 3 times par (2.2 until 2.11) |
 | Hull left | 15% (25%) | all of it | none |
 | Accuracy | 10% (15%) | 85% of turret rounds on something you can hurt | 20% (30% until 2.11) |
 | Critical hits | 12% (15%) | a share of turret rounds: Pete 90% (55% until 2.28, when his heart was too small for a thumb), Agnes 85%, the Sisters 60%, Old Midnight 90% critical (a count until 2.13, Pete 170, Agnes 360, the Sisters 275, which a faster gun ran up for the same aim) | none |
