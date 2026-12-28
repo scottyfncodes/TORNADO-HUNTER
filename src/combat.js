@@ -310,9 +310,10 @@ export class Mission {
   // the lines drawn: from whoever holds each to its body, taut as it pulls
   drawLines(t) {
     const s = this.storm, b = s.band, fx = this.G.fx; if (!b) return;
+    const tie = { v: Math.max(0.05, b.v - s.heartR * 1.7 / s.height) }; // (2.49: tied under its heart, not across it: the heart is what you aim at)
     this.anchors.forEach((a, i) => {
       if (i > 3) return; if (a.by === 'stake') _a.set(a.x, fx.ground(a.x, a.z) + 4.5, a.z); else if (a.by === 'harpoon') { const u = this.convoy.unit('harpoon'); this.convoy.muzzle(u, _a); a.x = u.x; a.z = u.z; } else this.bodyOf('rig').muzzle(_a);
-      s.seam(b, a.x, a.z, _b); const tg = this.tether ? this.tether.out.tension : a.tension; fx.setCable(1 + i, _a, _b, Math.max(0.3, tg), t, 2.6);
+      s.seam(tie, a.x, a.z, _b); const tg = this.tether ? this.tether.out.tension : a.tension; fx.setCable(1 + i, _a, _b, Math.max(0.3, tg), t, 2.6);
     });
   }
   // the line bites, and the storm is restrained, not tamed: from here it fights the line (src/tether.js). G.tetherSeed replays one.

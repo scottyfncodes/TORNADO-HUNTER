@@ -564,7 +564,7 @@ body:not(.playing) #lens { display: none; }
 }
 @media (max-width: 620px) { #perf { grid-template-columns: repeat(2, auto auto); } }
 /* narrower than 380 the corner is too tight beside the pad's BOOST (.pad, 232 px wide): sit just above the pad instead */
-@media (max-width: 379px) { #perf { bottom: calc(var(--s4) + var(--sb) + 132px + var(--s2)); } }
+@media (max-width: 379px) { #perf { grid-template-columns: auto auto; } #perf span:nth-of-type(odd) { margin-right: 0; } } /* one column in the corner, under the vehicles (2.49) */
 
 /* 2.34: ?bench (src/bench.js): a line saying which scene is playing, then the results over the title, to read or copy */
 #bench-status { position: fixed; z-index: 30; left: calc(var(--s3) + var(--sl)); bottom: calc(var(--s3) + var(--sb)); padding: var(--s1) var(--s2); background: rgba(17, 21, 17, 0.72); border: 1px solid rgba(237, 230, 211, 0.16); font: 800 var(--t-sm)/1.2 var(--body); letter-spacing: 0.08em; text-transform: uppercase; color: var(--primary); pointer-events: none; }
@@ -739,5 +739,5 @@ body:not(.playing) .crew-bar { display: none; }
 @media (max-width: 620px) and (orientation: portrait) {
   #hud .hud-bark { top: calc(218px + var(--st)); }
   .gunning .callout { top: max(33%, calc(226px + var(--st))); }
-  .gunning .crew-bar { right: auto; left: calc(var(--s4) + var(--sl)); } /* the turret's own buttons run up the right side */
+  .gunning .crew-bar { right: auto; left: calc(var(--s4) + var(--sl)); bottom: min(calc(var(--s4) + var(--sb) + 218px), calc(50% - 142px)); /* clear of the target's name under the sights on a short screen */ } /* the turret's own buttons run up the right side */
 }

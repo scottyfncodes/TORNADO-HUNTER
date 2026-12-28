@@ -15,7 +15,7 @@ const { chromium } = require('playwright');
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const PORT = 8000 + Math.floor(Math.random() * 900), URL = `http://127.0.0.1:${PORT}/`;
 const SHOTS = process.env.SHOTS || '';
-const SIZES = [[667, 375], [844, 390], [390, 844]], PERF_SIZES = [...SIZES, [375, 667]]; // the readout also on a short phone (2.34)
+const SIZES = [[667, 375], [844, 390], [390, 844], [390, 664]], PERF_SIZES = [...SIZES, [375, 667]]; // the readout also on a short phone (2.34); 390x664 (2.49): upright in Safari with its bars showing
 const server = spawn('python3', ['-m', 'http.server', String(PORT), '--bind', '127.0.0.1'], { cwd: ROOT, stdio: 'ignore' });
 const fails = []; let checks = 0;
 const ok = (cond, msg) => { checks++; if (!cond) { fails.push(msg); console.log('  FAIL', msg); } };
@@ -43,7 +43,7 @@ export const STATES = {
   gun: async () => { // on the gun, put there by the game: the reason and the way back
     const G = window.__G, { STORMS } = await import('/src/config.js'); G.startMission(STORMS[2]); const m = G.mission;
     for (let i = 0; i < 10; i++) await new Promise((r) => requestAnimationFrame(r));
-    G.debug.pinned(); m.enterGun('auto'); m.bark = { name: 'June Bug', text: 'Guns are hot. Nobody tell my mom.' }; m.barkT = 9; m.seatNote.at = m.time - 2; m.call('DEBRIS FIELD', 'bad', 9, 3);
+    G.debug.pinned(); m.enterGun('auto'); m.bark = { name: 'June Bug', text: 'Guns are hot. Nobody tell my mom.' }; m.barkT = 9; m.seatNote.at = m.time - 2; m.call('DEBRIS FIELD', 'bad', 9, 3); document.getElementById('ret-info').hidden = false; // (and what it is hitting, named under the sights)
   },
   skip: async () => { // the DOROTHY ride, already seen: TAP TO SKIP
     const G = window.__G, { STORMS } = await import('/src/config.js'); G.save.s.seen = { dorothy: true, kill: true };
@@ -118,7 +118,7 @@ function audit() {
     const r = e.getBoundingClientRect(); if (r.width && (r.left < -1 || r.right > W + 1)) out.off.push(`text "${n.textContent.trim().slice(0, 24)}" ${Math.round(r.left)}..${Math.round(r.right)}`);
   }
   // the HUD: none of these may overlap each other
-  const ids = ['hud-hull', 'hud-speed', 'hud-storm', 'btn-pause', 'hud-coach', 'hud-callout', 'hud-bark', 'btn-boost', 'btn-action', 'btn-fire', 'btn-swap', 'btn-drive', 'btn-turret', 'btn-od', 'gauge', 'crew-rig', 'crew-harpoon', 'crew-dorothy', 'crew-rocket'];
+  const ids = ['hud-hull', 'hud-speed', 'hud-storm', 'btn-pause', 'hud-coach', 'hud-callout', 'hud-bark', 'btn-boost', 'btn-action', 'btn-fire', 'btn-swap', 'btn-drive', 'btn-turret', 'btn-od', 'gauge', 'ret-info', 'crew-rig', 'crew-harpoon', 'crew-dorothy', 'crew-rocket'];
   // a mark for a piece that will hit must be clear of the plates along the top and of the coach line
   for (const e of document.querySelectorAll('#marks i.hit')) { if (e.hidden) continue; const r = e.getBoundingClientRect(); for (const id of ['hud-storm', 'hud-coach', 'hud-hull', 'hud-speed']) { const B = document.getElementById(id).getBoundingClientRect(); if (shown(document.getElementById(id)) && r.left < B.right && B.left < r.right && r.top < B.bottom && B.top < r.bottom) out.overlap.push(`hit mark / ${id}`); } }
   const boxes = ids.map((id) => { const e = document.getElementById(id); return e && shown(e) && !document.getElementById('hud').hidden ? [id, e.getBoundingClientRect()] : null; }).filter(Boolean);
