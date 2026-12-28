@@ -19,10 +19,12 @@ function streakMesh(n, color) {
   const idx = []; for (let i = 0; i < n; i++) { const a = i * 4; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); } g.setIndex(idx);
   const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, fog: false, side: THREE.DoubleSide })); m.frustumCulled = false; m.renderOrder = 7; return m;
 }
+// (2.48.1: written out, not drawn on a canvas: a canvas keeps colour times alpha in bytes, so where the dot is nearly clear its white came
+// back as any colour at all, and on an iPhone the trucks' dust was full of red, green and blue specks)
 function softDot() {
-  const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'), g = x.createRadialGradient(32, 32, 2, 32, 32, 31);
-  g.addColorStop(0, 'rgba(255,255,255,0.95)'); g.addColorStop(0.5, 'rgba(255,255,255,0.45)'); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g; x.fillRect(0, 0, 64, 64);
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+  const N = 64, d = new Uint8Array(N * N * 4).fill(255);
+  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const t = Math.max(0, Math.min(1, (Math.hypot(i + 0.5 - 32, j + 0.5 - 32) - 2) / 29)); d[(j * N + i) * 4 + 3] = Math.round(255 * (t < 0.5 ? 0.95 - t : 0.45 * (2 - 2 * t))); }
+  const t = new THREE.DataTexture(d, N, N); t.colorSpace = THREE.SRGBColorSpace; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.needsUpdate = true; return t;
 }
 
 // 2.34: dust in one draw. Until now each puff was its own sprite and its own draw call, up to 150 of them when the convoy is

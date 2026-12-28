@@ -181,6 +181,25 @@ The Daily Storm opens on the title once the first storm has been beaten, so nobo
 
 ---
 
+## Black on a phone (2.48.1)
+
+A picture from an iPhone: beside Big Agnes, a black wall across the whole screen with a white glare round it, hiding the truck. It was
+the bottom row of the funnel's dirt, and it had been there since 2.47. To light the funnel, its shader asks for the wall's lean, from the
+radius a little above and a little below each ring; at the foot, a little below is under the ground, and `pow(-0.02, 0.75)` is
+undefined in GLSL. The machine every test here runs on answers with a number. An iPhone's GPU answers NaN, which is drawn black, and the
+film's bloom took it for a light. The storm's face squared a negative the same way.
+
+- The foot, and the face, no longer ask. `tests/shader.test.mjs` (in CI) fails on any `pow()` whose base is not visibly safe.
+- Edges: with four samples a pixel (2.47), what a corner carries can be read outside its triangle. A road, a crop or a tree seen edge on
+  came out up to 65,504 bright for a pixel: black specks in the grass, black slivers of road on the horizon. The game's shaders, and
+  three.js's own (`src/film.js`), now read it inside (`centroid`), and hold a colour to what a colour can be.
+- The bloom ignores what is not a number, so nothing like it can glow again.
+- The trucks' dust had red, green and blue specks in it: its soft dot was drawn on a canvas, which loses the colour of what is nearly
+  clear. It is written out as bytes now.
+- `node tests/strict.mjs` makes the test machine as strict as a phone: `pow`, `sqrt`, `log` and `normalize` give NaN wherever the language
+  does not say what they are, in every shader, and no pixel of the picture may be NaN, infinite or brighter than 64. On 2.48 it fails in
+  every fight scene it was run on and draws the same black wall; run it after any change to a shader.
+
 ## Coming apart, for good (2.48)
 
 Until now a barn left the ground whole and flew off like a balloon, and nothing showed where it had stood. The storm's appetite is its character and the hunt is scored on what it destroys, so destruction is what this version works on. No tuning number changed.

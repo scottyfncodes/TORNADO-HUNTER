@@ -32,7 +32,7 @@ export class Crops {
     const mat = new THREE.ShaderMaterial({
       defines: shadowDefines(low), uniforms: this.u, side: THREE.DoubleSide,
       vertexShader: `attribute float aH; uniform float uTime, uEdge; uniform vec4 uStorm; uniform vec3 uRig, uCam; uniform vec4 uTele[${TELE}]; uniform sampler2D uScar;
-        varying vec3 vW, vC; varying float vH; varying vec2 vUv; varying float vSeed;
+        centroid varying vec3 vW, vC; centroid varying float vH; centroid varying vec2 vUv; centroid varying float vSeed;
         void main(){ vUv = uv; vSeed = fract(sin(dot(instanceMatrix[3].xz, vec2(12.9898, 78.233))) * 43758.5453);
           vec3 base = (modelMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xyz; vec4 wp = modelMatrix * instanceMatrix * vec4(position, 1.0);
           float h = aH;
@@ -54,7 +54,7 @@ export class Crops {
           wp.y = base.y + (wp.y - base.y) * (1.0 - 0.85 * min(press, 1.0) - 1.2 * max(press - 1.0, 0.0));
           wp.y = base.y + (wp.y - base.y) * (1.0 - smoothstep(uEdge * 0.72, uEdge, distance(base.xz, uCam.xz))); // grows out of the field at the edge of the grid
           vW = wp.xyz; vH = h; vC = instanceColor; gl_Position = projectionMatrix * viewMatrix * wp; }`,
-      fragmentShader: `${HEAD} varying vec3 vC; varying float vH; varying vec2 vUv; varying float vSeed;
+      fragmentShader: `${HEAD} centroid varying vec3 vC; centroid varying float vH; centroid varying vec2 vUv; centroid varying float vSeed;
         float hh(float n){ return fract(sin(n * 91.345 + vSeed * 47.0) * 43758.5453); }
         void main(){
           // stalks cut out of the card: nine across, each its own height, thin, with an ear at the top
@@ -64,7 +64,7 @@ export class Crops {
           if (fs > w) discard;
           // the canopy is lighter and warmer than the field under it: dark at the root, bright at the head
           float green = clamp((vC.g - vC.r) * 5.0, 0.0, 1.0); // (2.35: a green crop's heads stay green; only ripe ones go gold)
-          vec3 c = mix(vC, vC * mix(vec3(1.25, 1.18, 0.95), vec3(1.06, 1.08, 1.0), green) + vec3(0.04, 0.035, 0.0) * (1.0 - green), vH) * (0.38 + 1.0 * pow(vH, 1.3)) * (0.86 + 0.28 * hh(id + 7.0)) * mix(1.0, 1.15, ear);
+          vec3 c = mix(vC, vC * mix(vec3(1.25, 1.18, 0.95), vec3(1.06, 1.08, 1.0), green) + vec3(0.04, 0.035, 0.0) * (1.0 - green), vH) * (0.38 + 1.0 * pow(max(vH, 0.0), 1.3)) * (0.86 + 0.28 * hh(id + 7.0)) * mix(1.0, 1.15, ear);
           c += uGold * uGoldK * vH * vH * 0.3 * max(0.0, dot(normalize(vW.xz - cameraPosition.xz + vec2(1e-4)), uTorDir)); // the tips catch the gold behind the storm
           ${LIT} }`,
     });

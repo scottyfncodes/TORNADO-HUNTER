@@ -45,7 +45,8 @@ uniform float uH,uR0,uR1,uPow,uWob,uTime,uSpin,uThin; uniform vec2 uLean; unifor
 vec2 spine(float v){ float f=(1.0-v)*(1.0-v);
   vec2 g=vec2(-uGait.y,uGait.x)*sin(uGait.z)*uGait.w*f + uGait.xy*cos(uGait.z)*uGait.w*0.45*f*(1.0-v);
   return uLean*v*v*uH*0.45 + vec2(sin(v*4.0+uTime*1.1),cos(v*3.3+uTime*0.9))*uWob*sin(3.14159*v) + g; }
-float radius(float v){ float hd=(v-uHead.y)/uHead.z; return (mix(uR0*uThin,uR1*(0.45+0.55*uThin),pow(v,uPow)) + uR0*uThin*1.3*exp(-v*14.0) + uHead.x*exp(-hd*hd))*uSquash.y; }
+float radius(float v){ float hd=(v-uHead.y)/uHead.z; return (mix(uR0*uThin,uR1*(0.45+0.55*uThin),pow(max(v,0.0),uPow)) + uR0*uThin*1.3*exp(-v*14.0) + uHead.x*exp(-hd*hd))*uSquash.y; }
+// (2.48.1: pow of a negative is undefined: the lean at the foot asks for the radius just under it, and an iPhone answered NaN: a black wall)
 float skin(float v,float a){ return 1.0+0.05*sin(v*11.0-uTime*2.2+a*2.0)+0.03*sin(v*19.0-uTime*3.1*uSpin+a*3.0)+0.016*sin(v*43.0-uTime*4.0*uSpin+a*5.0); }`; // (2.47: the ridges winding up it: the funnel and the face on it share them) // (uHead: the swell its face sits in)
 
 // ---- the face ----
@@ -86,7 +87,7 @@ function faceMaterial(fu, shared) {
         float shake=uE2.w; q+=vec2(sin(t*53.0),cos(t*47.0))*0.012*shake;
         vec3 col=vec3(0.0); float al=0.0;
         // the brow ridge and sockets: a darker mass the eyes sit in, so the face reads as a face from a long way off
-        float ridge=exp(-pow((q.y-0.2)/0.3,2.0))*exp(-pow(q.x/0.9,2.0)*2.0);
+        float ry0=(q.y-0.2)/0.3, rx0=q.x/0.9, ridge=exp(-ry0*ry0)*exp(-rx0*rx0*2.0);
         col=uSkin*0.4; al=0.45*ridge;
         // ---- eyes ----
         for(int i=0;i<2;i++){ float s=i==0?-1.0:1.0, lid, ell; float m=eyeMask(q,s,lid,ell)*(1.0-uE3.y);
@@ -98,7 +99,7 @@ function faceMaterial(fu, shared) {
           col=mix(col,ec,m); al=max(al,m*0.97);
           // its brow: a thick ridge of cloud along the lid line, lit on its top edge
           float ex=e.x*s, by=e.y-(0.24*min(max(uE0.x,0.25),1.2)*0.72+uE0.y*0.32*ex-uE0.y*0.04+0.1+uE0.z*0.5+(s>0.0?uE2.z*0.12:0.0));
-          float bw=0.075*(1.0-pow(clamp(ex/0.42,-1.0,1.0),2.0)); float brow=(1.0-smoothstep(bw*0.6,bw,abs(by)))*step(abs(ex),0.42);
+          float bx=clamp(ex/0.42,-1.0,1.0), bw=0.075*(1.0-bx*bx); float brow=(1.0-smoothstep(bw*0.6,bw,abs(by)))*step(abs(ex),0.42);
           float bs=smoothstep(-bw,bw,by); vec3 bc=mix(uHot*0.7*uE1.x+vec3(0.05,0.02,0.02), vec3(0.025,0.03,0.03), smoothstep(0.0,0.35,bs)); bc=mix(bc,uSkin*1.6+vec3(0.05),smoothstep(0.7,1.0,bs)); // lit from under by its eyes
           col=mix(col,bc,brow*0.97); al=max(al,brow*0.95); }
         // ---- the mouth ----

@@ -101,7 +101,9 @@ export const LIT = `float grn=clamp((c.g-max(c.r,c.b))*5.0,0.0,1.0); c=mix(c,vec
       float dd=distance(vW,cameraPosition), f=smoothstep(uFogNear,uFogFar,dd);
       c=mix(c,airCol(normalize(vW.xz-cameraPosition.xz+vec2(1e-4))),1.0-(1.0-f)*(1.0-f*0.5)); gl_FragColor=vec4(c,1.0);
       #include <colorspace_fragment>`;
-export const HEAD = `uniform sampler2D uNoise; uniform vec3 uTint,uTor,uGold; uniform vec2 uTorDir; uniform float uFogNear,uFogFar,uFlash,uHeadK,uTime; uniform vec4 uHead; varying vec3 vW;
+// 2.48.1: centroid, here and in what the roads and the crops pass on. The picture has four samples a pixel (2.47), and at the edge of a
+// triangle the pixel's middle can lie outside it: read there, a road seen edge on was thousands of times too bright (tests/strict.mjs)
+export const HEAD = `uniform sampler2D uNoise; uniform vec3 uTint,uTor,uGold; uniform vec2 uTorDir; uniform float uFogNear,uFogFar,uFlash,uHeadK,uTime; uniform vec4 uHead; centroid varying vec3 vW;
   ${AIR} ${SHADE}`;
 export const lightUniforms = (u) => ({ uNoise: u.uNoise, uTint: u.uTint, uFog: u.uFog, uFogNear: u.uFogNear, uFogFar: u.uFogFar, uFlash: u.uFlash, uTor: u.uTor, uTorDir: u.uTorDir, uGoldHaze: u.uGoldHaze, uGoldK: u.uGoldK, uHead: u.uHead, uHeadK: u.uHeadK, uGold: u.uGold, uTime: u.uTime, uSunDir: u.uSunDir, uShMap: u.uShMap, uShMat: u.uShMat, uShK: u.uShK }); // everything HEAD and LIT read
 export const shadowDefines = (low) => (low ? {} : { SHADOWS: SHADOW_SIZE.toFixed(1) });
@@ -158,8 +160,8 @@ export class World {
     this.detail = detail;
     this.ground = new THREE.Mesh(g, new THREE.ShaderMaterial({
       defines, uniforms: { uMap: { value: map }, uMat: { value: mat }, uDetail, uScar: { value: this.scar.tex }, ...shared },
-      vertexShader: `varying vec2 vUv; varying vec3 vW; void main(){ vUv=uv; vec4 w=modelMatrix*vec4(position,1.0); vW=w.xyz; gl_Position=projectionMatrix*viewMatrix*w; }`,
-      fragmentShader: `${HEAD} ${SCAR} uniform sampler2D uMap, uMat, uDetail; varying vec2 vUv;
+      vertexShader: `centroid varying vec2 vUv; centroid varying vec3 vW; void main(){ vUv=uv; vec4 w=modelMatrix*vec4(position,1.0); vW=w.xyz; gl_Position=projectionMatrix*viewMatrix*w; }`,
+      fragmentShader: `${HEAD} ${SCAR} uniform sampler2D uMap, uMat, uDetail; centroid varying vec2 vUv;
         void main(){ vec3 c=texture2D(uMap,vUv).rgb;
           vec4 m=texture2D(uMat,(vW.xz+${HALF.toFixed(1)})/${WORLD.size.toFixed(1)}); m/=max(dot(m,vec4(1.0)),1e-3);
           vec4 t=mix(texture2D(uDetail,vW.xz*0.19),texture2D(uDetail,mat2(0.8,0.6,-0.6,0.8)*vW.xz*0.47),0.42);
@@ -169,7 +171,7 @@ export class World {
           ${LIT} }`,
     }));
     if (this.env.low) { // weak GPU: one texture read a pixel (the mottling is in the map since 2.35)
-      this.ground.material.fragmentShader = `${HEAD} uniform sampler2D uMap; varying vec2 vUv; void main(){ vec3 c=texture2D(uMap,vUv).rgb; ${LIT} }`;
+      this.ground.material.fragmentShader = `${HEAD} uniform sampler2D uMap; centroid varying vec2 vUv; void main(){ vec3 c=texture2D(uMap,vUv).rgb; ${LIT} }`;
     }
     // roads as their own draped strips: the ground texture is 1.5 m a texel, a road edge has to be sharper than that
     // 2.35: each strip vertex also says where across the road it is (-1 to 1) and what kind of road: 0 gravel, 1 the highway,
@@ -187,9 +189,9 @@ export class World {
     const rgeo = new THREE.BufferGeometry(); rgeo.setAttribute('position', new THREE.Float32BufferAttribute(rp, 3)); rgeo.setAttribute('color', new THREE.Float32BufferAttribute(rc, 3)); rgeo.setAttribute('aS', new THREE.Float32BufferAttribute(rs, 2)); rgeo.setIndex(ri);
     this.roads = new THREE.Mesh(rgeo, new THREE.ShaderMaterial({
       defines: { ...defines }, uniforms: { ...shared, uDetail, uScar: { value: this.scar.tex } }, vertexColors: true, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
-      vertexShader: `attribute vec2 aS; varying vec3 vC; varying vec3 vW; varying vec2 vS; void main(){ vC=color; vS=aS; vec4 w=modelMatrix*vec4(position,1.0); vW=w.xyz; gl_Position=projectionMatrix*viewMatrix*w; }`,
-      fragmentShader: this.env.low ? `${HEAD} varying vec3 vC; void main(){ vec3 c=vC; ${LIT} }` : `${HEAD} ${SCAR} uniform sampler2D uDetail; varying vec3 vC; varying vec2 vS;
-        void main(){ vec3 c=vC*(0.86+0.28*texture2D(uNoise,vW.xz*0.33).r);
+      vertexShader: `attribute vec2 aS; centroid varying vec3 vC; centroid varying vec3 vW; centroid varying vec2 vS; void main(){ vC=color; vS=aS; vec4 w=modelMatrix*vec4(position,1.0); vW=w.xyz; gl_Position=projectionMatrix*viewMatrix*w; }`,
+      fragmentShader: this.env.low ? `${HEAD} centroid varying vec3 vC; void main(){ vec3 c=clamp(vC,0.0,1.0); ${LIT} }` : `${HEAD} ${SCAR} uniform sampler2D uDetail; centroid varying vec3 vC; centroid varying vec2 vS;
+        void main(){ vec3 c=clamp(vC,0.0,1.0)*(0.86+0.28*texture2D(uNoise,vW.xz*0.33).r);
           float s=abs(vS.x), kind=floor(vS.y+0.5), near=1.0-smoothstep(25.0,170.0,distance(vW,cameraPosition)), gv=texture2D(uDetail,vW.xz*0.43).a-0.5;
           float wander=0.035*sin((vW.x+vW.z)*0.043)+0.02*sin((vW.x-vW.z)*0.11);
           if(kind<0.5){ // gravel: a crown, two packed wheel tracks, loose stone between and at the edges
@@ -430,13 +432,13 @@ export class World {
         // 2.47: leaves. The crown's lumps are broken up in the picture, not in the model: clumps lit and shaded by noise that is fixed
         // to the tree, their outline eaten into sprays, and the low sun coming through the leaves at the edge that faces it
         if (!this.env.low) { Object.assign(sh.uniforms, { uNoise: u.uNoise, uSunDir: u.uSunDir, uGold: u.uGold, uGoldK: u.uGoldK });
-          sh.fragmentShader = 'uniform sampler2D uNoise; uniform vec2 uSunDir; uniform vec3 uGold; uniform float uGoldK; varying vec4 vLeaf;\n' + sh.fragmentShader
+          sh.fragmentShader = 'uniform sampler2D uNoise; uniform vec2 uSunDir; uniform vec3 uGold; uniform float uGoldK; centroid varying vec4 vLeaf;\n' + sh.fragmentShader
             .replace('#include <color_fragment>', `#include <color_fragment>
               float clump = texture2D(uNoise, vLeaf.xy * 0.19 + vLeaf.z * 0.13).r, spray = texture2D(uNoise, vLeaf.zy * 0.61 + vLeaf.x * 0.37).r, face = abs(dot(normalize(vNormal), normalize(vViewPosition)));
               if (vLeaf.w > 0.5) { if (face < 0.62 * smoothstep(0.36, 0.72, clump * 0.45 + spray * 0.55)) discard; diffuseColor.rgb *= 0.5 + 0.95 * smoothstep(0.2, 0.8, clump * 0.5 + spray * 0.5); }`)
             .replace('#include <opaque_fragment>', `if (vLeaf.w > 0.5) { vec3 sv = normalize((viewMatrix * vec4(uSunDir.x, 0.3, uSunDir.y, 0.0)).xyz); outgoingLight += diffuseColor.rgb * uGold * uGoldK * (1.0 - face) * (0.6 + 1.6 * spray) * smoothstep(-0.2, 0.9, dot(normalize(vNormal), sv) * 0.5 - sv.z * 0.6); }
               #include <opaque_fragment>`);
-          sh.vertexShader = 'varying vec4 vLeaf;\n' + sh.vertexShader; } Object.assign(sh.uniforms, { uTime: u.uTime, uStorm: this.treeU.uStorm, uTall: { value: kit.tall }, uWarp: { value: kit.warp } });
+          sh.vertexShader = 'centroid varying vec4 vLeaf;\n' + sh.vertexShader; } Object.assign(sh.uniforms, { uTime: u.uTime, uStorm: this.treeU.uStorm, uTall: { value: kit.tall }, uWarp: { value: kit.warp } });
         sh.vertexShader = 'uniform float uTime, uTall, uWarp; uniform vec4 uStorm;\n' + sh.vertexShader
           .replace('#include <begin_vertex>', `#include <begin_vertex>
             transformed.y *= 1.0 + tall * 0.28 + (h2 - 0.5) * 0.18; transformed.xz *= (1.0 + tall * 0.16 * leaf) * (0.88 + 0.24 * h3); // (a cottonwood: taller, its crown broader and rougher)
