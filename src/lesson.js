@@ -24,10 +24,10 @@ const STEPS = [
     line: (m, t) => (t ? 'HOLD THE FIRE BUTTON · THE TURRET AIMS ITSELF' : 'HOLD SPACE TO FIRE · THE TURRET AIMS ITSELF'),
     done: (m, L) => L.held > 1 },
   { id: 'ring', step: 'weaken', wheel: true, after: (m) => m.inRange, min: 4, max: 12,
-    line: (m) => (m.inReach ? 'TOO CLOSE · GET OUT OF THE RING: ITS REACH' : 'STAY OUTSIDE THE RING · THERE IT CAN ONLY THROW'),
+    line: (m) => (m.goIn ? green(m) : m.inReach ? 'TOO CLOSE · THE RING IS HOW FAR IT REACHES' : 'STAY OUT OF THE RING · UNTIL IT TURNS GREEN'),
     done: (m, L) => L.outside > 3 },
   { id: 'open', step: 'weaken', wheel: true, after: (m) => m.inRange, min: 3, max: 20,
-    line: (m) => (m.openT > 0 ? 'IT IS OPEN: FIRE! · EVERY ROUND COUNTS NOW' : 'AFTER IT ATTACKS IT IS OPEN · THE BUTTON LIGHTS'),
+    line: (m) => (m.goIn ? green(m) : m.inReach ? 'NOW GET OUT · IT CAN REACH YOU AGAIN' : 'DODGE ITS ATTACK · THEN ITS RING TURNS GREEN'),
     done: (m, L) => L.openFire > 0.4 },
   // 4 · DOROTHY
   { id: 'gauge', step: 'dorothy', min: 3, max: 8, after: (m) => m.dropped && !m.cine,
@@ -79,4 +79,5 @@ export class Lesson {
   }
 }
 const PHASE_ORDER = ['chase', 'hold', 'weaken', 'dorothy', 'kill'];
+const green = (m) => (m.inReach ? 'EVERY ROUND COUNTS · POUR IT ON' : 'GREEN RING: IT IS OPEN · GO IN AND FIRE'); // 2.50: whatever is being taught, green says go
 export const LESSON_STEPS = STEPS.map((s) => s.id);

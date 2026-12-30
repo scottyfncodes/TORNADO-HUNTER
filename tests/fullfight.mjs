@@ -13,6 +13,8 @@
 // backs out of anything it is nosed into. (2.44) Each fight ends won, wrecked, slow (still getting somewhere at BUDGET s, default 480:
 // reported, not failed) or stuck (a watchdog: nothing changes for 60 s, or the truck stands still for 15 s of a minute in the
 // chase: failed). STALL=1 lifts the driver's foot, to see the watchdog catch it. AUDIT=1 prints a line every 5 s of each fight (and where the truck was if it crawled). SKILLS=sharp,novice ONLY=pete pick.
+// (2.50) In the duel it drives as a player does, pushing where it wants to go on the screen (HANDS= for the truck's own wheel), and
+// DRIVERS=chase,dive plays each fight standing off and going in under its arms whenever its ring is green.
 // DRIVERS=chase,herd (2.40) plays each fight twice, once at the storm and once herding it off the town it is going for, and checks
 // the herder prevents more of its damage.
 // It prints what the results screen would: time, hull, accuracy, crits, near misses, the grade and its hint, and the share
@@ -39,7 +41,7 @@ const fails = []; let checks = 0;
 const ok = (cond, msg) => { checks++; if (!cond) { fails.push(msg); console.log('  FAIL', msg); } };
 
 export async function fight(page, { id, skill, seed, daily, rig = 'mule', fast = FAST, driver = 'chase', budget = BUDGET }) {
-  return page.evaluate(async ({ id, skill, seed, daily, rig, fast, AIM, TUNE, driver, budget, STALL }) => {
+  return page.evaluate(async ({ id, skill, seed, daily, rig, fast, AIM, TUNE, driver, budget, STALL, HANDS }) => {
     const { STORMS, FEEL } = await import('/src/config.js'); const { grade } = await import('/src/grade.js'); const { scriptedPlayer } = await import('/tests/bot.js'); // (loaded before the fight starts: no frame may pass between the start and the wheel being taken) Object.assign(FEEL, TUNE); window.__G.save.s.loadout.rig = rig;
     let x = seed >>> 0; const R = Math.random; Math.random = () => { x = (x + 0x6d2b79f5) >>> 0; let t = x; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
     const G = window.__G, frame = () => new Promise((r) => requestAnimationFrame(() => r()));
@@ -47,7 +49,7 @@ export async function fight(page, { id, skill, seed, daily, rig = 'mule', fast =
     if (daily) G.startDaily('practice', daily); else G.startMission(STORMS.find((s) => s.id === id));
     G.fast = fast; const m = G.mission, s = m.storm, trail = { jukes: [], attacks: [] };
     const jr = m.rj, ra = m.ra; m.rj = () => { const v = jr(); trail.jukes.push(+v.toFixed(6)); return v; }; m.ra = () => { const v = ra(); trail.attacks.push(+v.toFixed(6)); return v; };
-    const P = scriptedPlayer(G, { skill, driver, AIM, STALL }), axes0 = P.axes0; // the scripted player (tests/bot.js)
+    const P = scriptedPlayer(G, { skill, driver, AIM, STALL, HANDS }), axes0 = P.axes0; // the scripted player (tests/bot.js)
     let nextLog = 0, slowT = 0, slowAt = m.time, dumped = false; const log = [];
     // 2.44: the watchdog. A fight that is getting somewhere is given the budget; one that is not is stopped as stuck, whatever the
     // clock says: the storm's state (phase, band, its strength, lines in it, its wind, the vehicle) unchanged for 60 s, or the truck stood still
@@ -72,7 +74,7 @@ export async function fight(page, { id, skill, seed, daily, rig = 'mule', fast =
     const res = m.result; if (!res) return { outcome: stuck ? 'stuck' : 'slow', why: stuck || `still going at the ${budget} s budget`, phase: m.phase, stage: m.stage, hp: Math.round(m.hp), time: +m.time.toFixed(1), log };
     const g = grade(res), st = res.stats;
     return { outcome: res.won ? 'won' : 'wrecked', log, driver, saved: res.hunt ? +res.hunt.share.toFixed(3) : null, potential: res.hunt && Math.round(res.hunt.potential), actual: res.hunt && Math.round(res.hunt.actual), turned: st.turned || 0, won: res.won, data: res.data, hits: st.hits, shot: st.shot, time: +res.time.toFixed(1), hull: Math.round(res.hull), hullMax: res.hullMax, acc: st.rounds ? +(st.fired / st.rounds).toFixed(2) : 0, rounds: st.rounds, crits: st.crits, crit: st.rounds ? +(st.crits / st.rounds).toFixed(3) : 0, close: st.close, letter: g.letter, score: g.score, hint: g.hint, rows: res.rows, storm: res.storm.id, trail: { jukes: trail.jukes.slice(0, 12), attacks: trail.attacks.slice(0, 24) } };
-  }, { id, skill, seed, daily, rig, fast, AIM, TUNE, driver, budget, STALL: !!process.env.STALL });
+  }, { id, skill, seed, daily, rig, fast, AIM, TUNE, driver, budget, STALL: !!process.env.STALL, HANDS: process.env.HANDS ?? 'screen' });
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
@@ -80,7 +82,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     await new Promise((r) => setTimeout(r, 600));
     const browser = await chromium.launch(); const page = await browser.newPage({ viewport: { width: 520, height: 240 } });
     const errors = []; page.on('pageerror', (e) => errors.push(String(e)));
-    await page.goto(URL); await page.waitForFunction(() => window.__G && window.__G.ui && document.getElementById('loading').hidden && window.__G.world.groundReady, null, { timeout: 60000 });
+    await page.goto(URL); await page.waitForFunction(() => window.__G && window.__G.ui && document.getElementById('loading').hidden && window.__G.world.groundReady, null, { timeout: 60000 }); if (!process.env.DRAW) await page.evaluate(() => import('/tests/bot.js').then((b) => b.undrawn(window.__G)));
     const rows = [];
     for (const id of (process.env.ONLY || 'pete,agnes,sisters,midnight').split(',')) for (const skill of SKILLS) for (const rig of RIGS) for (let seed = 1; seed <= RUNS; seed++) for (const driver of DRIVERS) {
       const F = await fight(page, { id, skill, seed, rig, driver }); rows.push({ id, skill, rig, seed, ...F });

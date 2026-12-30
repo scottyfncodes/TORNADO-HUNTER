@@ -1,7 +1,8 @@
 // TORNADO HUNTER: boot, state machine (title, hq, playing, over), camera and the frame loop.
 import { debugApi } from './debug.js';
 import * as THREE from '../vendor/three.module.min.js';
-import { FEEL, STORMS, RIGS, upgradeFx } from './config.js';
+import { FEEL, DUEL, STORMS, RIGS, upgradeFx } from './config.js';
+import { duelling, frameDuel } from './duel.js';
 import { save } from './save.js';
 import { input } from './input.js';
 import { audio } from './audio.js';
@@ -142,6 +143,30 @@ function bank(res) {
 }
 
 // ---- camera: behind the rig, turned toward the storm so both stay in frame ----
+// 2.50: in the duel (src/duel.js) it faces the storm, over the truck: both are in the picture whichever way you drive
+const duel = { on: false, across: 0, away: 0, to: { x: 0, z: 1, heading: 0, speed: 0, sliding: false }, q: {}, out: {} };
+// the way to the storm on the ground, from where the truck will be in a moment: what the camera faces, and what the stick is read by
+function duelFrame(m) {
+  const r = m.rig, s = m.storm, f = duel.to, k = Math.min(DUEL.aim, m.dist / 300), dx = s.ax - r.x - r.vx * k, dz = s.az - r.z - r.vz * k, d = Math.hypot(dx, dz) || 1;
+  f.x = dx / d; f.z = dz / d; f.heading = r.heading; f.speed = Math.hypot(r.vx, r.vz); f.sliding = r.drifting; return f;
+}
+function duelCamera(dt, m) {
+  const r = m.rig, s = m.storm, f = duelFrame(m), top = FEEL.rigTopSpeedField, first = !camState.init, k = (v) => (first ? 1 : Math.min(1, dt * v)), rx = -f.z, rz = f.x;
+  const clamp = THREE.MathUtils.clamp; duel.across += (clamp((r.vx * rx + r.vz * rz) / top, -1, 1) - duel.across) * k(DUEL.ease); duel.away += (clamp(-(r.vx * f.x + r.vz * f.z) / top, 0, 1) - duel.away) * k(DUEL.ease);
+  const q = duel.q, o = duel.out; q.dist = Math.max(20, m.dist); q.face = s.creature ? s.height * s.creature.faceV : s.height * 0.4; q.across = duel.across; q.away = duel.away; q.fov = camera.fov; q.aspect = camera.aspect; frameDuel(q, o);
+  _d.set(f.x, 0, f.z); if (first) camState.dir.copy(_d); camState.dir.lerp(_d, k(DUEL.swing)).normalize(); const dx = camState.dir.x, dz = camState.dir.z;
+  camState.dist += (o.back - camState.dist) * k(2.5); camState.height += (o.up - camState.height) * k(2.5);
+  _p.set(r.x - dx * camState.dist - dz * o.shift, r.y + camState.height, r.z - dz * camState.dist + dx * o.shift);
+  const gy = G.world.heightAt(_p.x, _p.z) + 1.6; if (_p.y < gy) _p.y = gy;
+  const cy = Math.cos(o.yaw), sy = Math.sin(o.yaw), lx = dx * cy - dz * sy, lz = dz * cy + dx * sy, ch = Math.cos(o.pitch) * 60; // (turned the way you are going)
+  _l.set(_p.x + lx * ch, _p.y + Math.sin(o.pitch) * 60, _p.z + lz * ch);
+  if (first) { camState.pos.copy(_p); camState.look.copy(_l); camState.init = true; }
+  camState.pos.lerp(_p, k(11)); camState.look.lerp(_l, k(11)); camera.position.copy(camState.pos);
+  const sh = G.fx.shakeAmt * 0.05; if (sh > 0) { camera.position.x += (Math.random() - 0.5) * sh; camera.position.y += (Math.random() - 0.5) * sh; camera.position.z += (Math.random() - 0.5) * sh; }
+  camera.lookAt(camState.look); camera.updateMatrixWorld();
+  G.fovKick = Math.max(0, G.fovKick - dt * 16); const fov = Math.min(100, (camera.aspect < 1 ? DUEL.fovPort : DUEL.fov) + G.fovKick * 0.5 + (r.boostT > 0 ? 4 : 0));
+  if (Math.abs(fov - camera.fov) > 0.05) { camera.fov += (fov - camera.fov) * Math.min(1, dt * 5); camera.updateProjectionMatrix(); }
+}
 const camState = { init: false, dir: new THREE.Vector3(0, 0, 1), pos: new THREE.Vector3(), look: new THREE.Vector3(), dist: FEEL.camDistance, height: FEEL.camHeight, air: 0 };
 const _d = new THREE.Vector3(), _p = new THREE.Vector3(), _l = new THREE.Vector3();
 function missionCamera(dt, m) {
@@ -194,7 +219,7 @@ function viewCamera(dt, m) {
     view.name = now;
   }
   G.fx.fp = gun; if (!gun) m.gn.root.visible = false;
-  if (now === 'cine') cineCamera(dt, m); else if (now === 'death') deathCamera(dt, m); else if (gun) gunCamera(dt, m); else missionCamera(dt, m);
+  if (now === 'cine') cineCamera(dt, m); else if (now === 'death') deathCamera(dt, m); else if (gun) gunCamera(dt, m); else if (duel.on) duelCamera(dt, m); else missionCamera(dt, m);
   if (view.t < 1) {
     view.t = Math.min(1, view.t + dt / (G.fx.calm ? 0.1 : view.dur || FEEL.gunBlend)); const k = view.t * view.t * (3 - 2 * view.t);
     _l.set(r.x, r.y, r.z).add(view.pos); camera.position.lerpVectors(_l, camera.position, k); _q.copy(camera.quaternion); camera.quaternion.slerpQuaternions(view.quat, _q, k); camera.updateMatrixWorld();
@@ -262,7 +287,7 @@ function frame(now) {
   if (m) {
     // G.fast (tests only) runs extra fixed steps a frame so whole encounters can be simulated quickly
     const steps = dt > 0 ? (G.fast || 1) : 0, sdt = dt;
-    for (let i = 0; i < steps; i++) { if (i) { simT += sdt; fx.update(sdt, simT); if (fx.stopT > 0) fx.stopT = 0; } m.update(sdt, simT, input.axes(), input); }
+    for (let i = 0; i < steps; i++) { if (i) { simT += sdt; fx.update(sdt, simT); if (fx.stopT > 0) fx.stopT = 0; } duel.on = duelling(m); input.frame = duel.on ? duelFrame(m) : null; m.update(sdt, simT, input.axes(), input); }
     storm = m.storm; prox = THREE.MathUtils.clamp(1 - (m.dist - 40) / 500, 0, 1); stormLevel = m.phase === 'won' && m.phaseT > FEEL.deathShot * 0.6 ? 0 : 1; // 2.24: it dies under its own weather, then the sky breaks
     if (m.phase === 'won' && !stormLevel && !m.skyBroke) { m.skyBroke = true; audio.skyBreak(); } // and it is heard to (2.25)
     if (perf) perf.mark('sim'); viewCamera(dtBase, m);
@@ -281,7 +306,7 @@ function frame(now) {
   }
   if (dt > 0) fx.update(dt, simT);
   G.weather.update(dt, simT, m, storm, camera);
-  G.world.cull(camera, quality.detail); G.crops && G.crops.update(camera, m && !m.result ? m.rig : null, storm, G.fx.tele); if (m) { const r = m.rig, hx = Math.sin(r.heading), hz = Math.cos(r.heading); G.sky.uniforms.uHead.value.set(r.x + hx * 1.5, r.z + hz * 1.5, hx, hz); G.sky.uniforms.uHeadK.value = G.sky.uniforms.uNight.value * (r.dead ? 0.2 : 1); } else G.sky.uniforms.uHeadK.value = 0; // the headlights at night (2.26)
+  G.world.seeThrough(camera, m && duel.on ? m.rig : null, dtBase); G.world.cull(camera, quality.detail); G.crops && G.crops.update(camera, m && !m.result ? m.rig : null, storm, G.fx.tele); if (m) { const r = m.rig, hx = Math.sin(r.heading), hz = Math.cos(r.heading); G.sky.uniforms.uHead.value.set(r.x + hx * 1.5, r.z + hz * 1.5, hx, hz); G.sky.uniforms.uHeadK.value = G.sky.uniforms.uNight.value * (r.dead ? 0.2 : 1); } else G.sky.uniforms.uHeadK.value = 0; // the headlights at night (2.26)
   if (perf) perf.mark('world'); // (2.38: the game's work in parts, for ?bench's account of its slow frames)
   G.sky.update(dtBase, simT, stormLevel, storm, prox, m && !m.result ? m.rig : null); if (perf) perf.mark('sky'); G.sky.capture(renderer, dtBase); if (perf) perf.mark('capture');
   G.sky.drawShadows(renderer, quality.detail); if (!G.low) G.world.shadowsNear(G.sky.sun.target.position.x, G.sky.sun.target.position.z, SHADOW_REACH * 2.2);

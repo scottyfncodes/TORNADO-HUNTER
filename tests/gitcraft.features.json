@@ -1,0 +1,114 @@
+{
+ "features": [
+  {
+   "name": "Once the line is in it, the storm stays in the picture",
+   "requirement": "From HOLD to the end of WEAKEN the camera faces the storm, whichever way the truck points",
+   "steps": [
+    {
+     "eval": "(async()=>{const G=window.__G,f=()=>new Promise(r=>requestAnimationFrame(r));G.save.s.seen.duel=true;G.debug.start('pete');for(let i=0;i<10;i++)await f();while(!G.debug.pinned())await f();if(G.mission.home)G.mission.leaveUnit();for(let i=0;i<90;i++)await f();return document.body.classList.contains('duel')})()",
+     "as": "duel"
+    },
+    {
+     "assert": "document.body.classList.contains('duel')",
+     "name": "the duel is on"
+    },
+    {
+     "assert": "(()=>{const G=window.__G,s=G.mission.storm,v=G.camera.position.clone().set(s.x,60,s.z).project(G.camera);return Math.abs(v.x)<0.8&&Math.abs(v.y)<1&&v.z<1})()",
+     "name": "the storm is in the picture"
+    },
+    {
+     "hold": "d",
+     "ms": 1500
+    },
+    {
+     "assert": "(()=>{const G=window.__G,s=G.mission.storm,v=G.camera.position.clone().set(s.x,60,s.z).project(G.camera);return Math.abs(v.x)<0.8&&Math.abs(v.y)<1&&v.z<1})()",
+     "name": "still in the picture after driving round it"
+    },
+    {
+     "hold": "s",
+     "ms": 1500
+    },
+    {
+     "assert": "(()=>{const G=window.__G,s=G.mission.storm,v=G.camera.position.clone().set(s.x,60,s.z).project(G.camera);return Math.abs(v.x)<0.8&&Math.abs(v.y)<1&&v.z<1})()",
+     "name": "still in the picture after driving away from it"
+    },
+    {
+     "screenshot": "face-to-face"
+    }
+   ]
+  },
+  {
+   "name": "In the duel the truck goes where it is pushed",
+   "requirement": "Up is at it, down is away from it",
+   "steps": [
+    {
+     "eval": "(async()=>{const G=window.__G,f=()=>new Promise(r=>requestAnimationFrame(r));G.save.s.seen.duel=true;G.debug.start('pete');for(let i=0;i<10;i++)await f();while(!G.debug.pinned())await f();if(G.mission.home)G.mission.leaveUnit();for(let i=0;i<90;i++)await f();return document.body.classList.contains('duel')})()",
+     "as": "duel"
+    },
+    {
+     "eval": "window.__d0=(()=>{const m=window.__G.mission;return Math.hypot(m.rig.x-m.storm.x,m.rig.z-m.storm.z)})()",
+     "as": "before"
+    },
+    {
+     "hold": "s",
+     "ms": 3500
+    },
+    {
+     "assert": "(()=>{const m=window.__G.mission,d=Math.hypot(m.rig.x-m.storm.x,m.rig.z-m.storm.z);return d>window.__d0+15})()",
+     "name": "pushed down, it is further from the storm"
+    },
+    {
+     "eval": "window.__d1=(()=>{const m=window.__G.mission;return Math.hypot(m.rig.x-m.storm.x,m.rig.z-m.storm.z)})()",
+     "as": "far"
+    },
+    {
+     "hold": "w",
+     "ms": 3500
+    },
+    {
+     "assert": "(()=>{const m=window.__G.mission,d=Math.hypot(m.rig.x-m.storm.x,m.rig.z-m.storm.z);return d<window.__d1-5})()",
+     "name": "pushed up, it is nearer"
+    }
+   ]
+  },
+  {
+   "name": "Its ring is green while it is open",
+   "requirement": "Open and nothing on its way down: go in",
+   "steps": [
+    {
+     "eval": "(async()=>{const G=window.__G,f=()=>new Promise(r=>requestAnimationFrame(r));G.save.s.seen.duel=true;G.debug.start('pete');for(let i=0;i<10;i++)await f();while(!G.debug.pinned())await f();if(G.mission.home)G.mission.leaveUnit();for(let i=0;i<90;i++)await f();return document.body.classList.contains('duel')})()",
+     "as": "duel"
+    },
+    {
+     "assert": "(()=>{const m=window.__G.mission;m.melee=null;m.openT=0;const a=m.goIn;m.openT=2;const b=m.goIn;m.openT=0.1;return !a&&b&&!m.goIn})()",
+     "name": "green only while there is time to go in"
+    },
+    {
+     "expect": "#hud-storm",
+     "text": "WEAKEN"
+    }
+   ]
+  },
+  {
+   "name": "The chase drives as it always has",
+   "requirement": "Until the first harpoon, left and right turn the truck and the camera is behind it",
+   "steps": [
+    {
+     "eval": "window.__G.debug.start('pete')",
+     "as": "start"
+    },
+    {
+     "wait": 2500
+    },
+    {
+     "assert": "!document.body.classList.contains('duel')&&!window.__G.input.frame",
+     "name": "no duel in the chase"
+    },
+    {
+     "expect": "#hud-storm",
+     "text": "CHASE"
+    }
+   ]
+  }
+ ]
+}

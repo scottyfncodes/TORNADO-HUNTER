@@ -38,7 +38,12 @@ export const STATES = {
   lesson: async () => { // 2.43: the first storm's longest lesson on the line, with a crew bark and a callout up
     const G = window.__G, { STORMS } = await import('/src/config.js'); G.startMission(STORMS[0], { coach: true }); const m = G.mission;
     for (let i = 0; i < 10; i++) await new Promise((r) => requestAnimationFrame(r));
-    G.debug.pinned(); m.leaveUnit(); m.lesson.i = 4; m.lesson.t = 0; m.seatNote = null; m.call('IT IS OPEN: FIRE', 'good', 9, 2); m.bark = { name: 'Doc Vane', text: 'It is doing a hundred and climbing. I was right.' }; m.barkT = 9;
+    G.debug.pinned(); m.leaveUnit(); m.lesson.i = 4; m.lesson.t = 0; m.seatNote = null; m.call('SLAM: OUT OF THE CIRCLE', 'bad', 9, 2); m.bark = { name: 'Doc Vane', text: 'It is doing a hundred and climbing. I was right.' }; m.barkT = 9;
+  },
+  grab: async () => { // 2.50: face to face, in its grip: the bar, the line, the turret button and a crew bark all wanting to be read
+    const G = window.__G, { STORMS } = await import('/src/config.js'); G.save.s.seen = { duel: true }; G.startMission(STORMS[1]); const m = G.mission, frame = () => new Promise((r) => requestAnimationFrame(r));
+    for (let i = 0; i < 10; i++) await frame(); while (!G.debug.pinned()) await frame(); while (m.home) { m.leaveUnit(); await frame(); }
+    for (let i = 0; i < 90; i++) await frame(); m.rig.place(m.storm.x + m.zone * 0.6, m.storm.z, Math.PI, G.world); await frame(); m.startGrab(); m.bark = { name: 'Winch Okafor', text: 'Easy on my rig!' }; m.barkT = 9; for (let i = 0; i < 8; i++) await frame(); if (!m.grab) throw new Error('the grab is over before it is measured'); G.fx.stopT = 1e9;
   },
   gun: async () => { // on the gun, put there by the game: the reason and the way back
     const G = window.__G, { STORMS } = await import('/src/config.js'); G.startMission(STORMS[2]); const m = G.mission;
@@ -118,7 +123,7 @@ function audit() {
     const r = e.getBoundingClientRect(); if (r.width && (r.left < -1 || r.right > W + 1)) out.off.push(`text "${n.textContent.trim().slice(0, 24)}" ${Math.round(r.left)}..${Math.round(r.right)}`);
   }
   // the HUD: none of these may overlap each other
-  const ids = ['hud-hull', 'hud-speed', 'hud-storm', 'btn-pause', 'hud-coach', 'hud-callout', 'hud-bark', 'btn-boost', 'btn-action', 'btn-fire', 'btn-swap', 'btn-drive', 'btn-turret', 'btn-od', 'gauge', 'ret-info', 'crew-rig', 'crew-harpoon', 'crew-dorothy', 'crew-rocket'];
+  const ids = ['hud-hull', 'hud-speed', 'hud-storm', 'btn-pause', 'hud-coach', 'hud-callout', 'hud-bark', 'btn-boost', 'btn-action', 'btn-fire', 'btn-swap', 'btn-drive', 'btn-turret', 'btn-od', 'gauge', 'grab', 'ret-info', 'crew-rig', 'crew-harpoon', 'crew-dorothy', 'crew-rocket'];
   // a mark for a piece that will hit must be clear of the plates along the top and of the coach line
   for (const e of document.querySelectorAll('#marks i.hit')) { if (e.hidden) continue; const r = e.getBoundingClientRect(); for (const id of ['hud-storm', 'hud-coach', 'hud-hull', 'hud-speed']) { const B = document.getElementById(id).getBoundingClientRect(); if (shown(document.getElementById(id)) && r.left < B.right && B.left < r.right && r.top < B.bottom && B.top < r.bottom) out.overlap.push(`hit mark / ${id}`); } }
   const boxes = ids.map((id) => { const e = document.getElementById(id); return e && shown(e) && !document.getElementById('hud').hidden ? [id, e.getBoundingClientRect()] : null; }).filter(Boolean);

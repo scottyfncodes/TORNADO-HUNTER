@@ -21,7 +21,7 @@ test('a version 1 save loads with everything it had, under the same key', () => 
 });
 test('a version 1 save gets every new field at its default', () => {
   const s = migrate(V1);
-  assert.deepEqual(s.seen, { dorothy: false, kill: false });
+  assert.deepEqual(s.seen, { dorothy: false, kill: false, duel: false });
   assert.deepEqual(s.grades, {});
   assert.deepEqual(s.daily, { day: '', used: false, result: null });
   assert.deepEqual(s.streak, { count: 0, last: '', best: 0 });

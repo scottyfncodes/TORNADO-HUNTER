@@ -58,3 +58,14 @@ test('the first line goes in from anywhere in range; the second only from the fa
   h.rig.x = -R * 0.9; assert.equal(h.rope().side, false, 'beside the first line');
   h.rig.x = R * 0.9; assert.equal(h.rope().ready, true, 'straight across from it');
 });
+
+test('2.50: its ring is green while it is open and nothing is on its way down, and under its arms nearly every round is critical', () => {
+  const m = mission({ held: true, openT: 1.5, cr: { armLen: 180 } });
+  assert.ok(m.goIn); m.melee = { kind: 'slam' }; assert.ok(!m.goIn, 'the slam is still coming'); m.melee = null; m.openT = FEEL.diveLast; assert.ok(!m.goIn, 'nearly recovered: get out'); m.openT = 1; m.held = false; assert.ok(!m.goIn);
+  assert.ok(FEEL.diveCrit > 3 * FEEL.openCrit && FEEL.diveLast < FEEL.open.lightning);
+});
+
+test('2.50: a crew member hit again says the next thing, not the same thing', async () => {
+  const { CREW } = await import('../src/config.js');
+  for (const c of CREW) { const m = mission({ crew: [c] }), said = []; for (let i = 0; i < 4; i++) { m.say('hurt', c); said.push(m.bark.text); } assert.equal(new Set(said.slice(0, 3)).size, 3, c.name); assert.equal(said[3], said[0]); m.say('win', c); assert.equal(m.bark.text, c.barks.win); }
+});
