@@ -2,7 +2,8 @@
 //   drive: floating stick on the left half, BOOST and one action button under the right thumb
 //   gun:   drag anywhere to aim (the FIRE button aims too, so one thumb can track and shoot), hold FIRE
 // Switching modes drops every held finger and key: nothing carries over as a shot or a swerve.
-import { FEEL } from './config.js';
+import { FEEL, DUEL } from './config.js';
+import { toTruck } from './duel.js';
 
 const keys = new Set();
 const pressed = { action: 0, boost: 0, mode: 0, swap: 0, pause: 0, skip: 0, overdrive: 0, rig: 0, harpoon: 0, dorothy: 0, rocket: 0 }; // time of the last unconsumed press (2.49: the last four are the vehicles)
@@ -12,6 +13,7 @@ let now = 0, touchSeen = false, els = null, enabled = false, mode = 'drive', mod
 const STICK_R = 56, GUARD = FEEL.gunGuard;
 const aim = { dx: 0, dy: 0, ptrs: new Map() }; // pixels dragged since the last read
 const fire = { ptrs: new Set(), mouse: false, key: false, stale: new Set() };
+const push = { x: 0, y: 0 }; // 2.50: where the stick or the keys point on the screen (up is y)
 const hold = { ptrs: new Set(), key: false, mouse: false }; // 2.42: the action button held at the wheel (FIRE, once the storm is held)
 const guarded = () => now - modeAt < GUARD;
 
@@ -148,10 +150,18 @@ export const input = {
   get mode() { return mode; },
   tick(t) { now = t; for (const k in pressed) if (pressed[k] && t - pressed[k] > 0.3) pressed[k] = 0; },
   get usingTouch() { return touchSeen; },
+  // 2.50: in the duel (src/duel.js) you push where you want to go on the screen: set each step to the way to the storm on the ground
+  // and the truck's heading and speed ({ x, z, heading, speed }), or null when the stick is the truck's own wheel
+  frame: null,
   // steer -1..1 (left negative), throttle -1..1
   axes() {
     let steer = 0, throttle = 0; if (mode !== 'drive') return { steer, throttle };
     const k = (c) => keys.has(c) && !fire.stale.has(c);
+    if (this.frame) {
+      push.x = (k('KeyD') || k('ArrowRight') ? 1 : 0) - (k('KeyA') || k('ArrowLeft') ? 1 : 0); push.y = (k('KeyW') || k('ArrowUp') ? 1 : 0) - (k('KeyS') || k('ArrowDown') ? 1 : 0);
+      if (stick.active) { push.x = stick.x; push.y = -stick.y; if (Math.hypot(push.x, push.y) < DUEL.dead) return { steer: 0, throttle: 1 }; } // a thumb resting on the glass still drives on
+      return toTruck(push, this.frame);
+    }
     if (k('KeyA') || k('ArrowLeft')) steer -= 1;
     if (k('KeyD') || k('ArrowRight')) steer += 1;
     if (k('KeyW') || k('ArrowUp')) throttle += 1;

@@ -10,7 +10,7 @@ You drive an overpowered storm truck at 140 mph after a super tornado that runs 
 
 1. **Chase it (your rig).** It is as fast as you or faster. Tearing something up slows it: that is when you catch it. In range, harpoon it.
 2. **Hold it (Winch's truck).** One line only drags you along. Switch to Winch, get round to its far side and put a second line in it.
-3. **Weaken it (your rig).** Held from both sides it cannot run, and it goes wild. Switch back and hold FIRE from outside its reach.
+3. **Weaken it (your rig).** Held from both sides it cannot run, and it goes wild. Switch back and hold FIRE. Go inside its reach only while its ring is green (2.50).
 4. **DOROTHY (Doc's bus).** Switch to Doc, drive her to its foot past its lunges, and deploy her.
 5. **Rocket (Sparks' truck).** Switch to Sparks. The core opens when it roars. One rocket into it, and it comes apart.
 
@@ -145,10 +145,10 @@ The results screen reads the fight back in six numbers, the ones a grade is made
 | Part | Weight | Full marks | Nothing |
 |---|---|---|---|
 | Damage prevented | 40% (new in 2.40) | 90% of what it would have done unopposed | 20% |
-| Time | 15% (35%) | at par (2.49: Pete 101 s, Agnes 111, the Sisters 130, Old Midnight 98, the sharp gunner's median over the re-ordered fight; 2.44: Pete 117 s, Agnes 164, the Sisters 176, Old Midnight 156, the sharp gunner's median in whole five-phase fights with the short first chase; 2.41: Pete 68 s, Agnes 100, the Sisters 120, Old Midnight 95, with the pursuit; until 2.41 45, 78, 80, 76): Pete 45 s, Agnes 78 s, the Sisters 80 s, a clean fight by a gunner who never misses (40, 72 and 75 until 2.11) | 3 times par (2.2 until 2.11) |
+| Time | 15% (35%) | at par (2.50: Pete 72 s, Agnes 90, the Sisters 108, Old Midnight 79, the sharp gunner's median going in under its arms; 2.49: Pete 101 s, Agnes 111, the Sisters 130, Old Midnight 98, the sharp gunner's median over the re-ordered fight; 2.44: Pete 117 s, Agnes 164, the Sisters 176, Old Midnight 156, the sharp gunner's median in whole five-phase fights with the short first chase; 2.41: Pete 68 s, Agnes 100, the Sisters 120, Old Midnight 95, with the pursuit; until 2.41 45, 78, 80, 76): Pete 45 s, Agnes 78 s, the Sisters 80 s, a clean fight by a gunner who never misses (40, 72 and 75 until 2.11) | 3 times par (2.2 until 2.11) |
 | Hull left | 15% (25%) | all of it | none |
 | Accuracy | 10% (15%) | 85% of turret rounds on something you can hurt | 20% (30% until 2.11) |
-| Critical hits | 12% (15%) | a share of turret rounds: Pete 90% (55% until 2.28, when his heart was too small for a thumb), Agnes 85%, the Sisters 60%, Old Midnight 90% critical (a count until 2.13, Pete 170, Agnes 360, the Sisters 275, which a faster gun ran up for the same aim) | none |
+| Critical hits | 12% (15%) | a share of turret rounds: half of them, the Sisters 45% (2.50: from fights at the wheel); until 2.50 Pete 90% (55% until 2.28, when his heart was too small for a thumb), Agnes 85%, the Sisters 60%, Old Midnight 90% critical (a count until 2.13, Pete 170, Agnes 360, the Sisters 275, which a faster gun ran up for the same aim) | none |
 | Near misses | 8% (10%) | 5 (8 until 2.11) | none |
 
 S from 90, A from 75, B from 55, C from 25, D below (B from 60 and C from 45 until 2.11). The best letter per storm is kept, and the screen says NEW BEST when you beat it. Under the letter, one line says what would have raised it, in your own units, choosing the change that is the smallest share of what that part still had to give: *6% more crits for A*, *9 s faster for A*, *14 more hull for A*. When no one thing can do it, the two biggest levers together: *30 more hull and 7 s faster for S*. Doing exactly what the line says does reach the letter: `tests/progress.test.mjs` checks it across 216 fights.
@@ -180,6 +180,35 @@ One storm a day, the same for everyone. The day is the date in America/Denver; i
 The Daily Storm opens on the title once the first storm has been beaten, so nobody's first fight is The Sisters.
 
 ---
+
+## Face to face (2.50)
+
+**What was wrong.** A whole Skinny Pete fight was filmed on 2.49 at 390x664 with the HUD on. From the first harpoon to the finale, 23 s to 74 s of an 85-second fight, the tornado was outside the picture. The camera looked where the truck pointed, and to circle a storm a truck has to point across it. The face, the ten expressions, the arms, the wind-ups: the best work in the game played to nobody, and the main step of the hunt was holding a button while driving through empty grass.
+
+**The idea.** Chase, then duel. While it runs you are a racer behind it. Once your line is in it, you and it are face to face until one of you is finished. The chase, the turret, DOROTHY and the rocket are as they were.
+
+| | Until 2.49 | Now | Where |
+|---|---|---|---|
+| **The camera** (steps 2 and 3) | Behind the truck, wherever it pointed | Behind the truck as seen from the storm: its face high in the picture, the truck low, the ground between them. It backs off as you close in, so its face stays on the screen | `frameDuel` in `src/duel.js`, `DUEL` in `src/config.js` |
+| **The wheel** (steps 2 and 3) | Left and right turned the truck, which is nonsense once the camera is not behind it | The stick, WASD or the arrows point where the truck should go on the screen. Nothing pushed: it rolls on straight. The other way at speed: it does the handbrake turn itself | `toTruck` in `src/duel.js`, used by `axes()` in `src/input.js` |
+| **Its reach** | A ring to stay out of. Standing off was the best way to play, and nothing you did but holding FIRE mattered | The ring is a traffic light. Amber: stand off. Green: it is open, go in; inside, 85% of rounds that land are critical instead of 25%. Magenta: you are in its reach and it is not open | `goIn` in `src/combat.js`, `FEEL.diveCrit`, `FEEL.diveLast` |
+| **The debris wall** | Came from behind you, unseen | You see it roll out of the storm at your back | the same camera |
+| **What is said** | "IT IS OPEN" by the coach line, the button and a callout at once | The ring, the button and the line. The callout is gone; the ping stays | |
+| **The HUD** (steps 2 and 3) | Over its face and over the truck | Upright, the vehicles are a column on the right edge. On its side and on a desktop, the storm's plate moves left and the coach line runs along the foot like a subtitle | the 2.50 block in `ui/styles.css` |
+| **What is in the way** | A silo or a shop in front of the truck hid it | It thins out round the truck, as things against the lens always have | `seeThrough` in `src/world.js` |
+| **The crew** | One line each for being hit, said up to five times a fight | Three each, in order, and one for the first time you go in under its arms in each band | `CREW` in `src/config.js` |
+
+The camera and the wheel come in together, with one line that says so (*NOW PUSH WHERE YOU WANT TO GO · UP IS AT IT*), once per save. Skinny Pete's lesson teaches the ring's colours.
+
+**What it is worth.** Standing off still wins. Going in is faster, and an ordinary thumb pays for it in hull. The same three scripted players on the same seeds, three fights each (`DRIVERS=chase,dive node tests/fullfight.mjs`), medians of the fights won, standing off / going in:
+
+| | Skinny Pete | Big Agnes | The Sisters | Old Midnight |
+|---|---|---|---|---|
+| **sharp** | 75 / 72 s, hull 96 / 92 | 104 / 90 s, 42 / 92 | 125 / 108 s, 70 / 58 | 89 / 79 s, 62 / 62 |
+| **thumb** | 105 / 82 s, 87 / 60 | 127 / 116 s, 78 / 42 | 142 / 130 s, 70 / 64 | 128 / 99 s, 60 / 62 |
+| **novice** | 110 / 100 s, 100 / 70 | 158 / 145 s, 30 / 56 | 164 / 143 s, 48 / 4 | 147 / 120 s, 52 / 80 |
+
+69 of 72 won (standing off lost two, going in lost one). Until 2.50 there was nothing to choose. The grade was measured again from these: par is the sharp gunner's time going in, and full marks for critical hits are a share a driver can reach (it had asked for a turret gunner's). These are scripts, not people: no person has played it yet, and what to ask one is in the questions at the end.
 
 ## The hunt in five steps (2.49)
 
@@ -1385,6 +1414,8 @@ Readability, measured in the finished picture (after the film grade), as a contr
 ---
 
 ## Questions only a person can answer
+
+**2.50, first:** when the camera swung round to face it, did you know at once how to drive? Did you ever go in under its arms on purpose, and did you want to again? Which moment would you tell a friend about, and was the storm's face in it? Did you ever hit something you could not have seen?
 
 1. With the storm out of frame, is the truck fun to drive on its own?
 2. Does catching the tornado feel like something you did, or something the game allowed?

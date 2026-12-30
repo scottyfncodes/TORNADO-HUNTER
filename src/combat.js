@@ -103,7 +103,7 @@ export class Mission {
   dispose() { this.clearLines(); if (this.mark) this.G.scene.remove(this.mark.ring, this.mark.beam); this.postMat.dispose(); this.beamMat.dispose(); this.stakeMat.dispose(); this.chase.dispose(); this.sp.dispose(); this.leaveUnit(); this.G.scene.remove(this.dorothy); this.dorothy.material.dispose(); this.gn.dispose(); this.storm.dispose(); this.convoy.dispose(); for (const s of this.sats) { s.storm.dispose(); this.G.scene.remove(s.mark); } this.rig.dispose(); this.G.fx.reset(); }
 
   ar(a, b) { return a + this.ra() * (b - a); } // an attack draw
-  say(key, who) { const c = who || this.crew[(Math.random() * this.crew.length) | 0]; if (!c) return; this.bark = { name: c.name, text: c.barks[key] }; this.barkT = 3.4; }
+  say(key, who) { const c = who || this.crew[(Math.random() * this.crew.length) | 0]; if (!c) return; let text = c.barks[key]; if (Array.isArray(text)) { const n = this.barkN || (this.barkN = {}); n[c.id] = (n[c.id] ?? -1) + 1; text = text[n[c.id] % text.length]; } this.bark = { name: c.name, text }; this.barkT = 3.4; }
   // one callout at a time, and everything that matters gets read. pri: 4 a turn in the fight (BAND SHOT OFF, WEAKENED: they
   // clear the sky), 3 a threat, 2 a beat, 1 chatter (BOOM, CLOSE CALL, the band cracking: the sound and the bar carry it). Nothing is replaced before it has been up FEEL.calloutRead unless by something more urgent, and a beat that
   // was cut short comes back afterwards. Chatter that would have to wait is dropped. next: wait behind whatever is up.
@@ -145,6 +145,7 @@ export class Mission {
   // 2.43: how far its arms reach (inside it, held, it swipes and slams): the ring on the ground in WEAKEN
   get reach() { return this.cr ? this.cr.armLen * 0.92 : this.zone; }
   get inReach() { return this.dist < this.reach; }
+  get goIn() { return this.held && this.phase === 'chase' && this.openT > FEEL.diveLast && !this.melee; } // 2.50: its ring is green: it is open, and nothing is on its way down: in under its arms, every round counts (FEEL.diveCrit)
   get shield() { return this.phase === 'rip' ? 0 : this.hp / this.stageMax; }
   get stability() { return this.shield; }
   get stormMph() { return Math.round(Math.hypot(this.storm.vx, this.storm.vz) * FEEL.mph); }
@@ -185,6 +186,7 @@ export class Mission {
     if (ph === 'hold') return a && a.by === 'harpoon' ? 'rig' : 'harpoon'; if (this.held) return ph === 'surge' && !this.dug ? at : 'rig'; return at === 'harpoon' ? at : 'rig'; // (either truck with a harpoon can chase it down)
   }
   get canSwitch() { return !this.result && !this.cine && !this.harpoonFly && !this.grab && !(this.dropped && this.phase === 'rip') && !this.sp.busy && this.phase !== 'dorothy' && !this.rig.dead; }
+  get newDuel() { const v = this.G.save; return !!v && !v.s.seen.duel; }
   get dug() { return !!(this.home && this.busUnit.anchored); } // in Winch's truck with her line holding it: she cannot drive off
   switchTo(role) {
     const G = this.G, seat = role === 'rocket' && this.phase === 'kill'; if (!ROLES.includes(role) || (role === this.role && !(seat && this.view !== 'gun'))) return false;
@@ -606,7 +608,7 @@ export class Mission {
   opening(why) {
     const k = FEEL.open[why] || 0; if (!k || !this.held || this.phase !== 'chase' || this.result) return;
     const was = this.openT > 0; this.openT = Math.max(this.openT, k); this.openWhy = why; if (this.cr) { this.cr.express(why === 'slam' ? 'exhausted' : 'surprised', k * 0.8); }
-    if (!was && k >= 1.5) { this.call('IT IS OPEN: FIRE', 'good', Math.min(1.2, k), 2); this.G.audio.ping && this.G.audio.ping(); } // (the big openings are called; every one lights the button and the coach line)
+    if (!was && k >= 1.5 && this.G.audio.ping) this.G.audio.ping(); // (2.50: heard, and seen: its ring turns green, its heart flares, the button lights. It was shouted as well until you could see it)
   }
 
   // ---- 2.29: the finale can be missed ----
@@ -695,8 +697,10 @@ export class Mission {
     this.firing = 0.15; this.stats.rounds++; this.rec.rounds[this.stage] = (this.rec.rounds[this.stage] || 0) + 1;
     if (!reach) { _b.subVectors(_c, _a).setLength(this.zone * FEEL.wheelGunRange * 0.9).add(_a); _b.y = Math.max(_b.y, fx.ground(_b.x, _b.z)); fx.tracer(_a, _b); G.audio[this.gun.sound](); if (Math.random() < 0.3) fx.puff(_b.x, _b.y + 0.5, _b.z, 3, '#b89a58', 0.4, 2); return; }
     fx.tracer(_a, _c); fx.flashAt(_a.x, _a.y, _a.z, 2.6, '#ffd27a', 0.05); G.audio[this.gun.sound]();
-    const crit = open && Math.random() < FEEL.openCrit, mul = (open ? FEEL.openMul : FEEL.guardMul) * (crit ? FEEL.gunCrit : 1) * (this.ambushT > 0 ? FEEL.ambushMul : 1);
+    const crit = open && Math.random() < (this.inReach ? FEEL.diveCrit : FEEL.openCrit), // 2.50: in under its arms, nearly every round
+      mul = (open ? FEEL.openMul : FEEL.guardMul) * (crit ? FEEL.gunCrit : 1) * (this.ambushT > 0 ? FEEL.ambushMul : 1);
     fx.sparks(_c.x, _c.y, _c.z, crit ? 5 : open ? 3 : 1, 2.5, 14, crit ? PALETTE.accent : open ? '#ffd27a' : '#9fb0ac');
+    if (open && this.inReach && this.barkT <= 0 && this.doveAt !== this.stage) { this.doveAt = this.stage; this.say('dive'); } // 2.50: the crew see you go in, once a band
     if (open) { this.stats.fired++; this.stats.openHits++; this.rec.hits[this.stage] = (this.rec.hits[this.stage] || 0) + 1; if (crit) this.stats.crits++; if (Math.random() < 0.4) fx.flashAt(_c.x, _c.y, _c.z, crit ? 7 : 4, crit ? '#ffffff' : '#ffd27a', 0.07); }
     this.damageStorm(this.p.gunStorm * every * mul, _c, crit);
     if (this.cr && open && (this.wheelHit -= every) <= 0) { this.wheelHit = 0.28; this.cr.flinch(crit ? 0.9 : 0.45); G.audio.hit && G.audio.hit(true); }
@@ -848,6 +852,7 @@ export class Mission {
 
     // ---- the storm moves ----
     if (!this.introSaid && this.time > 0.5 && !over) { this.introSaid = true; G.hud.burst('rundown', 'CHASE IT DOWN!', 'STEP 1 OF 5 · HARPOON IT', 1600); }
+    if (this.duelSaid && this.time - this.duelSaid < 0.1 && (this.duelT = (this.duelT || 0) + dt) > FEEL.duelNote && this.newDuel) { this.G.save.s.seen.duel = true; this.G.save.write(); }
     if (this.lesson && !over) this.lesson.update(dt, this.lessonView(axes, input));
     this.drive(dt, t, over); this.creatureTick(dt); if (!over) this.wheelGun(dt, input);
     // what its foot tears up is counted (2.40, src/hunt.js): the same test as the world's, so what you see go is what is counted
@@ -966,7 +971,7 @@ export class Mission {
     if ((this.phase === 'chase' || this.phase === 'hold') && s.alive) s.thinTarget = 0.42 + 0.58 * (s.bandsLeft - 0.45 * (1 - frac)) / s.bands.length;
     if (this.anchors.length && b && !over) this.drawLines(t); else if (this.anchors.length && over) this.hideCables(); // 2.42: a line from every stake
     // rope range: amber while you are outside it, green once the harpoon can reach (2.49)
-    if (!this.surge) { if (!over && this.phase === 'rip' && !this.dropped) fx.setRing(this.ringX, this.ringZ, this.dropR, 1, 0.6 + 0.3 * Math.sin(t * 7), PALETTE.signal, 4); else if (!over && this.phase === 'chase' && this.held && this.view === 'drive' && dist < this.zone * 2.6) { const inR = dist < this.reach; fx.setRing(s.x, s.z, this.reach, 1, inR ? 0.55 + 0.3 * Math.sin(t * 9) : 0.3, inR ? PALETTE.accent : PALETTE.primary, inR ? 6 : 4); } /* 2.43: run down, at the wheel, the ring is its reach: magenta and pulsing while you are inside it */ else if (!over && this.pursuit && dist < this.zone * 3) { const inR = dist <= this.ropeR; fx.setRing(s.x, s.z, this.ropeR, 1, inR ? 0.5 + 0.3 * Math.sin(t * 9) : 0.55 + 0.2 * Math.sin(t * 5), inR ? PALETTE.signal : PALETTE.primary, inR ? 6 : 5); } else fx.hideRing(); }
+    if (!this.surge) { if (!over && this.phase === 'rip' && !this.dropped) fx.setRing(this.ringX, this.ringZ, this.dropR, 1, 0.6 + 0.3 * Math.sin(t * 7), PALETTE.signal, 4); else if (!over && this.phase === 'chase' && this.held && this.view === 'drive' && dist < this.zone * 2.6) { const inR = dist < this.reach, go = this.goIn, hot = inR && !go; fx.setRing(s.x, s.z, this.reach, 1, go ? 0.85 : hot ? 0.55 + 0.3 * Math.sin(t * 9) : 0.4, go ? PALETTE.signal : hot ? PALETTE.accent : PALETTE.primary, go || hot ? 7 : 4); } /* 2.43: run down, at the wheel, the ring is its reach: magenta and pulsing while you are inside it. 2.50: green while it is open: go in */ else if (!over && this.pursuit && dist < this.zone * 3) { const inR = dist <= this.ropeR; fx.setRing(s.x, s.z, this.ropeR, 1, inR ? 0.5 + 0.3 * Math.sin(t * 9) : 0.55 + 0.2 * Math.sin(t * 5), inR ? PALETTE.signal : PALETTE.primary, inR ? 6 : 5); } else fx.hideRing(); }
     this.convoy.update(dt, t, this.home || r, s);
     w.update(dt, s);
     for (const e of w.events) { if (e.kind === 'rip') { fx.puff(e.x, e.y + 3, e.z, e.big ? 22 : 9, '#b89a58', 1.2); if (e.cow && dist < 420 && this.time - (this.mooT || -9) > 2.2) { this.mooT = this.time; G.audio.moo(); } if (e.big) this.wrecked(e, 'strain'); else this.slow(RACE.small); } else if (e.type && (e.kind === 'tear' || e.kind === 'crash' || e.kind === 'land')) this.wrecked(e, e.kind); else if (e.kind === 'land' && Math.hypot(e.x - r.x, e.z - r.z) < 120) fx.puff(e.x, e.y + 1, e.z, 7); }
@@ -1011,7 +1016,7 @@ export class Mission {
   // 2.43: what the first storm's lesson reads (src/lesson.js): the moment, as the player sees it
   lessonView(axes, input) {
     const r = this.rig, wheel = this.view === 'drive', v = this._lv || (this._lv = {}); v.time = this.time; v.step = this.step; v.phase = this.phase; v.dist = this.dist; v.ropeR = this.ropeR; v.role = this.role; v.need = this.need; v.slowed = this.slowed;
-    v.inReach = this.held && this.inReach; v.inRange = this.dist <= this.zone * FEEL.wheelGunRange; v.openT = this.openT; v.wheel = wheel; v.held = this.held; v.dropped = !!this.dropped; v.cine = !!this.cine; v.boostReady = r.boostCharge >= 1; v.lines = this.anchors.length;
+    v.inReach = this.held && this.inReach; v.inRange = this.dist <= this.zone * FEEL.wheelGunRange; v.openT = this.openT; v.goIn = this.goIn; v.wheel = wheel; v.held = this.held; v.dropped = !!this.dropped; v.cine = !!this.cine; v.boostReady = r.boostCharge >= 1; v.lines = this.anchors.length;
     v.markedNear = this.hz.some((z) => { if (!z || z.state !== 'fly') return false; const left = Math.max(0, z.h.dur - z.h.t); return Math.hypot(z.h.tx - r.x - r.vx * left, z.h.tz - r.z - r.vz * left) < z.rad * 2.4 + 8; }); // a circle where you are going
    
     if (axes) { v.steering = wheel && Math.abs(axes.steer) > 0.3; v.driving = wheel && axes.throttle > 0.5; v.holding = !!(input && input.holding && input.holding('action')) || !!this.G.botWheel; }
@@ -1022,14 +1027,14 @@ export class Mission {
     const ph = this.phase, d = this.dist;
     if (this.cine) return this.canSkip() ? (this.G.input.usingTouch ? 'TAP TO SKIP' : 'SPACE TO SKIP') : ph === 'dorothy' ? 'DOROTHY IS READING THE CORE' : '';
     if (ph === 'chase' && this.view === 'gun' && this.gn.weapon !== 'rocket' && this.hz.some((z) => this.willHit(z))) return this.hz.some((z) => z.big && this.willHit(z)) && this.gn.rockets > 0 ? 'ARMOUR INCOMING: SWAP TO ROCKETS' : 'INCOMING: SHOOT IT DOWN'; // a hit coming outranks everything on this line (armour thrown beside the truck is not named)
-    const touch = this.G.input.usingTouch, m5 = (v) => Math.max(5, Math.round(v / 5) * 5); if (this.result) return '';
+    const touch = this.G.input.usingTouch, m5 = (v) => { const k = v > 100 ? 25 : v > 40 ? 10 : 5; return Math.max(5, Math.round(v / k) * k); }; if (this.result) return ''; // (2.50: coarser far out: in fives, at 120 mph, the line changed ten times a second)
     const out = this.sp.coach(); if (out) return out;
     // what it is about to do to you outranks the rest
     const c = this.cr, ca = c && c.action;
     if (ca && ca.name === 'swipe' && ca.beat < 2 && this.view === 'drive' && !this.dug) return 'SWIPE: BRAKE OR GET OUT OF ITS REACH';
     if (ca && ca.name === 'slam' && ca.beat < 2 && this.view === 'drive' && !this.dug) return 'SLAM: GET OUT OF THE CIRCLE';
     if (this.grab) return this.view === 'drive' ? 'IT HAS YOU: KEEP FIRING ON IT TO BREAK FREE' : 'IT HAS YOU: SHOOT THE HEART TO BREAK FREE';
-    if (ph === 'surge' && this.surge && !this.dug) { const gap = Math.hypot(this.rig.x - this.surge.x, this.rig.z - this.surge.z) - this.surge.r; return gap > 0 ? `OUTRUN THE WALL: ${Math.round(gap / 5) * 5} M BEHIND YOU` : 'OUTRUN THE WALL'; }
+    if (ph === 'surge' && this.surge && !this.dug) { const gap = Math.hypot(this.rig.x - this.surge.x, this.rig.z - this.surge.z) - this.surge.r; return gap > 0 ? `OUTRUN THE WALL: ${Math.round(gap / 10) * 10} M BEHIND YOU` : 'OUTRUN THE WALL'; }
     // 2.49: then the one thing to do now, and in the wrong vehicle for it, that is the switch
     if (this.role !== this.need) return { harpoon: "SWITCH TO WINCH: IT NEEDS A SECOND LINE", rig: ph === 'hold' ? 'SWITCH TO YOUR RIG: IT NEEDS A SECOND LINE' : this.held ? 'SWITCH TO YOUR RIG: IT HAS THE GUNS' : 'SWITCH TO YOUR RIG', dorothy: 'SWITCH TO DOC: DOROTHY IS ON THE BUS', rocket: 'SWITCH TO SPARKS: FINISH IT WITH A ROCKET' }[this.need];
     if (this.lesson && this.view === 'drive') { const l = this.lesson.line(this.lessonView(), touch); if (l) { this.lesson.shownAt = this.time; return l; } } // 2.43: the first storm's lesson
@@ -1041,6 +1046,7 @@ export class Mission {
       return this.far > 2.5 ? 'CATCH IT: ROADS ARE FASTER' : `CATCH IT: ${m5(d - this.ropeR)} M TO HARPOON RANGE`;
     }
     if (ph === 'hold') {
+      if (this.newDuel && this.view === 'drive') { this.duelSaid = this.time; return touch ? 'NOW PUSH WHERE YOU WANT TO GO · UP IS AT IT' : 'W GOES AT IT · S AWAY · A AND D ROUND IT'; } // 2.50: how you drive has changed: said once, ever
       const q = this.rope(); if (!q.side) return `GO ROUND IT TO THE BEACON: ${m5(this.mark ? this.mark.d : d)} M`; if (!q.near) return `GET CLOSER: ${m5(d - this.ropeR)} M`;
       return this.guarding ? 'ITS ARM IS UP: WAIT FOR IT TO DROP' : touch ? 'TAP HARPOON: SECOND LINE' : 'SPACE TO HARPOON: SECOND LINE';
     }
@@ -1052,7 +1058,8 @@ export class Mission {
         return d > this.zone ? `AUTODRIVE IS CLOSING IN: ${m5(d - this.zone)} M` : 'SHOOT ITS GLOWING HEART';
       }
       if (d > this.zone * FEEL.wheelGunRange) return `GET IN RANGE: ${m5(d - this.zone * FEEL.wheelGunRange)} M`;
-      if (this.openT > 0) return 'IT IS OPEN: FIRE!';
+      if (this.goIn) return this.inReach ? 'EVERY ROUND COUNTS: POUR IT ON' : 'GREEN RING: GO IN AND FIRE';
+      if (this.inReach) return 'GET OUT OF THE RING: IT CAN REACH YOU';
       return touch ? 'HOLD THE FIRE BUTTON · KEEP MOVING' : 'HOLD SPACE TO FIRE, AND KEEP MOVING'; // 2.43: the ring is its reach: inside it swipes and slams
     }
     if (ph === 'rip') return this.dropped ? 'DEPLOY ON THE GREEN' : `DRIVE DOROTHY TO ITS FOOT: ${Math.max(0, Math.round((this.ringDist - this.dropR) / 5) * 5)} M`;

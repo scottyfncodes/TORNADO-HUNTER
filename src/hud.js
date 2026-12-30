@@ -6,6 +6,7 @@ import * as THREE from '../vendor/three.module.min.js';
 import { FEEL, CREW, efLabel } from './config.js';
 import { money } from './hunt.js';
 import { ROLES } from './combat.js';
+import { duelling } from './duel.js';
 
 const $ = (id) => document.getElementById(id);
 const _v = new THREE.Vector3();
@@ -26,7 +27,7 @@ export class Hud {
   }
   set(key, val, fn) { if (this.last[key] !== val) { this.last[key] = val; fn(val); } }
   deny(id) { const b = $(id); if (!b) return; b.classList.remove('deny'); void b.offsetWidth; b.classList.add('deny'); }
-  show(on) { this.el.hidden = !on; if (!on) { this.last = {}; this.ret.hidden = true; } }
+  show(on) { this.el.hidden = !on; if (!on) { document.body.classList.remove('duel'); this.last = {}; this.ret.hidden = true; } }
   // 2.29: a big beat punches in over the footage as a comic burst (and is gone in under a second)
   burst(kind, text, sub = '', ms = 950) {
     const e = $('burst'); $('burst-w').textContent = text; $('burst-s').textContent = sub; e.dataset.kind = kind; e.hidden = false; e.style.animationDuration = `${ms - 50}ms`;
@@ -58,6 +59,7 @@ export class Hud {
   update(dt, m, camera, touch, calm) {
     const r = m.rig, s = m.storm; this.clock += dt; this.calm = !!calm;
     this.flashV = Math.max(0, this.flashV - dt * 3.5); this.set('flash', Math.round(this.flashV * 20), (v) => { this.flashEl.style.opacity = v / 20; });
+    this.set('duel', duelling(m), (v) => document.body.classList.toggle('duel', v)); // 2.50: face to face, the picture's middle is the storm's
     this.set('touch', touch, (v) => document.body.classList.toggle('touch', v));
     const hull = Math.ceil(r.hull / r.hullMax * 12);
     this.set('hull', hull, (v) => { this.hullSegs.forEach((e, i) => e.classList.toggle('off', i >= v)); $('hud-hull').classList.toggle('low', v <= 3); });

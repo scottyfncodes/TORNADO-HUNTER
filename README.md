@@ -12,11 +12,13 @@ An arcade chase-combat game in two seats (third person at the wheel, first perso
 
 1. **Chase it (your rig).** It runs as fast as you do, or faster. Tearing something up slows it down, and that is your chance: boost, cut its corners, and when you are inside the ring, HARPOON.
 2. **Hold it (Winch's truck).** One line only gets you dragged. Switch to Winch, drive round to the beacon on its far side and put a second line in it before the first one goes. The bigger storms swat a harpoon fired into their guard: wait for the arm to drop.
-3. **Weaken it (your rig).** Held from both sides it cannot run, and it goes wild. Switch back, **hold FIRE** (the turret tracks its heart) and stay outside the ring, which is its reach. Just after it attacks it is open, and every round counts. The turret is yours to take and aim yourself.
+3. **Weaken it (your rig).** Held from both sides it cannot run, and it goes wild. Switch back and **hold FIRE** (the turret tracks its heart). The ring on the ground is its reach. Just after it attacks it is open and the ring turns green: go in under its arms, where nearly every round is critical, and be out again before it recovers. The turret is yours to take and aim yourself.
 4. **DOROTHY (Doc's bus).** Switch to Doc, drive to its foot past its lunges, and DEPLOY on the green.
 5. **Rocket (Sparks' truck).** Switch to Sparks. The core is open while it roars. One rocket, and it comes apart.
 
 **Four vehicles, yours to switch (2.49).** Tap a vehicle beside the pad, press 1 to 4, or press the big button when it says SWITCH TO. Amber is the one you are in, green the one this step needs. They share one hull.
+
+**Face to face (2.50).** From the moment your line is in it, the camera turns to the storm and stays on it, with your truck small in front. Driving changes with it: push where you want to go on the screen. Up is at it, down is away, left and right go round it, and the truck throws itself round by the handbrake when you ask for the other way. What was done, and why: [docs/GAME_DESIGN.md](docs/GAME_DESIGN.md#face-to-face-250).
 
 **It is alive (2.40).** The tornado is a wild animal being hunted. It goes for the towns and farms, it feels you closing on it and turns away, it gives up a town that is too well guarded, it bolts when you tear it open, and it gets reckless when it is cornered. Every storm runs the same brain with its own temperament: Skinny Pete is skittish, Big Agnes is hard to turn and slow to give up, the Sisters run. Chasing it from behind pushes it into whatever is ahead; getting between it and a town turns it aside. The storm plate reads its path (the town it is going for, and how far) and what it has cost so far.
 

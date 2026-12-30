@@ -11,7 +11,7 @@ export const FRESH = () => ({
   settings: { mute: false, calm: false, music: true }, // music (2.12): the band has its own switch
   seenCoach: false,
   seenBp: {}, // 2.25: blueprints whose rig card has been seen at headquarters (NEW until then)
-  seen: { dorothy: false, kill: false }, // 2.7: the two cinematics, watched to the end at least once: from then on a tap skips them
+  seen: { dorothy: false, kill: false, duel: false }, // (2.50: duel: how the truck drives face to face, said once) 2.7: the two cinematics, watched to the end at least once: from then on a tap skips them
   grades: {},                            // 2.8: the best letter per storm, { pete: 'A' }
   daily: { day: '', used: false, result: null }, // 2.8: today's Daily Storm: its Denver date, whether the scored attempt is spent, how it went
   streak: { count: 0, last: '', best: 0 },       // 2.8: consecutive days with a scored Daily Storm played to the end

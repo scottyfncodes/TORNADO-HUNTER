@@ -418,7 +418,7 @@ export class Fx {
       this.swarmMesh.instanceMatrix.needsUpdate = true; if (n) this.swarmCenter.lerp(_c.set(cx / n, cy / n, cz / n), Math.min(1, dt * 6));
       if (!sw.eaten && sw.t >= sw.dur) { sw.eaten = true; sw.onEaten && sw.onEaten(); }
     }
-    for (const f of this.flashes) { if (!f.on) continue; f.t += dt; const k = f.t / f.life; if (k >= 1) { f.on = false; f.s.visible = false; continue; } const sz = f.size * (0.6 + 0.6 * k); f.s.scale.set(sz, sz, 1); f.s.material.opacity = 1 - k; }
+    for (const f of this.flashes) { if (!f.on) continue; f.t += dt; const k = f.t / f.life; if (k >= 1) { f.on = false; f.s.visible = false; continue; } const sz = Math.min(f.size * (0.6 + 0.6 * k), this.camera.position.distanceTo(f.s.position) * 0.4); /* (2.50: a piece shot down between you and the storm does not white out its face) */ f.s.scale.set(sz, sz, 1); f.s.material.opacity = 1 - k; }
     let any = false;
     for (let i = 0; i < this.SH; i++) {
       const s = this.shards[i]; if (!s.on) continue; any = true; s.t += dt;

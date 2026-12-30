@@ -157,6 +157,9 @@ export const FEEL = {
   turretGuard: 0.4,           // the same on the turret (you aim it: a hit on the heart is a critical, so it is guarded harder)
   openMul: 1.6,               // and while it is open: it has just attacked and over-reached
   openCrit: 0.25,             // chance a round into an opening is a critical
+  duelNote: 4,                // 2.50: s the line says how the truck drives now, the first time you are face to face
+  diveLast: 0.45,             // s before it recovers that its ring stops being green: time to be out of it
+  diveCrit: 0.85,             // 2.50: and from inside its ring, where it can reach you as soon as it recovers
   open: { throw: 1.5, swipe: 2.0, slam: 2.8, grab: 1.8, lightning: 1.0 }, // s it is open after each attack
   dmgSwipe: 18, dmgSlam: 22,
   swipeBand: 15,              // m: how close to its sweeping hand is a hit
@@ -193,7 +196,7 @@ export const GRADE = {
   // through a town grades below one turned away from it. (Until 2.40: time 0.35, hull 0.25, acc 0.15, crits 0.15, close 0.1)
   weights: { saved: 0.4, time: 0.15, hull: 0.15, acc: 0.1, crits: 0.12, close: 0.08 },
   savedZero: 0.2, savedFull: 0.9,           // share of the potential damage prevented: nothing for this part below the first, full marks at the second
-  par: { pete: 101, agnes: 111, sisters: 130, midnight: 98 }, // (2.49: measured again with the five steps re-ordered, the won fights of four a storm; 117, 164, 176, 156 before) (2.44: the sharp gunner's median in tests/fullfight.mjs with the five phases played and the short first chase, four won fights a storm. 68, 100, 120, 95 until 2.44: set on 2.41 and never re-measured through 2.42, when the harness could no longer finish a fight) (2.41: the pursuit is part of every band now: the sharp gunner's median with it, tests/fullfight.mjs. Until 2.41: 45, 78, 80, 76) // s: full marks for time at par (a clean fight by a gunner who never misses), none at timeZero times par. (40, 72, 75 until 2.11: measured on a test clock that ran wreckage ahead of the truck; no played fight reached them)
+  par: { pete: 72, agnes: 90, sisters: 108, midnight: 79 }, // (2.50: the sharp gunner's median going in under its arms, three won fights a storm: full marks for time are for the player who dives. 101, 111, 130, 98 before) (2.49: measured again with the five steps re-ordered, the won fights of four a storm; 117, 164, 176, 156 before) (2.44: the sharp gunner's median in tests/fullfight.mjs with the five phases played and the short first chase, four won fights a storm. 68, 100, 120, 95 until 2.44: set on 2.41 and never re-measured through 2.42, when the harness could no longer finish a fight) (2.41: the pursuit is part of every band now: the sharp gunner's median with it, tests/fullfight.mjs. Until 2.41: 45, 78, 80, 76) // s: full marks for time at par (a clean fight by a gunner who never misses), none at timeZero times par. (40, 72, 75 until 2.11: measured on a test clock that ran wreckage ahead of the truck; no played fight reached them)
   timeZero: 3,                              // (2.2 until 2.11: a 90-second first win of Skinny Pete scored nothing for time)
   accZero: 0.2, accFull: 0.85,              // share of turret rounds that hit something you can hurt (nothing below 0.3 until 2.11)
   // the share of turret rounds that were critical (the seam on a band, dead centre on wreckage), for full marks. A share, not a
@@ -201,7 +204,7 @@ export const GRADE = {
   // the same aim, and the Whippet's cannon half of it. Set from fights on the 2.13 build so the thumb gunner on the Mule keeps
   // the share of these marks it had (Pete 25% of rounds critical, Agnes 66%, the Sisters 33%); a sharp one is over all three.
   // Agnes's seam is the biggest target of the three
-  crit: { pete: 0.9, agnes: 0.85, sisters: 0.6, midnight: 0.9 }, // (Old Midnight's seam is as big as Agnes's: a thumb gunner puts 60% of rounds on it.) Pete 0.55 until 2.28: his heart grew to a size a thumb can hold (STORMS[].heart) and a thumb's share went from 25-37% to 61-84%; at 0.9 it keeps about the share of these marks it has on Agnes, and S stays a sharp gunner's
+  crit: { pete: 0.5, agnes: 0.5, sisters: 0.45, midnight: 0.5 }, // (2.50: from fights at the wheel, where a round is critical by where you stand: 11 to 24% standing off, 21 to 37% going in. 0.9, 0.85, 0.6, 0.9 before, a turret gunner's shares, which the line under the grade asked of a driver who could not get them) (Old Midnight's seam is as big as Agnes's: a thumb gunner puts 60% of rounds on it.) Pete 0.55 until 2.28: his heart grew to a size a thumb can hold (STORMS[].heart) and a thumb's share went from 25-37% to 61-84%; at 0.9 it keeps about the share of these marks it has on Agnes, and S stays a sharp gunner's
   close: 5,                                 // near misses for full marks (8 until 2.11: a near miss is a dodge at the wheel, and most of a fight is on the gun)
   letters: [['S', 90], ['A', 75], ['B', 55], ['C', 25], ['D', 0]], // (B from 60 and C from 45 until 2.11)
   share: { accGood: 0.75, accOk: 0.45, hullOk: 25 }, // the share text's squares: the turret's accuracy on a band, hull lost at the wheel
@@ -245,6 +248,22 @@ export const POWERLINES = {
   paceMin: 40, paceMax: 90, // m/s: that speed, kept within this (a pole every 0.29 to 0.65 s; never less warning than the first)
   dmg: 16, fling: 20,  // a pole landing on you: a piece of debris, not a building
   rubbleDrag: 0.8,     // share of speed kept driving over a downed pole
+};
+
+// 2.50: the duel (src/duel.js): the camera faces the storm and you drive by the screen
+export const DUEL = {
+  dead: 0.22,                // of the stick's travel: less than this and the truck holds its course
+  steer: 3.6,                // wheel per radian off the way you are pushing
+  slideOn: 2.0, slideOff: 1.0, slideSpeed: 22, // rad, rad, m/s: asked to turn round at speed, it takes the handbrake, until it is nearly there
+  aim: 0.37,                 // s ahead of the truck the way to the storm is taken from: holding left or right goes round it, not out from it
+  back: 40, backPort: 48,    // m the camera stands behind the truck (on its side, upright)
+  up: 0.25,                  // and its height, for each metre back
+  nearD: 150, backNear: 16,  // under its arms the camera gives ground, to keep its face in the picture
+  backAway: 26, upAway: 0.1, // driving at the camera it gives more, for the ground in front of you
+  lead: 0.3, turn: 0.07,     // of half the picture, and rad: how far the truck is set back from the side it is driving to
+  fov: 80, fovPort: 94,      // degrees, top to bottom: its height is what has to fit
+  faceY: 0.16, truckHigh: 0.3, truckLow: 0.48, // up the picture, -1..1: where its face goes, and the band the truck stays in (below the middle)
+  ease: 2.6, swing: 3.2,     // 1/s: how fast the picture leans the way you turn, and comes round to face it
 };
 
 // ---- the harpooned storm: restrained, not tamed (src/tether.js). Each storm's own reach is STORMS[].tether ----
@@ -440,15 +459,16 @@ export const RIGS = [
     speed: 1.13, accel: 1.25, turn: 1.2, hull: 0.7, resist: 1.25, boost: 1.35, body: '#2f8f9a', trim: '#f3ecd8', len: 4.2, wid: 2.0, hgt: 0.8 },
 ];
 
+// (2.50: barks.hurt is said in order as a fight goes on, each line once before any is said again: a new line used to be the same line)
 export const CREW = [
   { id: 'doc', name: 'Doc Vane', role: 'Scientist', ride: 'Science bus · Dorothy', perk: 'DOROTHY weakens the storm further, and you get 3 more seconds for the kill shot.',
-    barks: { start: 'It is doing a hundred and climbing. I was right. Note that I was right.', seat: 'You drive. Right to its foot. Closer than you think is sensible.', probe: 'The swarm is away! Reading it now!', snap: 'Structure is gone! It is coming apart!', hurt: 'That was not in the model!', win: 'Textbook. My textbook.' } },
+    barks: { start: 'It is doing a hundred and climbing. I was right. Note that I was right.', seat: 'You drive. Right to its foot. Closer than you think is sensible.', probe: 'The swarm is away! Reading it now!', snap: 'Structure is gone! It is coming apart!', dive: 'You are under its arms. Nobody has ever been under its arms.', hurt: ['That was not in the model!', 'Revising the model!', 'There is no model. Drive!'], win: 'Textbook. My textbook.' } },
   { id: 'winch', name: 'Winch Okafor', role: 'Harpooner', ride: 'Harpoon truck · the second line', perk: 'One line holds the storm 8 seconds longer before it snaps.',
-    barks: { start: 'Cable is greased. Do not embarrass it.', seat: 'My truck, my cable. Put it in the bright part.', probe: 'Sensors away.', snap: 'She let go! Floor it!', hurt: 'Easy on my rig!', win: 'Steel beats weather. Every time.' } },
+    barks: { start: 'Cable is greased. Do not embarrass it.', seat: 'My truck, my cable. Put it in the bright part.', probe: 'Sensors away.', snap: 'She let go! Floor it!', dive: 'In under the arms. That is how it is done.', hurt: ['Easy on my rig!', 'That is coming out of somebody.', 'Stop catching things with the door!'], win: 'Steel beats weather. Every time.' } },
   { id: 'sparks', name: 'Sparks Marín', role: 'Engineer', ride: 'Rocket truck · kill shot', perk: 'The hull slowly repairs. Boost recharges 35% faster.',
-    barks: { start: 'Everything is technically finished.', seat: 'One rocket. I only had parts for one. Make it count.', probe: 'Launcher worked! Write that down!', snap: 'Ha! Did you hear that?', hurt: 'I can fix that. Probably.', win: 'Nothing fell off. Nothing important.' } },
+    barks: { start: 'Everything is technically finished.', seat: 'One rocket. I only had parts for one. Make it count.', probe: 'Launcher worked! Write that down!', snap: 'Ha! Did you hear that?', dive: 'I can see its teeth! I can count its teeth!', hurt: ['I can fix that. Probably.', 'I can fix most of that.', 'We never needed that part.'], win: 'Nothing fell off. Nothing important.' } },
   { id: 'june', name: 'June Bug', role: 'Gunner', ride: 'Your rig · turret', perk: 'Guns reach 30% further and hit harder. 20% more Data.',
-    barks: { start: 'Guns are hot. Nobody tell my mom.', probe: 'It ate it! It totally ate it!', snap: 'Data everywhere! Grabbing it!', hurt: 'Incoming! I said incoming!', win: 'Best. Tuesday. Ever.' } },
+    barks: { start: 'Guns are hot. Nobody tell my mom.', probe: 'It ate it! It totally ate it!', snap: 'Data everywhere! Grabbing it!', dive: 'Too close! Too close! Do not stop!', hurt: ['Incoming! I said incoming!', 'It threw a cow. At us. A cow.', 'My mom is going to see this.'], win: 'Best. Tuesday. Ever.' } },
 ];
 
 // Doc's science bus, when you are the one driving it: heavy, steady, hard to push around
