@@ -6,7 +6,7 @@ import { HERO } from './props.js';
 import { detailPattern, pack, CROP_GROUND } from './ground.js';
 import { TREES } from './trees.js';
 import { planBelts, beltDetour, beltBand } from './windbreaks.js';
-import { AIR, SHADE, SHADOW_SIZE } from './sky.js';
+import { AIR, SHADE, SHADOW_SIZE, SEEN, seenU } from './sky.js';
 import { MODELS } from './rig.js';
 import { Wreck, PLAN } from './wreck.js';
 import { Scar, SCAR } from './scar.js';
@@ -418,13 +418,11 @@ export class World {
   buildProps() {
     const CH = 512, groups = new Map(), geos = {};
     for (const p of this.placements) { const k = p.belt !== undefined ? p.type + '|belt|' + p.belt : p.type + '|' + Math.floor(p.x / CH) + '|' + Math.floor(p.z / CH); /* 2.37: a windbreak's rows are their own meshes, culled together */ if (!groups.has(k)) groups.set(k, []); groups.get(k).push(p); }
-    this.seenU = { value: new THREE.Vector4(0, 0, -1, 0) };
     const mat = new THREE.MeshLambertMaterial({ vertexColors: true });
     // things right in front of the lens dissolve instead of filling the screen
-    // (2.50: and in the duel, what stands between the camera and your truck: uSeen is the truck as the camera has it, and how much)
-    mat.onBeforeCompile = (sh) => { sh.uniforms.uSeen = this.seenU; sh.fragmentShader = 'uniform vec4 uSeen;\n' + sh.fragmentShader.replace('#include <dithering_fragment>', `#include <dithering_fragment>
-      if (uSeen.w > 0.0) { float al = dot(-vViewPosition, uSeen.xyz) / dot(uSeen.xyz, uSeen.xyz), off = length(vViewPosition + uSeen.xyz * al) / (8.5 * max(al, 0.02));
-        if (al < 0.95 && off < 1.0 && fract(52.9829 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) > max(0.07, smoothstep(0.6, 1.0, off)) + 1.0 - uSeen.w) discard; }
+    // (2.50: and in the duel, what stands between the camera and your truck: SEEN, src/sky.js)
+    mat.onBeforeCompile = (sh) => { sh.uniforms.uSeen = seenU; sh.fragmentShader = SEEN + sh.fragmentShader.replace('#include <dithering_fragment>', `#include <dithering_fragment>
+      if (seen(-vViewPosition, 0.0)) discard;
       float camD = length(vViewPosition); if (camD < 11.0 && fract(52.9829 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) > camD / 11.0 - 0.12) discard;`); };
     // 2.36: the trees' own material: the same light and the same dissolve in front of the lens, and in the vertex shader each
     // tree made its own (src/trees.js): turned, stretched, its crown's lumps pushed about and its green shifted, from a hash of
@@ -483,7 +481,7 @@ export class World {
     this.wreck.warm(this.kitGeo('house'));
   }
   // 2.50: what to look through to (the truck), or nothing: eased, so a barn thins out and closes again
-  seeThrough(camera, at, dt) { const u = this.seenU.value; if (at) { tmp.set(at.x, at.y + 1.2, at.z).applyMatrix4(camera.matrixWorldInverse); u.x = tmp.x; u.y = tmp.y; u.z = tmp.z; } u.w = Math.max(0, Math.min(1, u.w + (at ? 4 : -4) * dt)); }
+  seeThrough(camera, at, dt) { const u = seenU.value; if (at) { tmp.set(at.x, at.y + 1.2, at.z).applyMatrix4(camera.matrixWorldInverse); u.x = tmp.x; u.y = tmp.y; u.z = tmp.z; } u.w = Math.max(0, Math.min(1, u.w + (at ? 4 : -4) * dt)); }
   // distance culling for vegetation and cattle (frustum culling does the rest), and which model each chunk draws. `detail` (0.3..1,
   // src/governor.js) is the first thing a struggling device gives up: it shortens the ranges and brings the hero props and the
   // far cattle in toward the camera, but never inside the chunk you are in. A chunk with something in the air (thrown by the

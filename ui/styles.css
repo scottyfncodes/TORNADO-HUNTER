@@ -752,7 +752,7 @@ body:not(.playing) .crew-bar { display: none; }
 @media (max-width: 620px) and (orientation: portrait) {
   body:not(.gunning) .crew-bar { flex-direction: column; gap: 4px; right: calc(var(--s2) + var(--sr)); bottom: calc(var(--s4) + var(--sb) + 134px); }
   body:not(.gunning) .crew-btn { width: 52px; height: 46px; }
-  .pad-turret { right: auto; left: -4px; bottom: 100px; }
+  .pad-turret { right: -14px; bottom: 338px; } /* (2.51: at the head of the vehicles' column: beside BOOST it lay over your truck) */
   .duel #hud .path { display: none; }
   .duel .coach { top: calc(148px + var(--st)); }
   .duel #hud .hud-bark { top: auto; bottom: calc(238px + var(--sb)); max-width: 62vw; } /* (over the ground, not its face) */
@@ -767,14 +767,13 @@ body:not(.playing) .crew-bar { display: none; }
   body:not(.gunning):not(.playing) .crew-bar { display: none; }
   body:not(.gunning) .crew-btn { width: 52px; height: 45px; }
   .duel #hud .path { display: none; }
-  .duel #hud .hud-storm { left: calc(154px + var(--sl)); width: 232px; }
+  .duel #hud .hud-storm { left: calc(var(--s3) + var(--sl)); top: calc(84px + var(--st)); width: 232px; } /* (2.51: under the speed on every phone, not only a small one: at the top it was over half of the face) */
+  .duel #hud .hud-bark { top: calc(144px + var(--st)); }
   .duel .coach { bottom: calc(14px + var(--sb)); }
   .duel #hud .segs i { width: 5px; }
   #perf { top: calc(72px + var(--st)); } /* (above the vehicles, not on them) */
 }
-/* a small phone on its side: the plate goes under the speed, and the line keeps clear of BOOST */
+/* a small phone on its side: the line keeps clear of BOOST */
 @media (max-height: 480px) and (max-width: 740px) and (orientation: landscape) {
-  .duel #hud .hud-storm { left: calc(var(--s3) + var(--sl)); top: calc(84px + var(--st)); width: 208px; }
   .duel .coach, .duel .grab { left: calc(50% - 58px); }
-  .duel #hud .hud-bark { top: calc(144px + var(--st)); }
 }

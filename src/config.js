@@ -257,13 +257,13 @@ export const DUEL = {
   slideOn: 2.0, slideOff: 1.0, slideSpeed: 22, // rad, rad, m/s: asked to turn round at speed, it takes the handbrake, until it is nearly there
   aim: 0.37,                 // s ahead of the truck the way to the storm is taken from: holding left or right goes round it, not out from it
   back: 40, backPort: 48,    // m the camera stands behind the truck (on its side, upright)
-  up: 0.25,                  // and its height, for each metre back
-  backMost: 78,              // under its arms it gives ground to keep its face in the picture, up to this: any further and your truck is a speck
-  faceTop: 0.6, faceTopPort: 0.42, // the highest up the picture its face may go before the camera gives ground (upright, the plates take the top)
+  up: 0.25, upLow: 0.1,      // and its height, for each metre back (upLow: with all its ground given, close in)
+  backMost: 90,              // under its arms it gives ground to keep its face in the picture, up to this: any further and your truck is a speck
+  faceTop: 0.86, faceTopPort: 0.38, // the highest up the picture its brows may go before the camera gives ground (upright, the plates take the top)
   backAway: 26, upAway: 0.1, // driving at the camera it gives more, for the ground in front of you
   lead: 0.3, turn: 0.07,     // of half the picture, and rad: how far the truck is set back from the side it is driving to
   fov: 80, fovPort: 94,      // degrees, top to bottom: its height is what has to fit
-  faceY: 0.16, truckHigh: 0.3, truckLow: 0.48, // up the picture, -1..1: where its face goes, and the band the truck stays in (below the middle)
+  faceY: 0.26, truckHigh: 0.3, truckLow: 0.48, truckLowest: 0.6, // up the picture, -1..1: where its brows go, and the band the truck stays in (below the middle; truckLowest close in)
   ease: 2.6, swing: 3.2,     // 1/s: how fast the picture leans the way you turn, and comes round to face it
 };
 

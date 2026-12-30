@@ -343,7 +343,7 @@ try {
       G.setpiece = 'never'; G.startMission(STORMS.find((s) => s.id === id)); G.fast = 2; const m = G.mission, s = m.storm, L = { id, roles: [], guard: !!m.def.guard }; m.attackT = 99; m.rig.immune = 99;
       await frame(); L.need0 = [m.step, m.role, m.need];
       // the switch, by chip and by key, there and back; the hull is one between you
-      m.rig.hull = 77; for (const [f, a] of [[tap, 'crew-harpoon'], [key, 'Digit3'], [tap, 'crew-rocket'], [key, 'Digit1']]) { await new Promise((r) => setTimeout(r, 900)); /* (a new seat ignores its first third of a second of taps) */ await f(a); L.roles.push(m.role); L.hull = m.rig.hull; m.rig.immune = 99; }
+      m.rig.hull = 77; for (const [f, a] of [[tap, 'crew-harpoon'], [key, 'Digit3'], [tap, 'crew-rocket'], [key, 'Digit1']]) { for (let i = 0; i < 30; i++) await frame(); /* (a new seat ignores its first third of a second of taps, on the input clock: under G.fast that is counted in frames, and 900 ms of real time on a busy machine was too few of them) */ await f(a); L.roles.push(m.role); L.hull = m.rig.hull; m.rig.immune = 99; }
       m.rig.hull = m.rig.hullMax; L.far = m.fireLine() === false && m.pursuit;
       const at = (a, d) => { m.rig.place(s.x + Math.cos(a) * d, s.z + Math.sin(a) * d, Math.atan2(-Math.cos(a), -Math.sin(a)), G.world); m.dist = d; };
       at(0, m.ropeR * 0.8); L.first = m.act(); await flown(m); L.held1 = [m.step, m.role, m.need, m.anchors.length, m.coachLine()];

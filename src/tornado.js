@@ -6,7 +6,7 @@ import { cowGeo } from './geo.js';
 import { glide } from './instinct.js';
 import { footOf } from './hunt.js';
 import { Creature, SPINE_GLSL } from './creature.js';
-import { AIR } from './sky.js';
+import { AIR, SEEN, seenU } from './sky.js';
 
 // the same spine and radius maths runs here (JS) and in the shaders (GLSL, src/creature.js SPINE_GLSL): keep them in step.
 // 2.42: the spine strides (uGait: the way it runs, the stride's phase, how far its foot swings) and squashes (uSquash)
@@ -17,7 +17,7 @@ function funnelMaterial(shared, params, skirt = false) {
   return new THREE.ShaderMaterial({
     transparent: true, depthWrite: false, fog: false, defines: skirt ? { SKIRT: 1 } : {},
     uniforms: {
-      uSunDir: shared.uSunDir, uGoldHaze: shared.uGoldHaze, uDeck: shared.uDeck, uDeckLit: shared.uDeckLit,
+      uSeen: seenU, uSunDir: shared.uSunDir, uGoldHaze: shared.uGoldHaze, uDeck: shared.uDeck, uDeckLit: shared.uDeckLit,
       uNoise: shared.uNoise, uTime: shared.uTime, uFlash: shared.uFlash, uFog: shared.uFog, uFogNear: shared.uFogNear, uFogFar: shared.uFogFar, uCloud: shared.uCloud, uGold: shared.uGold, uGoldK: shared.uGoldK, uNight: shared.uNight,
       uH: { value: params.height }, uR0: { value: params.r0 }, uR1: { value: params.r1 }, uPow: { value: params.pow }, uWob: { value: params.wob }, uSpin: { value: 1 }, uThin: { value: 1 },
       uLean: { value: new THREE.Vector2() }, uGait: { value: new THREE.Vector4(1, 0, 0, 0) }, uSquash: { value: new THREE.Vector2(1, 1) }, uHead: { value: new THREE.Vector3(0, 0.5, 0.1) }, uFade: { value: 1 }, uCut: { value: 0 }, uCore: { value: 0 },
@@ -38,6 +38,7 @@ function funnelMaterial(shared, params, skirt = false) {
     // thick with what it has dug up at the foot and one with the shelf at the top
     fragmentShader: `uniform sampler2D uNoise; uniform float uNight,uTime,uSpin,uFade,uCut,uCore,uFlash,uFogNear,uFogFar,uHeartR,uHeartK,uWound,uRage,uVein; uniform vec3 uColA,uColB,uDust,uHot,uDeck,uDeckLit,uHeart,uGold; uniform vec4 uTear;
       ${AIR}
+      ${SEEN}
       varying vec2 vUv; varying float vV; varying vec3 vN; varying vec3 vW;
       void main(){
         float tw=uTime*uSpin;
@@ -75,6 +76,7 @@ function funnelMaterial(shared, params, skirt = false) {
         float al=smoothstep(0.02,0.5,face+(n-0.5)*0.62)*(0.93+0.07*n);
         #ifdef SKIRT
         al*=(1.0-smoothstep(0.2,0.92,vV+(n-0.5)*0.75))*smoothstep(0.0,0.05,vV+0.02); // the bowl of dirt frays out at its lip
+        al*=1.0-0.8*way((viewMatrix*vec4(vW,1.0)).xyz,0.0); // 2.51: and in front of your truck, when you have gone in under its arms
         #else
         al*=1.0-0.75*smoothstep(0.93,1.0,vV); // into the shelf
         al=max(al,clamp(heart*1.3+crack*near*0.6*face+near*0.25*face,0.0,1.0)*uFade); al*=1.0-0.75*gash*(1.0-edge);

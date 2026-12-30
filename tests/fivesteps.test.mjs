@@ -69,3 +69,17 @@ test('2.50: a crew member hit again says the next thing, not the same thing', as
   const { CREW } = await import('../src/config.js');
   for (const c of CREW) { const m = mission({ crew: [c] }), said = []; for (let i = 0; i < 4; i++) { m.say('hurt', c); said.push(m.bark.text); } assert.equal(new Set(said.slice(0, 3)).size, 3, c.name); assert.equal(said[3], said[0]); m.say('win', c); assert.equal(m.bark.text, c.barks.win); }
 });
+
+test('2.51: its ring is how far it reaches: nothing its arms bring down lands past it, however fast you are leaving', () => {
+  for (const def of STORMS) {
+    const armLen = def.height * 0.58, m = mission({ def, held: true, cr: { armLen } }), reach = m.reach;
+    for (const d of [reach - 5, reach, reach + 30]) for (const a of [0, 1, 2.5, 4]) { const p = m.within({ x: Math.cos(a) * d, z: Math.sin(a) * d }, FEEL.slamRadius); assert.ok(Math.hypot(p.x, p.z) + FEEL.slamRadius <= reach + 1e-6, `${def.id}: a slam out to ${(Math.hypot(p.x, p.z) + FEEL.slamRadius).toFixed(0)} m of ${reach.toFixed(0)}`); }
+    const near = m.within({ x: 50, z: 20 }, FEEL.slamRadius); assert.deepEqual([near.x, near.z], [50, 20], 'well inside it, it lands where it was aimed');
+  }
+});
+
+test('2.51: while the Sister you hold is open her sisters are down with her, and they are up again only after a warning', () => {
+  const m = mission({ held: true, openT: 2, satK: 1 }); for (let i = 0; i < 15; i++) m.satsTick(1 / 60); assert.equal(m.satK, 0, 'down in a quarter of a second'); assert.equal(m.satsBite, false);
+  m.openT = 0; let t = 0; while (!m.satsBite) { m.satsTick(1 / 60); t += 1 / 60; assert.ok(t < 3); } assert.ok(t >= FEEL.telegraphMin - 0.02, `${t.toFixed(2)} s of warning`);
+  const loose = mission({ held: false, openT: 2, satK: 1 }); loose.satsTick(1 / 60); assert.equal(loose.satsBite, true, 'not held, they are as they ever were');
+});

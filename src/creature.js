@@ -13,7 +13,7 @@
 // follow-through and recovery, with callbacks on the frames that matter (the hand closing, the release, the impact).
 import * as THREE from '../vendor/three.module.min.js';
 import { PALETTE } from './config.js';
-import { AIR } from './sky.js';
+import { AIR, SEEN, seenU } from './sky.js';
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
@@ -163,22 +163,24 @@ function armMaterial(shared, fu) {
     uniforms: {
       uSunDir: shared.uSunDir, uGoldHaze: shared.uGoldHaze, uGoldK: shared.uGoldK, uGold: shared.uGold,
       uNoise: shared.uNoise, uTime: shared.uTime, uFog: shared.uFog, uFogNear: shared.uFogNear, uFogFar: shared.uFogFar, uNight: shared.uNight, uFlash: shared.uFlash, uCloud: shared.uCloud,
-      uFade: fu.uFade, uP: { value: Array.from({ length: NP }, () => new THREE.Vector4()) }, uThick: { value: new THREE.Vector4(6, 2.2, 1.6, 1) }, uFray: { value: 0 }, uHit: { value: 0 },
+      uFade: fu.uFade, uSeen: seenU, uP: { value: Array.from({ length: NP }, () => new THREE.Vector4()) }, uThick: { value: new THREE.Vector4(6, 2.2, 1.6, 1) }, uFray: { value: 0 }, uHit: { value: 0 },
       uColA: { value: new THREE.Color('#1b2423') }, uColB: { value: new THREE.Color('#56625a') }, uDust: { value: new THREE.Color('#9c8455') }, uHot: { value: new THREE.Color(PALETTE.accent) }, uRage: { value: 0 },
     },
     vertexShader: `${CHAIN_GLSL}
-      uniform vec4 uThick; uniform float uTime,uFray; attribute float aT,aAng; attribute vec4 aChain; varying vec2 vUv; varying vec3 vN; varying vec3 vW; varying float vKind;
+      uniform vec4 uThick; uniform float uTime,uFray; attribute float aT,aAng; attribute vec4 aChain; varying vec2 vUv; varying vec3 vN; varying vec3 vW; varying vec3 vP; varying float vKind;
       void main(){ vec3 tan; vec4 c=chainAt(aChain.x,aChain.y,aT,tan); vKind=aChain.z;
         vec3 up=abs(tan.y)>0.95?vec3(1.0,0.0,0.0):vec3(0.0,1.0,0.0); vec3 b1=normalize(cross(tan,up)), b2=cross(tan,b1);
         float r = aChain.z<0.5 ? mix(uThick.x,uThick.y,pow(aT,0.55))*(1.0+0.35*exp(-aT*9.0))+uThick.y*0.6*smoothstep(0.88,1.0,aT) : uThick.z*(1.0-aT*0.85);
         r*=c.w*(1.0+(0.13*sin(aT*30.0-uTime*7.0+aAng*2.0)+0.07*sin(aT*57.0-uTime*11.0+aAng*3.0))*(1.0+uFray)); // it is wind: it ripples, wound like a rope
         vec3 off=(cos(aAng)*b1+sin(aAng)*b2); vec3 p=c.xyz+off*r;
         vUv=vec2(aAng/6.2831853,aT); vN=normalize(mat3(modelMatrix)*(off-tan*0.55*cos(aT*30.0-uTime*7.0+aAng*2.0)));
-        vec4 w=modelMatrix*vec4(p,1.0); vW=w.xyz; gl_Position=projectionMatrix*viewMatrix*w; }`,
+        vec4 w=modelMatrix*vec4(p,1.0); vW=w.xyz; w=viewMatrix*w; vP=w.xyz; gl_Position=projectionMatrix*w; }`,
     fragmentShader: `uniform sampler2D uNoise; uniform float uTime,uNight,uFade,uFogNear,uFogFar,uFlash,uFray,uHit,uRage; uniform vec3 uColA,uColB,uDust,uHot,uGold;
       ${AIR}
-      varying vec2 vUv; varying vec3 vN; varying vec3 vW; varying float vKind;
+      ${SEEN}
+      varying vec2 vUv; varying vec3 vN; varying vec3 vW; varying vec3 vP; varying float vKind;
       void main(){
+        if(seen(vP,0.0)) discard; // 2.51: after a slam or a throw it lies across the ground in front of you, just as its ring turns green
         // streaks wound round it and running to the hand
         float s1=texture2D(uNoise,vec2(vUv.x*2.0+vUv.y*4.0-uTime*0.9, vUv.y*2.2-uTime*1.1)).r, s2=texture2D(uNoise,vec2(vUv.x*4.0+vUv.y*7.0-uTime*1.4, vUv.y*4.0-uTime*1.9)).r;
         float n=s1*0.6+s2*0.4;

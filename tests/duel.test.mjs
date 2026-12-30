@@ -39,13 +39,19 @@ test('a stick let go lets the truck roll, and a nudge is not a command', () => {
   assert.deepEqual([toTruck({ x: 0, y: 0 }, f).throttle, toTruck({ x: DUEL.dead * 0.7, y: 0 }, f).steer], [0, 0]);
 });
 
-test('at the distances it is fought from, its face and the truck are both in the clear, upright and on its side', () => {
-  for (const def of STORMS) for (const [aspect, fov, top] of [[390 / 664, DUEL.fovPort, 0.45], [390 / 844, DUEL.fovPort, 0.5], [844 / 390, DUEL.fov, 0.62], [16 / 9, DUEL.fov, 0.62]]) {
-    const reach = def.height * 0.58 * 0.92, face = def.height * 0.42;
-    for (const dist of [reach, reach + 40, def.zone * FEEL.wheelGunRange, 330]) for (const across of [-1, 0, 1]) for (const away of [0, 1]) {
-      const o = frameDuel({ dist, face, across, away, fov, aspect }), say = `${def.id} from ${dist.toFixed(0)} m, ${aspect.toFixed(2)}`;
-      assert.ok(o.faceY > -0.05 && o.faceY < top, `${say}: its face at ${o.faceY.toFixed(2)}`);
-      assert.ok(o.truckY < -0.25 && o.truckY > -0.55, `${say}: the truck at ${o.truckY.toFixed(2)}`);
+// its face as it is drawn: on the near side of its funnel, which on a wedge is some 70 m nearer than its middle (2.51: until then this
+// test, like the camera, measured a face on the middle line, and passed with Big Agnes's eyes off the top of a phone on its side)
+const face = (def) => { const v = def.type === 'Wedge' ? 0.4 : 0.43, h = def.type === 'Wedge' ? 0.12 : 0.115, r = def.r0 + (def.r1 - def.r0) * Math.pow(v, def.pow || (def.type === 'Wedge' ? 1.25 : def.type === 'Rope' ? 2.2 : 1.7)); return { face: def.height * (v + h * 0.45), wide: Math.max(r, def.height * h * 0.85) * 1.1 }; };
+const SCREENS = [[390 / 664, DUEL.fovPort], [390 / 844, DUEL.fovPort], [844 / 390, DUEL.fov], [667 / 375, DUEL.fov], [16 / 9, DUEL.fov]];
+
+test('at the distances it is fought from, its whole face and the truck are both in the clear, upright and on its side', () => {
+  for (const def of STORMS) for (const [aspect, fov] of SCREENS) {
+    const reach = def.height * 0.58 * 0.92, top = aspect < 1 ? DUEL.faceTopPort : DUEL.faceTop;
+    for (const dist of [Math.max(def.killR + 45, reach * 0.55), reach, reach + 40, def.zone * FEEL.wheelGunRange, 330]) for (const across of [-1, 0, 1]) for (const away of [0, 1]) {
+      const o = frameDuel({ dist, ...face(def), across, away, fov, aspect }), say = `${def.id} from ${dist.toFixed(0)} m, ${aspect.toFixed(2)}, away ${away}`;
+      assert.ok(o.faceY > 0 && o.faceY < top + 0.09, `${say}: its brows at ${o.faceY.toFixed(2)}`);
+      assert.ok(o.truckY < -0.25 && o.truckY > -0.63, `${say}: the truck at ${o.truckY.toFixed(2)}`);
+      assert.ok(o.back <= DUEL.backMost + 1e-9, `${say}: ${o.back.toFixed(0)} m back`);
     }
   }
 });
@@ -57,9 +63,8 @@ test('the duel is from the first line until the finale, with you at the wheel', 
   assert.ok(!m({ held: true, view: 'gun' }) && !m({ held: true, cine: {} }) && !m({ held: true, result: {} }) && !m({ held: true, storm: { alive: false } }));
 });
 
-test('up close the camera gives ground for a tall storm, not for a short one, and its face stays in the picture', () => {
-  for (const [aspect, fov, top] of [[390 / 664, DUEL.fovPort, 0.5], [844 / 390, DUEL.fov, 0.78], [16 / 9, DUEL.fov, 0.78]]) for (const face of [60, 80, 100, 120, 140]) for (let dist = 60; dist <= 300; dist += 20) {
-    const o = frameDuel({ dist, face, across: 0, away: 0, fov, aspect }); assert.ok(o.faceY < top, `face ${face} m at ${dist} m: ${o.faceY.toFixed(2)} up a ${aspect.toFixed(2)} picture`); assert.ok(o.back <= DUEL.backMost + 1e-9);
-  }
-  const at = (face) => frameDuel({ dist: 60, face, across: 0, away: 0, fov: DUEL.fov, aspect: 844 / 390 }).back; assert.ok(at(140) > at(60) + 20);
+test('up close the camera gives ground for a tall storm and not for a short one, smoothly as you go in', () => {
+  const at = (h, dist, aspect = 844 / 390) => frameDuel({ dist, face: h, wide: 30, across: 0, away: 0, fov: aspect < 1 ? DUEL.fovPort : DUEL.fov, aspect });
+  assert.equal(at(40, 120).back, DUEL.back, 'nothing to give ground for'); assert.ok(at(150, 90).back > DUEL.back + 15 && at(150, 90).up < at(40, 90).back * DUEL.up + 6, 'back, and no higher for it');
+  for (const aspect of [390 / 664, 844 / 390]) for (const h of [90, 120, 154]) { let was = at(h, 320, aspect); for (let d = 319; d >= 60; d--) { const o = at(h, d, aspect); assert.ok(Math.abs(o.back - was.back) < 2 && Math.abs(o.pitch - was.pitch) < 0.03, `${h} m tall, ${d} m, ${aspect.toFixed(2)}: a jump of ${(o.back - was.back).toFixed(1)} m, ${(o.pitch - was.pitch).toFixed(3)} rad`); was = o; } }
 });

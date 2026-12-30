@@ -24,19 +24,23 @@ export function toTruck(push, frame, out = {}) {
 
 // Where the camera stands and looks. The truck sits low in the picture, the storm's face above it in the clear, and the truck
 // is set back from the side it is driving toward, so there is road in front of it to read.
-// q: { dist (truck to storm, m), face (height of its face over the ground, m), across (-1..1: how much of its speed is to the
-// right on the screen), away (0..1: how much is toward the camera), fov (upright, degrees), aspect }
+// Close in, a tall face over a truck is more than a picture holds, so the camera gives ground: it backs off, comes down nearer the
+// grass and lets the truck lower in the picture, together and only as far as it takes to have its brows under faceTop.
+// q: { dist (truck to storm, m), face (height of its brows over the ground, m), wide (how far the face stands out from the storm's
+// middle toward you, m: 2.51, on a wedge it is some 70 m nearer than the middle, and framed by the middle it was off the top), across
+// (-1..1: how much of its speed is to the right on the screen), away (0..1: how much is toward the camera), fov (upright, degrees), aspect }
 export function frameDuel(q, out = {}) {
   const port = q.aspect < 1, half = q.fov * Math.PI / 360, tan = Math.tan(half), side = tan * q.aspect; // half the picture's height and width at 1 m
-  const base = (port ? DUEL.backPort : DUEL.back) + q.away * DUEL.backAway, k = DUEL.up + DUEL.upAway * q.away;
-  // under its arms the camera gives ground, as much as it takes to keep that storm's face under the plates: with the truck at the
-  // foot of its band, `most` is the steepest it can look up and still have the face at faceTop
-  const most = Math.tan(Math.atan(DUEL.truckLow * tan) - Math.atan(k) + Math.atan((port ? DUEL.faceTopPort : DUEL.faceTop) * tan));
-  const back = clamp((q.face - most * q.dist) / (most + k), base, Math.max(base, DUEL.backMost)), up = back * k;
-  const dip = Math.atan2(up - 1.5, back), rise = Math.atan2(q.face - up, q.dist + back);
-  // tilted so its face sits at faceY, unless that would push the truck out of its band
-  const want = rise - Math.atan(DUEL.faceY * tan), lo = Math.atan(DUEL.truckHigh * tan) - dip, hi = Math.atan(DUEL.truckLow * tan) - dip;
-  out.pitch = clamp(want, lo, hi); out.back = back; out.up = up;
+  const base = (port ? DUEL.backPort : DUEL.back) + q.away * DUEL.backAway, most = Math.max(base, DUEL.backMost), top = port ? DUEL.faceTopPort : DUEL.faceTop, near = Math.max(1, q.dist - (q.wide || 0));
+  let back, up, dip, rise, hi;
+  const give = (t) => { // t: 0 where it likes to stand, 1 all the ground it has; true when its brows are in the clear
+    back = base + (most - base) * t; up = back * (DUEL.up + DUEL.upAway * q.away + (DUEL.upLow - DUEL.up - DUEL.upAway * q.away) * t);
+    dip = Math.atan2(up - 1.5, back); rise = Math.atan2(q.face - up, near + back); hi = Math.atan((DUEL.truckLow + (DUEL.truckLowest - DUEL.truckLow) * t) * tan) - dip;
+    return Math.tan(rise - hi) / tan <= top;
+  };
+  if (!give(0) && give(1)) { let a = 0, b = 1; for (let i = 0; i < 12; i++) { const t = (a + b) / 2; if (give(t)) b = t; else a = t; } give(b); }
+  // tilted so its brows sit at faceY, unless that would push the truck out of its band
+  out.pitch = clamp(rise - Math.atan(DUEL.faceY * tan), Math.atan(DUEL.truckHigh * tan) - dip, hi); out.back = back; out.up = up;
   out.shift = q.across * DUEL.lead * side * back; // m the camera stands ahead of the truck, the way it is going
   out.yaw = q.across * Math.min(DUEL.turn, Math.atan(side) * 0.45); // and turns that way, never so far that the storm leaves the middle of the picture
   out.truckY = Math.tan(-dip - out.pitch) / tan; out.faceY = Math.tan(rise - out.pitch) / tan; // where both came out, -1..1 up the picture

@@ -153,7 +153,7 @@ function duelFrame(m) {
 function duelCamera(dt, m) {
   const r = m.rig, s = m.storm, f = duelFrame(m), top = FEEL.rigTopSpeedField, first = !camState.init, k = (v) => (first ? 1 : Math.min(1, dt * v)), rx = -f.z, rz = f.x;
   const clamp = THREE.MathUtils.clamp; duel.across += (clamp((r.vx * rx + r.vz * rz) / top, -1, 1) - duel.across) * k(DUEL.ease); duel.away += (clamp(-(r.vx * f.x + r.vz * f.z) / top, 0, 1) - duel.away) * k(DUEL.ease);
-  const q = duel.q, o = duel.out; q.dist = Math.max(20, m.dist); q.face = s.creature ? s.height * s.creature.faceV : s.height * 0.4; q.across = duel.across; q.away = duel.away; q.fov = camera.fov; q.aspect = camera.aspect; frameDuel(q, o);
+  const q = duel.q, o = duel.out; q.dist = Math.max(20, m.dist); const c = s.creature, fv = c ? c.faceV + c.faceH * 0.45 : 0.45; q.face = s.height * fv; q.wide = s.radiusAt(c ? c.faceV : fv) * 1.1; q.across = duel.across; q.away = duel.away; q.fov = camera.fov; q.aspect = camera.aspect; frameDuel(q, o);
   _d.set(f.x, 0, f.z); if (first) camState.dir.copy(_d); camState.dir.lerp(_d, k(DUEL.swing)).normalize(); const dx = camState.dir.x, dz = camState.dir.z;
   camState.dist += (o.back - camState.dist) * k(2.5); camState.height += (o.up - camState.height) * k(2.5);
   _p.set(r.x - dx * camState.dist - dz * o.shift, r.y + camState.height, r.z - dz * camState.dist + dx * o.shift);
