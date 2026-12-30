@@ -71,3 +71,9 @@ test('a step got past is a lesson learnt: no lesson is left behind in the wrong 
   assert.match(L.line(view({ step: 'dorothy', dropped: true }), true), /NEEDLE/);
   assert.deepEqual(LESSON_STEPS, ['drive', 'speed', 'fire', 'ring', 'open', 'gauge']);
 });
+
+test('2.50: whatever lesson is on the line, a green ring says go in', () => {
+  const L = new Lesson(); L.update(1 / 30, held()); L.line(held(), true); run(L, held({ holding: true }), 2.1); assert.equal(L.current.id, 'ring');
+  assert.match(L.line(held(), true), /STAY OUT OF THE RING/); assert.match(L.line(held({ goIn: true }), true), /GO IN AND FIRE/); assert.match(L.line(held({ goIn: true, inReach: true }), true), /POUR IT ON/);
+  run(L, held(), 4.1); assert.equal(L.current.id, 'open'); assert.match(L.line(held({ goIn: true }), true), /GO IN AND FIRE/); assert.match(L.line(held({ inReach: true }), true), /GET OUT/);
+});

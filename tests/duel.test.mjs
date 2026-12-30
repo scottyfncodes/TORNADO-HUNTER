@@ -56,3 +56,10 @@ test('the duel is from the first line until the finale, with you at the wheel', 
   assert.ok(m({ phase: 'hold' }) && m({ held: true }) && m({ held: true, phase: 'surge' }) && m({ held: true, phase: 'rip' }));
   assert.ok(!m({ held: true, view: 'gun' }) && !m({ held: true, cine: {} }) && !m({ held: true, result: {} }) && !m({ held: true, storm: { alive: false } }));
 });
+
+test('up close the camera gives ground for a tall storm, not for a short one, and its face stays in the picture', () => {
+  for (const [aspect, fov, top] of [[390 / 664, DUEL.fovPort, 0.5], [844 / 390, DUEL.fov, 0.78], [16 / 9, DUEL.fov, 0.78]]) for (const face of [60, 80, 100, 120, 140]) for (let dist = 60; dist <= 300; dist += 20) {
+    const o = frameDuel({ dist, face, across: 0, away: 0, fov, aspect }); assert.ok(o.faceY < top, `face ${face} m at ${dist} m: ${o.faceY.toFixed(2)} up a ${aspect.toFixed(2)} picture`); assert.ok(o.back <= DUEL.backMost + 1e-9);
+  }
+  const at = (face) => frameDuel({ dist: 60, face, across: 0, away: 0, fov: DUEL.fov, aspect: 844 / 390 }).back; assert.ok(at(140) > at(60) + 20);
+});

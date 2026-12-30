@@ -28,8 +28,11 @@ export function toTruck(push, frame, out = {}) {
 // right on the screen), away (0..1: how much is toward the camera), fov (upright, degrees), aspect }
 export function frameDuel(q, out = {}) {
   const port = q.aspect < 1, half = q.fov * Math.PI / 360, tan = Math.tan(half), side = tan * q.aspect; // half the picture's height and width at 1 m
-  const near = clamp(1 - q.dist / DUEL.nearD, 0, 1);
-  const back = (port ? DUEL.backPort : DUEL.back) + near * DUEL.backNear + q.away * DUEL.backAway, up = back * (DUEL.up + DUEL.upAway * q.away);
+  const base = (port ? DUEL.backPort : DUEL.back) + q.away * DUEL.backAway, k = DUEL.up + DUEL.upAway * q.away;
+  // under its arms the camera gives ground, as much as it takes to keep that storm's face under the plates: with the truck at the
+  // foot of its band, `most` is the steepest it can look up and still have the face at faceTop
+  const most = Math.tan(Math.atan(DUEL.truckLow * tan) - Math.atan(k) + Math.atan((port ? DUEL.faceTopPort : DUEL.faceTop) * tan));
+  const back = clamp((q.face - most * q.dist) / (most + k), base, Math.max(base, DUEL.backMost)), up = back * k;
   const dip = Math.atan2(up - 1.5, back), rise = Math.atan2(q.face - up, q.dist + back);
   // tilted so its face sits at faceY, unless that would push the truck out of its band
   const want = rise - Math.atan(DUEL.faceY * tan), lo = Math.atan(DUEL.truckHigh * tan) - dip, hi = Math.atan(DUEL.truckLow * tan) - dip;
