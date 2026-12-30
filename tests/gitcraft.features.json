@@ -5,7 +5,7 @@
    "requirement": "From HOLD to the end of WEAKEN the camera faces the storm, whichever way the truck points",
    "steps": [
     {
-     "eval": "(async()=>{const G=window.__G,const f=()=>new Promise(r=>requestAnimationFrame(r));G.save.s.seen.duel=true;G.debug.start('pete');for(let i=0;i<10;i++)await f();while(!G.debug.pinned())await f();if(G.mission.home)G.mission.leaveUnit();for(let i=0;i<90;i++)await f();return document.body.classList.contains('duel')})()",
+     "eval": "(async()=>{const G=window.__G,f=()=>new Promise(r=>requestAnimationFrame(r));G.save.s.seen.duel=true;G.debug.start('pete');for(let i=0;i<10;i++)await f();while(!G.debug.pinned())await f();if(G.mission.home)G.mission.leaveUnit();for(let i=0;i<90;i++)await f();return document.body.classList.contains('duel')})()",
      "as": "duel"
     },
     {
@@ -42,7 +42,7 @@
    "requirement": "Up is at it, down is away from it",
    "steps": [
     {
-     "eval": "(async()=>{const G=window.__G,const f=()=>new Promise(r=>requestAnimationFrame(r));G.save.s.seen.duel=true;G.debug.start('pete');for(let i=0;i<10;i++)await f();while(!G.debug.pinned())await f();if(G.mission.home)G.mission.leaveUnit();for(let i=0;i<90;i++)await f();return document.body.classList.contains('duel')})()",
+     "eval": "(async()=>{const G=window.__G,f=()=>new Promise(r=>requestAnimationFrame(r));G.save.s.seen.duel=true;G.debug.start('pete');for(let i=0;i<10;i++)await f();while(!G.debug.pinned())await f();if(G.mission.home)G.mission.leaveUnit();for(let i=0;i<90;i++)await f();return document.body.classList.contains('duel')})()",
      "as": "duel"
     },
     {
@@ -76,7 +76,7 @@
    "requirement": "Open and nothing on its way down: go in",
    "steps": [
     {
-     "eval": "(async()=>{const G=window.__G,const f=()=>new Promise(r=>requestAnimationFrame(r));G.save.s.seen.duel=true;G.debug.start('pete');for(let i=0;i<10;i++)await f();while(!G.debug.pinned())await f();if(G.mission.home)G.mission.leaveUnit();for(let i=0;i<90;i++)await f();return document.body.classList.contains('duel')})()",
+     "eval": "(async()=>{const G=window.__G,f=()=>new Promise(r=>requestAnimationFrame(r));G.save.s.seen.duel=true;G.debug.start('pete');for(let i=0;i<10;i++)await f();while(!G.debug.pinned())await f();if(G.mission.home)G.mission.leaveUnit();for(let i=0;i<90;i++)await f();return document.body.classList.contains('duel')})()",
      "as": "duel"
     },
     {
