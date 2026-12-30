@@ -210,6 +210,18 @@ The camera and the wheel come in together, with one line that says so (*NOW PUSH
 
 69 of 72 won (standing off lost two, going in lost one). Until 2.50 there was nothing to choose. The grade was measured again from these: par is the sharp gunner's time going in, and full marks for critical hits are a share a driver can reach (it had asked for a turret gunner's). These are scripts, not people: no person has played it yet, and what to ask one is in the questions at the end.
 
+### What the ring and the picture promise (2.51)
+
+Three things were left weak in 2.50, and each turned out to be something other than what it had been called.
+
+| It was called | What it was | Now | Where |
+|---|---|---|---|
+| **The tallest storm's face is close to the top edge on a phone on its side** | At 95 m Big Agnes's eyes were off the top altogether, and upright they were behind the plates. The camera framed the middle of the funnel; her face is on the side of it nearest you, some 70 m closer, so it stands far higher in the picture. The test measured the same wrong point, and passed | The camera frames her brows where they are drawn. Close in it gives ground three ways at once and only as far as it needs: back, down toward the grass, and the truck lower in the picture. On its side, the storm's plate stands under the speed on every phone | `frameDuel` in `src/duel.js`, `DUEL.upLow`, `truckLowest`, `faceTop` |
+| **Buildings can still hide your truck** | They hardly did. Its own arm did, lying across the ground in front of you after a slam, just as the ring turned green; so did the dirt at its foot, a crew truck now and then, and upright the TURRET button | All of them thin out in front of the truck by one rule. TURRET heads the vehicles' column | `SEEN` in `src/sky.js`; `src/creature.js`, `src/tornado.js`, `src/convoy.js` |
+| **A novice who goes in on The Sisters barely lives** | Green said go in, and her small twisters circle exactly there. And a slam led a truck that was leaving out to 182 m, past a ring drawn at 171 (every storm) | While she is open her sisters are down with her: they stop, thin, their rings go out and they cannot hurt you. The rings fade back in 0.9 s before they can. Nothing its arms bring down lands past its ring | `satsTick`, `within` in `src/combat.js` |
+
+No damage, strength or timing was changed. The Sisters, going in, the same eight seeds before and after: a novice 8 of 8 won with a median hull of 24, now 8 of 8 with 50 (the worst 2, now 12); a thumb 6 of 8, now 8 of 8. How much of the truck the picture shows through a fight: 92 to 93% before, 97% now, and it is never more than half hidden.
+
 ## The hunt in five steps (2.49)
 
 The report, from a person playing it: *not clear what I'm supposed to be doing*. And what they wanted: a storm that runs as fast as you, slowed by its own destruction; vehicles you switch between yourself; and an order that makes sense to say out loud: chase it and harpoon it with one, hold it with two, it goes wild, shoot it from another, then DOROTHY, then the rocket. Each complaint had a cause:

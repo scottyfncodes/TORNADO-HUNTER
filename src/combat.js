@@ -84,7 +84,7 @@ export class Mission {
     this.convoy = new Convoy(G.scene, w, G.fx.dustTex, G.sky.stormEnv || G.sky.envMap, !!G.low); this.convoy.place(this.rig);
     this.phase = 'chase'; this.time = 0; this.phaseT = 0; this.stage = 0; this.data = 0; this.dataShown = 0; this.owed = 0; this.result = null; // owed: band data on its way to the truck as shards, before the multiplier
     this.view = 'drive'; this.zoneLatch = false; this.autoHold = 0; this.inZone = false; this.killT = 0; this.cine = null; this.podBusy = false; this.reload = 0; this.shotgunCd = 0; this.mgT = 0; this.firing = 0;
-    this.holdT = this.holdMax = 0; this.hookT = 0; this.tether = null; this.tetherSeed = 0; this.mercyT = 0; this.taughtLunge = false; this.home = null; this.busUnit = null; this.dropped = false; this.line = null; this.surge = null; this.wind = null; this.windWait = 0; this.hz = []; this.sats = []; this.attackT = 3.2;
+    this.holdT = this.holdMax = 0; this.hookT = 0; this.tether = null; this.tetherSeed = 0; this.mercyT = 0; this.taughtLunge = false; this.home = null; this.busUnit = null; this.dropped = false; this.line = null; this.surge = null; this.wind = null; this.windWait = 0; this.hz = []; this.sats = []; this.satK = 1; this.attackT = 3.2;
     this.dist = lead; this.tension = null; this.bark = null; this.barkT = 0; this.callout = null; this.calloutT = 0; this.calloutUp = 0; this.callQ = []; this.far = 0;
     this.seatT = -9; this.attacks = 0; this.lastAttack = ''; this.lastAimed = false; this.pipT = 0; this.seatWhy = ''; this.seatNote = null; this.skipped = false;
     this.stats = { snaps: 0, shot: 0, rockets: 0, direct: 0, hits: 0, close: 0, dorothys: 0, fired: 0, rounds: 0, crits: 0, sats: 0, intercepts: 0, airtime: 0, jumps: 0, grabs: 0, freed: 0, turned: 0 }; // turned (2.40): towns it gave up because you were in the way // fired: turret rounds that hit something, rounds: all of them
@@ -145,6 +145,8 @@ export class Mission {
   // 2.43: how far its arms reach (inside it, held, it swipes and slams): the ring on the ground in WEAKEN
   get reach() { return this.cr ? this.cr.armLen * 0.92 : this.zone; }
   get inReach() { return this.dist < this.reach; }
+  // 2.51: a place its arms may come down on, r wide: never past its ring, which says how far it reaches (a slam led a truck that was leaving out to 182 m of 171)
+  within(p, r) { const s = this.storm, dx = p.x - s.x, dz = p.z - s.z, d = Math.hypot(dx, dz), most = this.reach - r; if (d > most) { p.x = s.x + dx / d * most; p.z = s.z + dz / d * most; } return p; }
   get goIn() { return this.held && this.phase === 'chase' && this.openT > FEEL.diveLast && !this.melee; } // 2.50: its ring is green: it is open, and nothing is on its way down: in under its arms, every round counts (FEEL.diveCrit)
   get shield() { return this.phase === 'rip' ? 0 : this.hp / this.stageMax; }
   get stability() { return this.shield; }
@@ -390,6 +392,8 @@ export class Mission {
     this.cine = { kind: 'rocket', pos: rk.p, at: this.time }; G.fx.slowMo(0.5); r.immune = Math.max(r.immune, 1.5);
     return true;
   }
+  satsTick(dt) { this.satK = clamp(this.satK + dt * (this.held && this.phase === 'chase' && this.openT > 0 ? -5 : 1 / FEEL.telegraphMin), 0, 1); }
+  get satsBite() { return this.satK >= 1; }
   killSat(st) {
     if (st.dead) return; const G = this.G, q = st.storm; st.dead = true; q.die(); this.stats.sats++; this.earn(5);
     G.fx.burst(q.x, q.groundY + 16, q.z, 16, ['#5d6b62', '#b89a58', '#1d2a2b'], 8); G.audio.boom(0.7); this.call('SATELLITE DOWN', 'good', 0.8, 1);
@@ -577,7 +581,7 @@ export class Mission {
   // the swipe: an arm drawn back and swept across the ground at you, its path marked as it draws back. Its hand is what hits
   swipe(lash = false) {
     const c = this.cr, s = this.storm, r = this.rig, G = this.G, fx = G.fx; if (!c || c.dead) return;
-    const R = clamp(this.dist, 45, c.armLen * 0.9), ang = Math.atan2(r.z - s.z, r.x - s.x), side = c.sideFor(r.x, r.z), sg = side ? 1 : -1, speed = lash ? 1.15 : 1;
+    const R = clamp(this.dist, 45, this.reach - FEEL.swipeBand), ang = Math.atan2(r.z - s.z, r.x - s.x), side = c.sideFor(r.x, r.z), sg = side ? 1 : -1, speed = lash ? 1.15 : 1;
     const ox = Math.cos(ang) * R, oz = Math.sin(ang) * R, draw = 0.95 / speed, sweep = 0.36 / speed;
     // the arc it will sweep, marked: circles that close as its hand comes round to each
     for (let k = 0; k < 5; k++) { const u = k / 4, a = ang + sg * (1.1 - 2.2 * u), dx = Math.cos(a) * R, dz = Math.sin(a) * R; fx.telegraph(s.x + dx, s.z + dz, FEEL.swipeBand, Math.max(FEEL.telegraphMin, draw + sweep * u), null, { lock: 99, track: (e) => { e.x = s.x + dx; e.z = s.z + dz; } }); }
@@ -588,13 +592,13 @@ export class Mission {
   // the slam: both arms up, down on where you will be, and it is dazed after
   slam() {
     const c = this.cr, s = this.storm, r = this.rig, G = this.G, fx = G.fx; if (!c || c.dead) return;
-    const lead = 1.3, tx = r.x + r.vx * lead, tz = r.z + r.vz * lead, ac = c.act('slam', { at: { x: tx, y: fx.ground(tx, tz), z: tz } }); // (it comes down where you would be if you held your line: brake, boost or swerve)
+    const lead = 1.3, { x: tx, z: tz } = this.within({ x: r.x + r.vx * lead, z: r.z + r.vz * lead }, FEEL.slamRadius), ac = c.act('slam', { at: { x: tx, y: fx.ground(tx, tz), z: tz } }); // (it comes down where you would be if you held your line: brake, boost or swerve)
     const T = 1.1 + 0.2; this.melee = { kind: 'slam', hit: false };
     fx.telegraph(tx, tz, FEEL.slamRadius, T, (e) => {
       if (this.result) return; fx.shockwave(e.x, e.z, FEEL.slamRadius * 3.2, 0.5); fx.shake(9); G.audio.boom(0.8); G.audio.impact(); for (let i = 0; i < 6; i++) { const a = i / 6 * 6.283; fx.puff(e.x + Math.cos(a) * 14, fx.ground(e.x, e.z) + 2, e.z + Math.sin(a) * 14, 16, '#6e5637', 1.1, 5, Math.cos(a) * 20, Math.sin(a) * 20); }
       const d = Math.hypot(r.x - e.x, r.z - e.z); if (d < FEEL.slamRadius && r.air <= 0) { if (this.hurt(FEEL.dmgSlam) && r.hull > 0) r.fling((r.x - e.x) / (d || 1), (r.z - e.z) / (d || 1), 22, 9); } else if (d < FEEL.slamRadius * 2) this.closeCall();
       this.melee = null; this.opening('slam');
-    }, { lock: T - 1.0, track: (e, dt) => { const k = Math.min(1, dt * 4); e.x += (r.x + r.vx * 1.0 - e.x) * k; e.z += (r.z + r.vz * 1.0 - e.z) * k; if (ac) { ac.at.x = e.x; ac.at.z = e.z; } } });
+    }, { lock: T - 1.0, track: (e, dt) => { const k = Math.min(1, dt * 4); e.x += (r.x + r.vx * 1.0 - e.x) * k; e.z += (r.z + r.vz * 1.0 - e.z) * k; this.within(e, FEEL.slamRadius); if (ac) { ac.at.x = e.x; ac.at.z = e.z; } } });
     G.audio.warn(); this.call('SLAM: OUT OF THE CIRCLE', 'bad', 1.1, 3);
   }
   // the swipe's hand, every step: a truck it passes over is hit
@@ -938,9 +942,12 @@ export class Mission {
     }
     if (!over && s.alive && this.role !== 'dorothy' && !this.dug && ['chase', 'hold', 'rip'].includes(this.phase) && dist < s.killRadius && r.immune <= 0) { if (this.hurt(FEEL.dmgCore) && r.hull > 0) { r.fling(nx, nz, 55); this.call('TOO CLOSE', 'bad'); } }
     // satellites circle the anchor (the same point as the funnel until it is harpooned): on the line they do not lunge with her
+    // 2.51: and when she is open they falter with her: they stop, thin out, their rings go out and they cannot hurt you, so a green
+    // ring means what it says. Their rings come back before they do (satK: 1 up and dangerous, 0 reeling)
+    if (this.sats.length) { this.satsTick(dt); SAT_MAT.opacity = 0.85 * this.satK; }
     for (let i = this.sats.length - 1; i >= 0; i--) {
       const st = this.sats[i], m = st.storm; st.hit -= dt;
-      if (!st.dead) { st.ang += s.spin * 0.55 * dt; st.t = t; this.satAt(st, 0, _sat); m.spin = s.spin; m.place(_sat.x, _sat.z); if (!over && st.hit <= 0 && Math.hypot(r.x - m.x, r.z - m.z) < 7.5) { st.hit = 1.5; if (this.hurt(FEEL.dmgSatellite) && r.hull > 0) { const d = Math.hypot(r.x - m.x, r.z - m.z) || 1; r.fling((r.x - m.x) / d, (r.z - m.z) / d, 24, 6); } } }
+      if (!st.dead) { st.ang += s.spin * 0.55 * dt * this.satK; st.t = t; m.thinTarget = 0.35 + 0.65 * this.satK; this.satAt(st, 0, _sat); m.spin = s.spin; m.place(_sat.x, _sat.z); if (!over && this.satsBite && st.hit <= 0 && Math.hypot(r.x - m.x, r.z - m.z) < 7.5) { st.hit = 1.5; if (this.hurt(FEEL.dmgSatellite) && r.hull > 0) { const d = Math.hypot(r.x - m.x, r.z - m.z) || 1; r.fling((r.x - m.x) / d, (r.z - m.z) / d, 24, 6); } } }
       m.update(dt, t); st.mark.visible = !st.dead; st.mark.position.set(m.x, m.groundY + 0.5, m.z); if (st.dead && !m.visible) { m.dispose(); G.scene.remove(st.mark); this.sats.splice(i, 1); }
     }
     if (this.phase === 'surge' && this.surge) {

@@ -7,6 +7,15 @@ const S = 'assets/materials/';
 // 2.47: the light everything outdoors agrees on. The horizon's colour in a direction (the haze the land fades into is the very
 // strip of sky behind it, so distance reads as air and never as a grey wall), and the sun's shadow map as the ground, the roads and
 // the crops read it (the vehicles, trees and buildings read the same map the way three.js has them do it)
+// 2.50, 2.51: in the duel, whatever stands between the camera and your truck thins out round it. uSeen: the truck as the camera
+// has it, and how much (World.seeThrough). seen(p, gap): p, a point in the same view, is in the way, at least gap m nearer than
+// the truck. A grain of it is left, so you know that something is there
+export const seenU = { value: new THREE.Vector4(0, 0, -1, 0) };
+// (way: the same for what is already see-through, 0 clear of the truck to 1 square in front of it)
+export const SEEN = `uniform vec4 uSeen;
+  float way(vec3 p, float gap) { float l = length(uSeen.xyz), al = dot(p, uSeen.xyz) / (l * l), off = length(p - uSeen.xyz * al) / (8.5 * max(al, 0.02)); return al < 1.0 - max(0.05, gap / l) ? uSeen.w * (1.0 - smoothstep(0.6, 1.0, off)) : 0.0; }
+  bool seen(vec3 p, float gap) { return uSeen.w > 0.0 && fract(52.9829 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) > 1.0 - 0.93 * way(p, gap); }
+`;
 export const AIR = `uniform vec2 uSunDir; uniform vec3 uFog, uGoldHaze; uniform float uGoldK;
   vec3 airCol(vec2 d){ float t=max(0.0,dot(d,uSunDir)*0.5+0.5); return mix(uFog,uGoldHaze,uGoldK*(0.1+0.9*t*t*t)); }`;
 export const SHADE = `

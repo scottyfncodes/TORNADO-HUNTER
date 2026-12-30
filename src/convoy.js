@@ -3,6 +3,7 @@
 // take their seat (src/gunner.js mounts on the unit), and that vehicle closes to range and holds while you work.
 import * as THREE from '../vendor/three.module.min.js';
 import { cyl, merge, bev, ao } from './geo.js';
+import { SEEN, seenU } from './sky.js';
 import { lite, grime, wheelParts, MODELS, parts, shadowed } from './rig.js';
 
 const INK = '#1b2224', CHROME = '#c9cdca', GLASS = '#16262a', AMBER = '#ffc531';
@@ -72,6 +73,8 @@ export class Convoy {
     const lam = low || !envMap ? new THREE.MeshLambertMaterial({ vertexColors: true }) : null, std = (r, m, e) => lam || new THREE.MeshStandardMaterial({ vertexColors: true, roughness: r, metalness: m, envMap, envMapIntensity: e });
     const M = { P: std(0.55, 0.2, 0.7), M: std(0.26, 0.9, 1.1), Gl: std(0.06, 0.85, 1.5), T: std(0.92, 0, 0.25), S: std(0.26, 0.9, 1.1), Tr: std(0.86, 0.04, 0.3), Li: new THREE.MeshBasicMaterial({ vertexColors: true, fog: false }) };
     this.mats = [...new Set(Object.values(M))];
+    // 2.51: a crew truck that drives across in front of yours thins out as a barn does (4.5 m: never the one you are driving, which is drawn with these too)
+    for (const m of this.mats) if (m !== M.Li) m.onBeforeCompile = (sh) => { sh.uniforms.uSeen = seenU; sh.fragmentShader = SEEN + sh.fragmentShader.replace('#include <dithering_fragment>', '#include <dithering_fragment>\n if (seen(-vViewPosition, 4.5)) discard;'); };
     const build = (V, b) => { const g = new THREE.Group(), y0 = b - 0.45, y1 = b + 0.6;
       for (const k of ['P', 'M', 'Gl', 'Li', 'T', 'S']) { if (!V[k].length) continue; let geo = merge(V[k]); if (k === 'P' || k === 'M') geo = ao(grime(geo, y0, y1, k === 'P' ? 0.55 : 0.4), 1, y0, b + 0.9, k === 'P' ? 0.62 : 0.7); g.add(new THREE.Mesh(geo, M[k])); }
       return g; };
